@@ -1,0 +1,39 @@
+# First Boot
+
+A small repair shop, and everybody else's problems.
+
+First Boot is a first-person PC repair game for the browser. Read your mail, serve people at the counter, open up their PCs, find out what is wrong, and send them home working. There are no image or sound files in the game: everything is drawn or made in code, with [three.js](https://threejs.org).
+
+## Play
+
+The built game is in this repository, so there is nothing to install. Serve the folder with any web server, for example:
+
+```
+python -m http.server 5190 --bind 127.0.0.1
+```
+
+Then open http://127.0.0.1:5190. It is made for a keyboard and mouse. Your shop is saved in your browser.
+
+| Key | What it does |
+|---|---|
+| W A S D | Walk |
+| Mouse | Look |
+| E or click | Use something, and step away again |
+| N | Notebook |
+| Esc | Pause |
+
+If it runs slowly, turn on compatibility mode in Settings.
+
+## Change it
+
+You need [Node.js](https://nodejs.org).
+
+```
+npm install
+npm run build
+npm test
+```
+
+The page loads `game.js`, which is built from `src/`, so build again after every change. `HANDOVER.md` explains how the code fits together.
+
+Every brand and product in the game is invented.
