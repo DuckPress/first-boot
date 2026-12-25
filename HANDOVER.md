@@ -29,12 +29,15 @@ The folder is `Desktop\PC Workshop` (the old name). It is a local git repository
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
 
-**Protect the user's shop.** They play at `http://127.0.0.1:5190`. Test at `http://localhost:5190`, which has separate storage. Never write to storage on the first address.
+**Protect the user's shop.** They play at `http://127.0.0.1:5190`, and never write to storage on that address. Test at `http://localhost:5190`, which has separate storage. **They sometimes play there too, in the browser pane.** So before loading a test shop, copy `pc-workshop`, `pc-workshop-free` and `pc-workshop-settings` to backup keys. Afterwards quit to the title, copy them back, and check the day and the cash.
 
 Browser testing tips:
 - The browser pane must be visible and the tab in front. Hidden tabs pause animation, delay pop-ups and give false speed readings.
 - Real mouse capture cannot be tested there. Drive the game with keyboard events, or load a prepared shop through the hidden `#file` input.
 - Delete any `tmp-*` file you make in the folder.
+- The pane stops at about 34 frames a second, whatever the game does. To compare speeds, set a 4K window size so that the graphics card is the limit.
+- Sounds can be measured without a speaker: run `src/sound.js` with an `OfflineAudioContext`, and start the sound half a second in, after the volume has faded up.
+- Click with the real mouse at least once. A test can prove that a click spot exists, but not that people will click there.
 
 ## The code
 
@@ -87,29 +90,64 @@ Browser testing tips:
 - **`REACH` in `effects.js` must cover both shops**, or sunlight leaks on to walls.
 - **Tests use seeded dice.** Adding a random call shifts every later result, so an unrelated test may fail. Check whether the test or the game is wrong before changing either.
 - **Long shell commands with inline code** can be blocked by the safety check. Write a script file and run that.
+- **Small cases need testing by shape.** Run `node test-view.js sizes` after touching any part's size, a case or `layout.js`.
+- **`makeJob()` may return another type** when nothing suits. A test that needs one type must ask again until it gets it.
 
 ## Where things stand
 
-Everything described here is built and all tests pass: 158 parts in three sizes (ATX, mATX and ITX) and four sockets, custom keyboards, 27 kinds of job (four of them need gear: soldering, file rescue, tuning and keyboards), 24 achievements, cable management, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
+All of this is built, committed and passes its tests: 158 parts in three sizes and four sockets, 27 kinds of job, 24 achievements, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
 
-**Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.4 for an average one and 7.0 for a new one. Those hours rest on guessed move times. `reports/Pacing report.md` has the details from before the gear was added.
+**Added on 25 December 2026, in this order:**
+
+1. Seven fixes from an audit. The largest: going home early can no longer skip the ending, and giving up a build gives its parts back
+2. Gear for harder jobs, in the room planner: soldering station, rescue rig and tuning kit
+3. Achievements, with a page in the pause menu
+4. Cable management: each power cable is picked up and run through a hole in the case, then tied
+5. Sunbeams through the window
+6. ATX, mATX and ITX sizes, small power supplies, and the "make it smaller" job (stage 1 below)
+7. Sockets K1 and F3, processors with graphics or many cores, keyboards, mice and headphones
+8. The keyboard mat, where players build keyboards and hear them
+
+**Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.3 for an average one and 7.0 for a new one. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
 
 **Never checked:**
-- A real person playing from day 1 to the ending. This is the biggest gap
+- A real person playing from day 1 to the ending. This is the biggest gap, and it grew on 25 December: nobody has played the new jobs, prices or minigames
+- Whether the sounds and music are pleasant, the keyboards above all. They were only measured
 - Other browsers, slower graphics cards, a real phone
 - Opening `index.html` by double-clicking it
 - A real download of a photo or a shop file
-- Whether the sounds and music are pleasant. They were only measured
-- In a browser: the heatwave, storm, sale and school days. Their rules are tested. The power cut was played, and market day was only seen as a label
-- Trademark checks. Only quick web searches were done
+- In a browser: the heatwave, storm, sale and school days, and the "cores" and "make it smaller" jobs. Their rules are tested
+- Names. Quick searches found nothing for most new ones, but these were never searched: Tangerine, Clatter, Murmur, Quickstep, Biscuit, Rook, Harpsichord, Wren, Tortoise, Herald, Switchboard, Cathedral, Speed Bump, Slippers, Blush, Tundra. Nothing has had a real trademark check
 
-## Agreed with the user, not built yet
+## Next goals
 
-The user asked for more parts, in stages they can play one by one. Stage 1 (sizes) is done. The research is in `reports/Small PC builds and water loops.md`.
+Agreed with the user, to be built in stages they can play one by one. Stage 1 (sizes) is done. The research is in `reports/Small PC builds and water loops.md`; Reddit could not be read for it.
 
-- **Stage 2, new kinds of parts:** expansion cards (wireless, sound, capture; ITX boards have no slot to spare), a second drive with its own bay and cable, and a small screen inside the case.
-- **Stage 3, water loops from separate parts:** pump, tank, radiators, blocks, fittings and tube. The Tidepool kit stays as the simple way in, and older saves need it. Only the strict real rules should block a player: the tank feeds the pump, fittings match the tube, and copper never meets aluminium.
-- **Stage 4, bending hard tube:** a minigame, optional because soft tube just plugs in. Hard tube looks better and pays more. No random failures, graded results, and one button to repeat a good bend.
+**Stage 2, new kinds of parts. This comes next.**
+- Expansion cards: wireless, sound and video capture. ITX boards have no slot to spare, which gives large boards a reason to exist. A thick graphics card covers the slot under it
+- A second drive: large and cheap, with its own bay and cable
+- A small screen inside the case, showing the temperature or a picture
+- Start in `SLOTS` (`rules.js`) and `layout.js`, then `models.js`. Each needs a job that asks for it, and moves for the robot
+
+**Stage 3, water loops from separate parts**
+- Pump, tank, radiators, blocks, fittings and tube, chosen and joined by the player
+- The Tidepool kit stays as the simple way in, and older saves need it
+- Only the strict real rules should block a player: the tank feeds the pump, fittings match the tube, and copper never meets aluminium. The order of the other parts hardly matters
+- The report has one formula for the heat and a table of faults for repair jobs
+
+**Stage 4, bending hard tube**
+- A minigame, and optional, because soft tube just plugs in. Hard tube looks better and pays more
+- No random failures, graded results, and one button to repeat a good bend. The report suggests about 30 seconds a tube, and less with practice
+
+**Small things worth doing on the way**
+- The mice are plain shapes and could look better
+- Findings 14 to 18 of `reports/First Boot code review.md` are still open:
+  - 14: the radiator outline depends on the wording of its label (`pcview.js`)
+  - 15: the same "does it fit anywhere?" check is now written four times (`main.js` and `freebuild.js`)
+  - 16: leftover code
+  - 17: `rules.js` has grown to 1,405 lines. Moving the job making into its own file before stage 2 would help
+  - 18: every mouse movement at the bench searches the whole PC
+- `main.js` still has no test of its own
 
 ## Ideas not started
 
@@ -118,12 +156,11 @@ The user asked for more parts, in stages they can play one by one. Stage 1 (size
 3. More detailed people and furniture
 4. An itch.io page. The user would have to create the account
 
-`reports/First Boot code review.md` still has findings 14 to 18 open. All are small tidying jobs.
-
 Avoid more apps and multiplayer: the first are ahead of the rest of the game, and the second does not suit it.
 
 ## Other files
 
-- `reports/`: the code review, the pacing report, and before and after pictures of the lighting.
+- `reports/`: the code review, the pacing report, the research on small PCs and water loops, and before and after pictures of the lighting.
+- `research_notes/`: the notes behind that research, with sources.
 - `Desktop\Transit Tycoon` is a different game. Its `reports/` and `research_notes/` folders hold the research on PC building and part design used here. They are untracked there.
 - `Desktop\PC Shop Prototype` is an early throwaway.
