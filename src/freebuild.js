@@ -20,7 +20,7 @@ export function cardHtml({ state, job, money, tick, shut }) {
   const { pc } = job; const works = R.boot(pc).ok; const row = (name, value) => `<dt>${name}</dt><dd>${value}</dd>`;
   const list = [...NEEDS.map((t) => [{ case: 'Case', psu: 'Power supply', board: 'Motherboard', cpu: 'Processor', cooler: 'Cooler', ram: 'Memory', ssd: 'Storage', gpu: 'Graphics card' }[t], done(pc, t)]), ['Thermal paste', pc.paste], ['Everything plugged in', !!pc.parts.board && R.allPlugged(pc)], ['Every screw tight', !!pc.parts.case && !R.looseScrews(pc)]];
   const left = list.filter(([, ok]) => !ok); const best = works && bestStyle(pc);
-  return `<div class="clip" aria-hidden="true"></div>${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === job}">${x.name}</button>`).join('')}</div>` : ''}
+  return `${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === job}">${x.name}</button>`).join('')}</div>` : ''}
     <details ${shut ? '' : 'open'}><summary><small>Free build, ${state.jobs.length} of ${R.FREE_PCS} PCs</small>${job.name}</summary>
     <label class="name">Name <input type="text" data-act="name" data-key="name" maxlength="24" value="${job.name}"></label>
     <dl class="facts">${row('Parts', money(R.partsCost(pc)))}${works ? `${row('FrameMark', R.benchmark(pc).toLocaleString('en-US'))}${row('Working hard', `${R.temperature(pc)} °C, ${R.noise(pc)} dB`)}${row('Style', `${best.score} of 100, ${best.name}`)}` : ''}</dl>

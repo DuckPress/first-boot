@@ -24,7 +24,7 @@ The folder is `Desktop\PC Workshop` (the old name). It is a local git repository
 |---|---|
 | `npm run build` | Bundles `src/` into `game.js`. **Do this after every change to `src/`**, because the page loads `game.js` |
 | `npm test` | All the tests, one after another, about 25 seconds |
-| `node test.js 1/4` to `4/4`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js` | The same tests in parts. Run all seven at once |
+| `node test.js 1/4` to `4/4`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js` | The same tests in parts. Run all eight at once |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
@@ -46,7 +46,7 @@ Browser testing tips:
 | `src/rules.js` | All game rules, as pure functions on a plain `state` object. No page or 3D code. Start here |
 | `src/parts.js`, `style.js`, `tree.js`, `fittings.js`, `goals.js`, `days.js`, `people.js` | Data: parts, themes and lights, upgrades, shop fittings, ranks and the ending, special days, and every word the game says |
 | `src/main.js` | Ties it together: saves, clock, buttons (`ACTIONS`), the bench panels, dialogs, the end of the day |
-| `src/computer.js`, `apps.js`, `icons.js` | The shop computer: windows, every app and site, icons |
+| `src/computer.js`, `apps.js`, `icons.js` | The shop computer: windows, every app and site, icons (`ICONS` in colour, `SIGNS` as thin lines). No emoji |
 | `src/client.js`, `framemark.js` | The customers' PCs: start-up, desktops, virus scan, benchmark flight, copying files back, the tuner |
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
 | `src/cables.js` | Which way each power cable runs, and how neat that is |
@@ -60,13 +60,13 @@ Browser testing tips:
 | `src/hands.js`, `handshape.js`, `visitor.js` | The player's hands; the people |
 | `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading, sunbeams and soft shadows; wear and relief; painted textures; part photos |
 | `src/sound.js` | Every sound and the music |
-| `index.html`, `desktop.css` | The page and its styles |
+| `index.html`, `desktop.css` | The page and its styles. The colours are variables at the top of `index.html`: a dark set for everything over the 3D world, and a light set for the screens inside it (`.os` and `.pcs`). Each site in the shop's browser only changes `--accent`. The old owner's notes keep his handwriting, and the adverts are ugly on purpose |
 | `robot.js`, `pacing.js` | A robot that can finish any job; whole-game pacing |
 
 ### How it fits together
 - `R.targets(pc, mode, held)` lists what can be done now, and `R.act(...)` does it. The 3D view, the keyboard and the robot all use the same two functions.
 - The screen is redrawn from `state` by `render()`. App pages are functions that return HTML text, so tests can draw them without a browser.
-- A job type with `gear` in `JOBS` only comes to shops that own that piece of gear (`FITTINGS`, kind `gear`), and the first one arrives when it is bought. `openJobs()` is the one place that decides. `keep` marks a part that stays the customer's: it cannot be sold, even while it lies in the stock.
+- A job type with `gear` in `JOBS` only comes to shops that own that piece of gear (`FITTINGS`, kind `gear`), and the first one arrives when it is bought. `openJobs()` is the one place that decides. `keep` marks a part that stays the customer's: it cannot be sold, even while it lies in the stock, and `isElses()` keeps it out of other PCs.
 - Sizes: a part without a `size` is ATX. A smaller case has a `room` (top, bottom and front), and `layoutOf(pc)` works out every position from it. Never write a position in a PC straight into the drawing code. `test-view.js sizes` fails when a part sticks out of any case.
 - Sunbeams are worked out in `effects.js` from the sun's shadow map, in high quality only, and skipped at night and in rain.
 - Things for the desk are parts like any other, in the slots of `DESK_SLOTS`, which need no PC. The `desk` and `keys` jobs have no PC at all, so never assume that a job has a case, a processor or a board.
@@ -147,7 +147,7 @@ Agreed with the user, to be built in stages they can play one by one. Stage 1 (s
   - 16: leftover code
   - 17: `rules.js` has grown to 1,405 lines. Moving the job making into its own file before stage 2 would help
   - 18: every mouse movement at the bench searches the whole PC
-- `main.js` still has no test of its own
+- `test-main.js` starts `main.js` on a stand-in page and plays a first day. The free build, file and counter buttons are not covered yet
 
 ## Ideas not started
 

@@ -33,7 +33,7 @@ export function createStudio(renderer, reflections) {
     const far = Math.max((size.y * 0.6 + size.z * 0.25) / tan, (size.x * 0.58 + size.z * 0.28) / tan / camera.aspect) + size.z * 0.5;
     camera.position.copy(middle).add(new THREE.Vector3(-0.42, 0.34, 1).normalize().multiplyScalar(far * 1.08)); camera.lookAt(middle);
   }
-  const PAPER = 0xa9b6bd;
+  const PAPER = 0xdfe5e9;
   function photo(id, w = 220, h = 165) {
     if (!album.has(id)) {
       const g = new THREE.Group(); drawItem(g, id); scene.add(g);
@@ -45,7 +45,7 @@ export function createStudio(renderer, reflections) {
   }
   function photoPc(owner, pc, w = 260, h = 220) {
     if (!pcs.has(owner)) {
-      pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); pcs.set(owner, snap(scene, camera, w, h, 0xcfc4b2)); pcView.set(null);
+      pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); pcs.set(owner, snap(scene, camera, w, h, PAPER)); pcView.set(null);
     }
     return pcs.get(owner);
   }

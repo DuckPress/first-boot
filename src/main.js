@@ -309,14 +309,14 @@ function dueText(j) {
 }
 const payText = (j) => (j.type === 'flip' ? `You paid ${money(j.paid)}. Working, it would sell for ${money(R.resale(state, j.pc))}.` : j.vague ? `Pays ${money(j.pay)} plus the cost of any faulty part.` : `Pays ${money(j.pay)}${j.deposit ? `, ${money(j.deposit)} of it up front for parts` : ''}.`);
 
-const TICK = '<svg viewBox="0 0 30 26"><path d="M4 14c3 2 5 5 7 9C15 13 20 7 28 2"/></svg>';
+const TICK = '<svg viewBox="0 0 24 24"><path d="M7 12.5l3.5 3.5L17 9"/></svg>';
 function renderJob() {
   const j = job();
   $('job').hidden = ui.view !== 'bench' || !j;
   if ($('job').hidden) return;
   if (j.type === 'free') { $('job').innerHTML = cardHtml({ state, job: j, money, tick: TICK, shut: ui.jobShut }); return; }
   const list = R.checklist(j); const flip = j.type === 'flip';
-  $('job').innerHTML = `<div class="clip" aria-hidden="true"></div>${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === j}">${x.type === 'flip' ? x.subject : x.name}</button>`).join('')}</div>` : ''}
+  $('job').innerHTML = `${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === j}">${x.type === 'flip' ? x.subject : x.name}</button>`).join('')}</div>` : ''}
     <details ${ui.jobShut ? '' : 'open'}><summary><small>Repair ticket ${j.id}</small>${j.subject}</summary>
     <p class="soft">${flip ? '' : `From ${j.name}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p>${j.text}</p>
     ${j.goals.style ? styleHtml(j) : ''}<ul class="check">${list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? TICK : ''}</i>${c.text}<span class="sr">${c.ok ? ' (done)' : ' (not done)'}</span></li>`).join('')}</ul>
@@ -341,7 +341,7 @@ function trayHtml(pc) {
   if (R.hasFitting(state, 'keymat') && !pc.parts.keyboard && (state.free || job().goals.keys)) html += '<button class="gear" data-act="keymat" data-key="keymat">Open the keyboard mat</button>';
   if (state.free) return html + partsHtml({ pc, type: ui.dept || nextType(pc), held: ui.held, photo: scene.photo });
   const open = (i) => R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[i.id].type).map((s) => R.whyNotFit(pc, i.id, s));
-  const rows = state.items.map((i, n) => ({ i, n, why: inRig(i) || (open(i).every(Boolean) ? open(i).at(-1) : '') })).sort((a, b) => !!a.why - !!b.why);
+  const rows = state.items.map((i, n) => ({ i, n, why: inRig(i) || (R.isElses(i, job()) ? `${condition(i)}.` : '') || (open(i).every(Boolean) ? open(i).at(-1) : '') })).sort((a, b) => !!a.why - !!b.why);
   const use = (act, n, text) => `<button class="gear" data-act="${act}" data-id="${n}" data-key="${act}-${n}">${text}</button>`;
   html += rows.map(({ i, n, why }) => row(n, PARTS[i.id].name, `${condition(i)}. ${specs(PARTS[i.id])}`, ui.held === i, why)
     + (R.isBurnt(i) && R.hasFitting(state, 'solder') ? use('solder', n, 'Lay it on the soldering mat') : '') + (R.isDeadDrive(i) && i.until === undefined && R.hasFitting(state, 'rig') ? use('rig', n, 'Put it in the rescue rig') : '')).join('');
@@ -805,8 +805,8 @@ const ACTIONS = {
     ui.held = null; ui.mat = state.items[id]; render(); await dialog(`<div id="mat">${solderHtml(ui.mat)}</div>`, [['ok', 'Put it down']], 'solder'); render();
   },
   cap(i) {
-    const bad = R.solder(state, ui.mat, Number(i)); const done = !R.isBurnt(ui.mat); SOUNDS[done ? 'good' : bad ? 'dust' : 'bad']();
-    $('mat').innerHTML = solderHtml(ui.mat, bad ? '' : `There was nothing wrong with that one. ${money(R.CAP_PRICE)} for the new one.`);
+    const bad = R.solder(state, ui.mat, Number(i)); const broke = bad === null; const done = !R.isBurnt(ui.mat); SOUNDS[done ? 'good' : bad ? 'dust' : 'bad']();
+    $('mat').innerHTML = solderHtml(ui.mat, bad ? '' : broke ? `That would take you past your ${money(-R.OVERDRAFT)} overdraft.` : `There was nothing wrong with that one. ${money(R.CAP_PRICE)} for the new one.`);
     ($('mat').querySelector('button:not(:disabled)') || $('dialog').querySelector('form button')).focus();
   },
   rig(id) {
@@ -820,6 +820,7 @@ const ACTIONS = {
     const item = id === 'panel' || id === 'paste' ? id : state.items[id];
     const { pc } = job();
     if (item.id && inRig(item)) return toast(`${inRig(item)}.`);
+    if (R.isElses(item, job())) return toast(`${condition(item)}.`);
     if (item.id) { const why = R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[item.id].type).map((s) => R.whyNotFit(pc, item.id, s)); if (why.every(Boolean)) return toast(why.at(-1)); }
     ui.held = ui.held === item ? null : item; ui.focus = null;
     render();

@@ -331,6 +331,7 @@ for (let run = 0; run < 25; run++) {
   for (const [why, change] of Object.entries({
     'code in a name': (s) => { s.inbox[0].name = '<img src=x onerror=alert(1)>'; }, 'a quote in an id': (s) => { s.inbox[0].id = '1" onclick="alert(1)'; }, 'code in a key': (s) => { s.regulars['<b>'] = { last: 5, bad: 0 }; }, 'code in a colour': (s) => { s.inbox[0].pc.glow.color = '"><script>'; },
     'no jobs list': (s) => { s.jobs = null; }, 'cash as text': (s) => { s.cash = '100'; }, 'a PC with nothing in it': (s) => { s.inbox[0].pc = {}; }, 'another version': (s) => { s.v = 3; }, 'not a shop': (s, file) => { file.firstBoot = 0; }, 'a tally that is not a number': (s) => { s.tally.served = 'many'; },
+    'a letter from nobody': (s) => { s.mails = [{ id: 1, day: 1, kind: 'person' }]; }, 'nothing in the bank book': (s) => { s.ledger = [null]; }, 'six stars': (s) => { s.reviews = [{ day: 1, stars: 6, name: 'Jin', text: 'Good.' }]; }, 'a customer without a name': (s) => { delete s.inbox[0].name; },
   })) assert.equal(broken(change), null, `opened a file with ${why}`);
 }
 
@@ -561,6 +562,43 @@ for (const theme of Object.keys(THEMES)) {
   state.items.push({ id: 'gone' }, { id: 'pika60', used: true }); state.orders.push('gone', 'puck');
   const open = R.upgradeSave(JSON.parse(JSON.stringify(state)), rng);
   assert.deepEqual([open.inbox.length, open.jobs.length, open.bench, open.items.length, open.orders], [safe, 0, null, 1, ['puck']]);
+}
+
+// "Fits" means the whole PC still goes together around a new case or board, and nothing that works is hidden.
+{
+  const rng = seeded(41); let yes = 0; let no = 0; const around = Object.keys(PARTS).filter((id) => ['case', 'board'].includes(PARTS[id].type));
+  for (let i = 0; i < 40; i++) {
+    const pc = R.randomPc(10, rng);
+    for (const id of around) {
+      const next = R.withParts(pc, { [PARTS[id].type]: id }); if (next) assert(R.suits(pc, id), `${id} works, and is hidden`);
+      if (!R.suits(pc, id)) { no++; continue; } yes++;
+      const built = { ...pc, parts: { ...pc.parts, [PARTS[id].type]: { id } } };
+      for (const s of R.SLOT_IDS) if (built.parts[s]) { const { [s]: _, ...parts } = built.parts; assert.equal(R.whyNotFit({ ...built, parts }, built.parts[s].id, s), '', `${id} was said to fit`); }
+    }
+  }
+  assert(yes > 100 && no > 100); assert(R.suits(R.emptyPc(), 'crate') && R.suits(R.emptyPc(), 'moss'), 'an empty PC rules nothing out');
+}
+
+// A customer's part goes back to that customer only, and its mark does not outlive the job.
+{
+  const s = stateAt(TOP); const [a, b] = ['mend', 'dust'].map((type) => { const j = R.makeJob(s, type, seeded(43)); s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); return j; }); const theirs = { id: 'pika60', used: true, keep: a.id };
+  assert.deepEqual([R.isElses(theirs, a), R.isElses(theirs, b), R.isElses({ id: 'pika60' }, b)], [false, true, false]);
+  s.items.push(theirs, { id: 'pika60', used: true, keep: 999 }); assert.deepEqual(R.upgradeSave(JSON.parse(JSON.stringify(s))).items.map((i) => i.keep), [a.id, undefined], 'a part belongs to nobody');
+}
+
+// A school PC that is late counts for the order it came with, and never for the next one.
+{
+  const rng = seeded(47); const s = stateAt(TOP, { cash: 20000 }); do { s.school = null; s.inbox = []; R.endDay(s, rng); } while (s.event?.id !== 'school');
+  const job = s.inbox.find((j) => j.school); assert.equal(job.school, s.school.by); assert.equal(R.accept(s, job.id), '');
+  const older = JSON.parse(JSON.stringify(s)); older.jobs[0].school = true; assert.equal(R.upgradeSave(older).jobs[0].school, s.school.by, 'an order from an older save lost its PCs');
+  s.school = { done: 0, by: s.school.by + 9, bonus: 500 }; robot(s, job); assert(R.finish(s, job)); assert.equal(s.school.done, 0, 'an old PC counted for a new order');
+}
+
+// A capacitor that was fine cannot be paid for past the overdraft. Mending a bad one is always possible.
+{
+  const s = stateAt(TOP, { cash: R.OVERDRAFT + R.CAP_PRICE }); const item = { id: 'pika60', broken: true, caps: ['plain', 'dusty', 'burst'] };
+  assert.equal(R.solder(s, item, 0), false); assert.equal(s.cash, R.OVERDRAFT); assert.equal(R.solder(s, item, 1), null); assert.deepEqual([s.cash, item.caps[1]], [R.OVERDRAFT, 'dusty']);
+  assert.equal(R.solder(s, item, 2), true); assert.equal(item.broken, false);
 }
 
 // Work can always be found without spending money.

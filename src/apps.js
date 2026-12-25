@@ -5,7 +5,7 @@ import { TREE, BRANCHES } from './tree.js';
 import { FITTINGS, LOOKS } from './fittings.js';
 import { DAYS } from './days.js';
 import { RANKS, GOALS, FINALE, FINALE_LEVEL } from './goals.js';
-import { ICONS } from './icons.js';
+import { ICONS, SIGNS } from './icons.js';
 import * as R from './rules.js';
 
 export const APPS = {
@@ -51,7 +51,7 @@ function web(k) {
   const { ui } = k; const site = SITES[ui.site];
   const page = { home, parts, loft, school, news }[ui.site](k);
   const path = ui.site === 'parts' ? (ui.shop.at ? `/item/${ui.shop.at}` : ui.shop.page === 'basket' ? '/basket' : `/${ui.type}`) : '';
-  return `<div class="web"><div class="bar"><button data-act="back" data-key="back" aria-label="Back" ${ui.past.length ? '' : 'disabled'}>‹</button><button data-act="site" data-id="home" data-key="site-home" aria-label="Start page">⌂</button><div class="url"><span aria-hidden="true">${ui.site === 'loft' ? '⚠' : '🔒'}</span>${site.url}<i>${path}</i></div></div>
+  return `<div class="web"><div class="bar"><button data-act="back" data-key="back" aria-label="Back" ${ui.past.length ? '' : 'disabled'}>‹</button><button data-act="site" data-id="home" data-key="site-home" aria-label="Start page">⌂</button><div class="url">${SIGNS[ui.site === 'loft' ? 'unsafe' : 'safe']}${site.url}<i>${path}</i></div></div>
     <div class="marks">${Object.entries(SITES).slice(1).map(([id, s]) => `<button data-act="site" data-id="${id}" data-key="site-${id}" aria-pressed="${ui.site === id}">${ICONS[id]}${esc(s.name)}</button>`).join('')}</div>
     <div class="page ${ui.site}" data-scroll="${ui.site}${path}">${page}</div></div>`;
 }
@@ -76,10 +76,11 @@ function parts(k) {
   }
   function card(id) { const p = PARTS[id]; return `<div class="item ${p.level > level ? 'locked' : ''}"><button class="see" data-act="product" data-id="${id}" data-key="see-${id}">${pic(k.photo(id))}<b>${p.name}</b><small>${specs(p)}</small></button><div><span class="price">${price(id)}</span>${buy(id)}</div></div>`; }
   const word = shop.find.trim().toLowerCase(); const filter = ui.fitsOnly && pc;
-  const found = Object.keys(PARTS).filter((id) => { const p = PARTS[id]; return !p.made && (word ? `${p.name} ${TYPES[p.type]} ${specs(p)}`.toLowerCase().includes(word) : p.type === ui.type) && (!filter || R.suits(pc, id)); })
-    .sort((a, b) => (PARTS[a].price - PARTS[b].price) * (shop.sort === 'high' ? -1 : 1));
+  const all = Object.keys(PARTS).filter((id) => { const p = PARTS[id]; return !p.made && (word ? `${p.name} ${TYPES[p.type]} ${specs(p)}`.toLowerCase().includes(word) : p.type === ui.type); });
+  const found = all.filter((id) => !filter || R.suits(pc, id)); const hidden = all.length - found.length; // a job may need one of these, along with other new parts
+  found.sort((a, b) => (PARTS[a].price - PARTS[b].price) * (shop.sort === 'high' ? -1 : 1));
   return `${top}<div class="shop"><nav aria-label="Departments">${Object.entries(TYPES).map(([t, name]) => `<button data-act="type" data-id="${t}" data-key="type-${t}" aria-pressed="${!word && ui.type === t}">${name}</button>`).join('')}</nav>
-    <div><div class="tools"><b>${word ? `“${esc(shop.find)}”` : TYPES[ui.type]}</b><small>${k.many(found.length, 'item')}</small>${pc ? `<label><input type="checkbox" data-act="fits" data-key="fits" ${ui.fitsOnly ? 'checked' : ''}> Fits the PC on my bench</label>` : ''}<label>Sort <select data-act="sort" data-key="sort"><option value="low" ${shop.sort === 'low' ? 'selected' : ''}>Cheapest first</option><option value="high" ${shop.sort === 'high' ? 'selected' : ''}>Dearest first</option></select></label></div>
+    <div><div class="tools"><b>${word ? `“${esc(shop.find)}”` : TYPES[ui.type]}</b><small>${k.many(found.length, 'item')}${hidden ? `, ${hidden} hidden` : ''}</small>${pc ? `<label><input type="checkbox" data-act="fits" data-key="fits" ${ui.fitsOnly ? 'checked' : ''}> Fits the PC on my bench</label>` : ''}<label>Sort <select data-act="sort" data-key="sort"><option value="low" ${shop.sort === 'low' ? 'selected' : ''}>Cheapest first</option><option value="high" ${shop.sort === 'high' ? 'selected' : ''}>Dearest first</option></select></label></div>
     <div class="grid">${found.map(card).join('') || `<p>Nothing here ${filter ? 'fits that PC' : 'matches'}.${filter && ui.type === 'strip' ? ' There is nowhere on the board to plug a light in.' : ''}</p>`}</div></div></div>`;
 }
 
@@ -153,7 +154,6 @@ function stock(k) {
 // ---------- Room planner ----------
 const SHIRT = (tone, short) => `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M42 14L18 26 ${short ? '8 48 24 56 32 44 32 92 88 92 88 44 96 56 112 48' : '6 88 22 92 32 50 32 92 88 92 88 50 98 92 114 88'} 102 26 78 14C72 24 48 24 42 14z" fill="${tone}" stroke="#0003" stroke-width="2"/><path d="M60 22v68" stroke="#0003" stroke-width="2"/></svg>`;
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
-const SIGNS = { window: '▣', bench2: '⊓', annex: '⌂', solder: '⌁', rig: '⛁', tuner: '⚡', keymat: '⌨' };
 const FLOORS = { boards: 'repeating-linear-gradient(0deg,#7d5a3b 0 11px,#5d4029 11px 12px)', lino: 'conic-gradient(#2f3a3f 25%,#d9d2c0 0 50%,#2f3a3f 0 75%,#d9d2c0 0) 0 0/24px 24px', concrete: 'linear-gradient(135deg,#8d9092,#787b7d)', oak: 'repeating-linear-gradient(45deg,#b07d4c 0 8px,#8f6238 8px 9px,#c18d5a 9px 17px,#8f6238 17px 18px)' };
 function swatch(id) { const f = FITTINGS[id]; return f.kind === 'paint' ? `<i style="background:${hex(f.tone)}"></i>` : f.kind === 'floor' ? `<i style="background:${FLOORS[id]}"></i>` : f.kind === 'lamps' ? `<i style="background:radial-gradient(circle at 50% 60%,#fff,${hex(f.tone)} 45%,#38424a 47%)"></i>` : f.kind === 'sleeves' ? `<i>${SHIRT(hex(f.tone), f.short)}</i>` : `<i class="wood">${SIGNS[id]}</i>`; }
 function plan(k) {
@@ -169,13 +169,13 @@ function plan(k) {
 }
 
 // ---------- Bank ----------
-const KINDS = { jobs: ['Jobs', '🔧'], parts: ['Parts', '📦'], used: ['Used PCs', '🖥'], shop: ['Shop and tools', '🪑'], rent: ['Rent and power', '🏠'], goals: ['Achievements', '★'] };
+const KINDS = { jobs: 'Jobs', parts: 'Parts', used: 'Used PCs', shop: 'Shop and tools', rent: 'Rent and power', goals: 'Achievements' };
 function bank(k) {
   const { state } = k; const week = state.ledger.filter((l) => state.day - l.day < 7); const sum = (list) => list.reduce((n, l) => n + l.amount, 0); const days = [...new Set(state.ledger.map((l) => l.day))].reverse().slice(0, 14);
   const due = R.BILL_EVERY - (state.day % R.BILL_EVERY);
   return `<div class="bank" data-scroll="bank"><header><small>Shop account</small><b class="${state.cash < 0 ? 'minus' : ''}">${k.money(state.cash)}</b><small>You can go ${k.money(-R.OVERDRAFT)} below zero. Rent of ${k.money(R.rentOf(state))} is due in ${k.many(due, 'day')}.</small></header>
-    <section><h3>Last seven days</h3>${Object.entries(KINDS).map(([id, [name, icon]]) => { const list = week.filter((l) => l.kind === id); return list.length ? `<div class="sum"><i>${icon}</i><span>${name}</span><b class="${sum(list) < 0 ? '' : 'plus'}">${sum(list) < 0 ? '' : '+'}${k.money(sum(list))}</b></div>` : ''; }).join('') || '<p class="soft">No payments yet.</p>'}${week.length ? `<div class="sum total"><i></i><span>Altogether</span><b class="${sum(week) < 0 ? '' : 'plus'}">${sum(week) < 0 ? '' : '+'}${k.money(sum(week))}</b></div>` : ''}</section>
-    <section><h3>Statement</h3>${days.map((d) => `<h4>${dayName(k, d)}</h4>${state.ledger.filter((l) => l.day === d).reverse().map((l) => `<div class="sum"><i>${KINDS[l.kind]?.[1] || '•'}</i><span>${esc(l.text)}</span><b class="${l.amount > 0 ? 'plus' : ''}">${l.amount > 0 ? '+' : ''}${k.money(l.amount)}</b></div>`).join('')}`).join('') || '<p class="soft">Your statement starts with your next payment.</p>'}</section></div>`;
+    <section><h3>Last seven days</h3>${Object.entries(KINDS).map(([id, name]) => { const list = week.filter((l) => l.kind === id); return list.length ? `<div class="sum"><i>${SIGNS[id]}</i><span>${name}</span><b class="${sum(list) < 0 ? '' : 'plus'}">${sum(list) < 0 ? '' : '+'}${k.money(sum(list))}</b></div>` : ''; }).join('') || '<p class="soft">No payments yet.</p>'}${week.length ? `<div class="sum total"><i></i><span>Altogether</span><b class="${sum(week) < 0 ? '' : 'plus'}">${sum(week) < 0 ? '' : '+'}${k.money(sum(week))}</b></div>` : ''}</section>
+    <section><h3>Statement</h3>${days.map((d) => `<h4>${dayName(k, d)}</h4>${state.ledger.filter((l) => l.day === d).reverse().map((l) => `<div class="sum"><i>${SIGNS[l.kind] || ''}</i><span>${esc(l.text)}</span><b class="${l.amount > 0 ? 'plus' : ''}">${l.amount > 0 ? '+' : ''}${k.money(l.amount)}</b></div>`).join('')}`).join('') || '<p class="soft">Your statement starts with your next payment.</p>'}</section></div>`;
 }
 
 // ---------- Music ----------

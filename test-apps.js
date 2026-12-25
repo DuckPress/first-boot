@@ -88,6 +88,11 @@ for (let i = 0; i < 24; i++) {
   assert.equal(F.cleanName('<b>"My" & PC: 1/2</b>'), 'bMy  PC 12b');
 }
 
+{ // The filter says when it hides something, because a job may ask for a part that needs others along with it.
+  const ui = { ...D.freshDesk(), site: 'parts', type: 'board', basket: [], fitsOnly: true }; const k = kit(R.newGame(rng), ui, R.randomPc(3, rng), 0);
+  const html = appHtml.web(k); look(html, 'filtered'); assert.match(html, /items?, \d+ hidden</); ui.fitsOnly = false; assert(!/ hidden</.test(appHtml.web(k)));
+}
+
 const { at } = treeMap();
 assert.equal(new Set(Object.values(at).map((p) => `${p.x} ${p.y}`)).size, Object.keys(TREE).length, 'two upgrades sit on top of each other');
 
