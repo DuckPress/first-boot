@@ -52,6 +52,43 @@ const MAKERS = {
     }
     speckle(g, w, h, 5000, 0.08);
   }),
+  lino: () => paint(1024, 1024, (g, w, h) => {
+    const n = 4; const s = w / n;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const base = shade((r + c) % 2 ? 0x2f3a3f : 0xd9d2c0, between(0.95, 1.05));
+      g.fillStyle = css(base); g.fillRect(c * s, r * s, s, s);
+      for (let i = 0; i < 26; i++) { g.strokeStyle = css(shade(base, between(0.8, 1.25)), 0.22); g.lineWidth = between(1, 5); const x = c * s + rnd() * s; const y = r * s + rnd() * s; g.beginPath(); g.moveTo(x, y); g.lineTo(Math.min((c + 1) * s, x + between(8, 46)), Math.min((r + 1) * s, y + between(2, 16))); g.stroke(); }
+      g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 2; g.strokeRect(c * s, r * s, s, s);
+    }
+    speckle(g, w, h, 5000, 0.07);
+  }),
+  concrete: () => paint(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#85888a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 420; i++) {
+      const x = rnd() * w; const y = rnd() * h; const r = between(20, 150); const c = shade(0x85888a, between(0.78, 1.2));
+      const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, css(c, 0.13)); s.addColorStop(1, css(c, 0));
+      for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { g.setTransform(1, 0, 0, 1, dx, dy); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    speckle(g, w, h, 22000, 0.12, 2);
+    g.fillStyle = 'rgba(30,32,34,.55)'; g.fillRect(0, 0, w, 4); g.fillRect(0, 0, 4, h);
+  }),
+  // Short planks laid in a zig-zag. The pattern repeats every four planks both ways.
+  herringbone: () => paint(1024, 1024, (g, w) => {
+    const B = 128; const L = B * 4; // a plank is four times as long as it is wide
+    for (let n = -8; n < 16; n++) for (let m = -2; m < 3; m++) for (const flat of [true, false]) {
+      const x = n * B + m * L * 2 + (flat ? 0 : L); const y = n * B + (flat ? 0 : B - L);
+      if (x > w || y > w || x + L < 0 || y + L < 0) continue;
+      const k = Math.abs(Math.sin((((n % 8) + 8) % 8) * 12.9 + (flat ? 5 : 0)) * 43758.5) % 1; // the same plank has the same colour on both edges of the picture
+      const tone = shade(0xb07d4c, 0.8 + k * 0.34);
+      g.save(); g.translate(x, y);
+      if (!flat) { g.translate(B, 0); g.rotate(Math.PI / 2); }
+      grain(g, 0, 0, L, B, tone);
+      g.strokeStyle = 'rgba(35,18,6,.65)'; g.lineWidth = 3; g.strokeRect(0, 0, L, B);
+      g.restore();
+    }
+  }),
+  rain: () => paint(256, 512, (g, w, h) => { for (let i = 0; i < 130; i++) { const x = rnd() * w; const y = rnd() * h; const l = between(26, 90); g.strokeStyle = `rgba(215,230,240,${between(0.1, 0.5)})`; g.lineWidth = between(0.6, 1.5); for (const dy of [0, -h]) { g.beginPath(); g.moveTo(x, y + dy); g.lineTo(x - l * 0.06, y + l + dy); g.stroke(); } } }),
   wood: (base) => paint(1024, 512, (g, w, h) => { const n = 3; for (let i = 0; i < n; i++) { grain(g, 0, (i * h) / n, w, h / n, shade(base, between(0.9, 1.08))); g.fillStyle = 'rgba(30,15,5,.35)'; g.fillRect(0, (i * h) / n, w, 1.5); } }),
   plaster: (base) => paint(512, 512, (g, w, h) => {
     g.fillStyle = css(base); g.fillRect(0, 0, w, h);

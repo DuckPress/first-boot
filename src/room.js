@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { box, disc, mat, bake } from './models.js';
 import { texture } from './textures.js';
+import { FITTINGS } from './fittings.js';
+import { free } from './pcview.js';
 
 export const FLOOR = -6.2;
 const WOOD = { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 };
 const DARK = { tex: 'wood', tone: 0x6b4a33, tile: 5, rough: 0.7 };
-const WALL = { tex: 'plaster', tone: 0x5f8c8c, tile: 7, rough: 0.95, bump: 0.8, round: 0 };
+const WALL = { tex: 'plaster', tile: 7, rough: 0.95, bump: 0.8, round: 0 };
 const TRIM = { rough: 0.55 };
 
 // The sky and the sun through the day: hour, sky colour, sun colour, sun strength, general light.
@@ -18,18 +20,42 @@ const DAY = [
 export function createRoom(scene) {
   const room = new THREE.Group();
   scene.add(room);
-  const wall = (w, h, d, x, y, z, look = WALL) => box(room, w, h, d, 0xffffff, x, y, z, look);
-  box(room, 36, 0.2, 21, 0xffffff, 0, FLOOR - 0.1, 5, { tex: 'floor', tile: 9, rough: 0.55, bump: 1.4, round: 0 });
-  wall(36, 16, 0.3, 0, 1.6, -5.15);
-  wall(0.3, 16, 21, 17.15, 1.6, 5);
-  wall(36, 16, 0.3, 0, 1.6, 15.15);
-  wall(36, 0.2, 21, 0, 9.5, 5, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 });
-  // The window wall is built round a real hole, so sunlight falls through it on to the floor.
   const WIN = { y0: -1.6, y1: 6.2, z0: 1.8, z1: 10.2 };
-  wall(0.3, WIN.y0 - FLOOR + 0.2, 21, -17.15, (WIN.y0 + FLOOR) / 2, 5);
-  wall(0.3, 9.6 - WIN.y1, 21, -17.15, (9.6 + WIN.y1) / 2, 5);
-  wall(0.3, WIN.y1 - WIN.y0, WIN.z0 + 5.5, -17.15, (WIN.y0 + WIN.y1) / 2, (WIN.z0 - 5.5) / 2);
-  wall(0.3, WIN.y1 - WIN.y0, 15.5 - WIN.z1, -17.15, (WIN.y0 + WIN.y1) / 2, (WIN.z1 + 15.5) / 2);
+  box(room, 36, 0.2, 21, 0xffffff, 0, 9.5, 5, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 }); // ceiling
+  // Walls, floor and lampshades are drawn again whenever the player changes them.
+  const looks = new THREE.Group(); scene.add(looks);
+  function drawLooks({ paint, floor, lamps }) {
+    free(looks); looks.clear();
+    const wall = (w, h, d, x, y, z) => box(looks, w, h, d, 0xffffff, x, y, z, { ...WALL, tone: FITTINGS[paint].tone });
+    const { tex, tile, rough } = FITTINGS[floor];
+    box(looks, 36, 0.2, 21, 0xffffff, 0, FLOOR - 0.1, 5, { tex, tile, rough, bump: floor === 'boards' ? 1.4 : 0.5, round: 0 });
+    wall(36, 16, 0.3, 0, 1.6, -5.15);
+    wall(0.3, 16, 21, 17.15, 1.6, 5);
+    wall(36, 16, 0.3, 0, 1.6, 15.15);
+    // The window wall is built round a real hole, so sunlight falls through it on to the floor.
+    wall(0.3, WIN.y0 - FLOOR + 0.2, 21, -17.15, (WIN.y0 + FLOOR) / 2, 5);
+    wall(0.3, 9.6 - WIN.y1, 21, -17.15, (9.6 + WIN.y1) / 2, 5);
+    wall(0.3, WIN.y1 - WIN.y0, WIN.z0 + 5.5, -17.15, (WIN.y0 + WIN.y1) / 2, (WIN.z0 - 5.5) / 2);
+    wall(0.3, WIN.y1 - WIN.y0, 15.5 - WIN.z1, -17.15, (WIN.y0 + WIN.y1) / 2, (WIN.z1 + 15.5) / 2);
+    bulbs = [];
+    const lit = (geometry, x, y) => { const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: FITTINGS[lamps].tone })); m.position.set(x, y, 5); looks.add(m); bulbs.push(m); };
+    for (const x of [-9.5, 9.5]) {
+      if (lamps === 'panels') {
+        box(looks, 7, 0.22, 2.2, 0x2a3034, x, 8.5, 5, { metal: 0.6, rough: 0.4 }); lit(new THREE.BoxGeometry(6.7, 0.06, 1.9), x, 8.37);
+        for (const dx of [-3, 3]) disc(looks, 0.02, 1, 0x20262b, x + dx, 9, 5, 6).rotation.x = 0;
+      } else {
+        disc(looks, 0.03, 1.4, 0x20262b, x, 8.8, 5, 8).rotation.x = 0;
+        if (lamps === 'globes') { disc(looks, 0.3, 0.3, 0xb98a3a, x, 8.15, 5, 20, { metal: 0.9, rough: 0.3 }).rotation.x = 0; lit(new THREE.SphereGeometry(0.75, 28, 18), x, 7.4); } else {
+          const shade = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.9, 32, 1, true), mat(0x2f5a55, { rough: 0.4, metal: 0.3, side: THREE.DoubleSide })); shade.position.set(x, 7.9, 5); looks.add(shade);
+          lit(new THREE.SphereGeometry(0.3, 18, 12), x, 7.6);
+        }
+      }
+    }
+    bake(looks);
+    bright = FITTINGS[lamps].bright;
+    for (const l of ceiling) l.color.set(FITTINGS[lamps].tone);
+  }
+  let bulbs = []; let bright = 1; const ceiling = [];
   const midY = (WIN.y0 + WIN.y1) / 2; const midZ = (WIN.z0 + WIN.z1) / 2;
   for (const y of [WIN.y0, WIN.y1]) box(room, 0.55, 0.32, WIN.z1 - WIN.z0 + 0.6, 0xf1ece0, -17, y, midZ, TRIM);
   for (const z of [WIN.z0, midZ, WIN.z1]) box(room, z === midZ ? 0.2 : 0.5, WIN.y1 - WIN.y0, z === midZ ? 0.18 : 0.32, 0xf1ece0, -17, midY, z, TRIM);
@@ -44,12 +70,15 @@ export function createRoom(scene) {
   const town = flat(70, 22, new THREE.MeshBasicMaterial({ map: texture('town'), transparent: true, toneMapped: false }), -36, 4, midZ, Math.PI / 2);
   const townlights = flat(70, 22, new THREE.MeshBasicMaterial({ map: texture('townlights'), transparent: true, opacity: 0, toneMapped: false }), -35.8, 4, midZ, Math.PI / 2);
 
+  const rain = flat(30, 26, new THREE.MeshBasicMaterial({ map: texture('rain').clone(), transparent: true, toneMapped: false, depthWrite: false }), -21, 3, midZ, Math.PI / 2);
+  rain.material.map.repeat.set(3, 1.4); rain.visible = false;
+
   for (const [w, d, x, z] of [[36, 0.12, 0, -4.94], [36, 0.12, 0, 14.94], [0.12, 21, 16.94, 5], [0.12, 21, -16.94, 5]]) box(room, w, 0.6, d, 0xefe9db, x, FLOOR + 0.3, z, TRIM);
 
   // Soft dark patches where furniture meets the floor.
-  const contact = (w, d, x, z, turn = 0) => {
+  const contact = (w, d, x, z, turn = 0, parent = room) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: texture('shadow'), transparent: true, depthWrite: false, opacity: 0.75 }));
-    m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, FLOOR + 0.02, z); room.add(m);
+    m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, FLOOR + 0.02, z); parent.add(m);
   };
   contact(13, 8, 0, 0.2); contact(9, 6, -11, -0.5, 0.45); contact(9, 5, 11, -2.4, -0.35);
 
@@ -121,7 +150,21 @@ export function createRoom(scene) {
   note('monitor', desk, 1.62, 0.1, -0.47); note('desk', desk, 3.1, -4.3, 0.6, 0, Math.PI / 2, -0.08);
   note('bench', bench, -4.2, -2.33, 1.4, -Math.PI / 2, 0, 0.3); note('shelf', shelf, -2.3, 0.72, 1.32);
 
-  for (const g of [bench, desk, shelf, door, room]) bake(g); // hundreds of little boxes become a handful of meshes
+  // Bought later: a second bench by the back wall, and a plinth in the window.
+  const bench2 = group('bench2', -1.2, 0, 12.8, Math.PI);
+  box(bench2, 6.4, 0.3, 3.2, 0xffffff, 0, -2.6, 0, WOOD);
+  for (const x of [-2.9, 2.9]) for (const z of [-1.3, 1.3]) box(bench2, 0.35, 3.45, 0.35, 0xffffff, x, -4.47, z, DARK);
+  box(bench2, 5.6, 0.2, 2.6, 0xffffff, 0, -5.1, 0, DARK);
+  box(bench2, 4.6, 0.05, 2.5, 0xffffff, 0, -2.43, 0, { tex: 'rubber', tone: 0x5a4a3a, tile: 2, rough: 0.9, round: 0.02 });
+  contact(8.6, 5, 0, 0, 0, bench2);
+  const plinth = group('window', -15.3, 0, 6);
+  box(plinth, 3, 2.9, 9.4, 0xffffff, 0, FLOOR + 1.45, 0, { tex: 'wood', tone: 0x2f3437, tile: 5, rough: 0.6 });
+  box(plinth, 3.3, 0.16, 9.7, 0xffffff, 0, FLOOR + 2.98, 0, WOOD);
+  for (const z of [-2.4, 2.4]) disc(plinth, 1.45, 0.12, 0x1c2125, 0, FLOOR + 3.1, z, 40, { rough: 0.35, metal: 0.4 }).rotation.x = 0;
+  contact(5.4, 11, 0.3, 0, 0, plinth);
+  bench2.visible = plinth.visible = false;
+
+  for (const g of [bench, desk, shelf, door, bench2, plinth, room]) bake(g); // hundreds of little boxes become a handful of meshes
 
   // ---------- Light ----------
   const hemi = new THREE.HemisphereLight(0xfff6e6, 0x7a6248, 0.9); scene.add(hemi);
@@ -130,44 +173,54 @@ export function createRoom(scene) {
   scene.add(sun, sun.target); sun.target.position.set(-5, -3, 5);
   const lamp = new THREE.SpotLight(0xffe2b4, 1, 40, 0.72, 0.55, 1.6); lamp.position.set(2.2, 8, 8.5); lamp.target.position.set(0, -0.8, 0); lamp.castShadow = true;
   lamp.shadow.normalBias = 0.03; lamp.shadow.bias = -0.0005; Object.assign(lamp.shadow.camera, { near: 2, far: 24 }); scene.add(lamp, lamp.target);
-  const bulbs = [];
-  for (const x of [-9.5, 9.5]) {
-    const l = new THREE.PointLight(0xffe0b0, 1, 34, 1.7); l.position.set(x, 7.2, 5); scene.add(l);
-    disc(room, 0.03, 1.4, 0x20262b, x, 8.8, 5, 8).rotation.x = 0;
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.9, 32, 1, true), mat(0x2f5a55, { rough: 0.4, metal: 0.3, side: THREE.DoubleSide })); shade.position.set(x, 7.9, 5); room.add(shade);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe0b0 })); bulb.position.set(x, 7.6, 5); room.add(bulb);
-    bulbs.push([l, bulb]);
-  }
+  for (const x of [-9.5, 9.5]) { const l = new THREE.PointLight(0xffe0b0, 1, 34, 1.7); l.position.set(x, 6.4, 5); scene.add(l); ceiling.push(l); }
   const glow = new THREE.PointLight(0x6fb6e6, 5, 11, 1.6); glow.position.set(-10, -0.6, 1.6); scene.add(glow); // the monitor's light on the desk
 
   // Everything lit stays below 1, so only lamps are bright enough to glow. The camera exposure makes up for it.
   const DIM = 0.4;
-  let hourNow = 9; let lampLevel = 1; let outside = 1;
+  let hourNow = 9; let lampLevel = 1; let outside = 1; let wet = false;
   const a = new THREE.Color(); const b = new THREE.Color();
   function relight() {
     const i = Math.max(1, DAY.findIndex(([h]) => h >= hourNow));
     const [h0, sky0, sun0, s0, g0] = DAY[i - 1]; const [h1, sky1, sun1, s1, g1] = DAY[i];
     const k = Math.min(1, Math.max(0, (hourNow - h0) / (h1 - h0))); const mix = (x, y) => x + (y - x) * k;
-    sky.material.color.copy(a.set(sky0)).lerp(b.set(sky1), k).multiplyScalar(outside);
-    const light = mix(g0, g1);
+    const light = mix(g0, g1) * (wet ? 0.72 : 1);
+    sky.material.color.copy(a.set(sky0)).lerp(b.set(sky1), k);
+    if (wet) sky.material.color.lerp(b.set(0x78848c).multiplyScalar(light), 0.85);
+    sky.material.color.multiplyScalar(outside);
+    rain.material.color.setScalar((0.25 + light * 0.75) * outside);
     town.material.color.setScalar((0.25 + light * 0.75) * outside);
     townlights.material.opacity = Math.max(0, 1 - light * 2.2);
-    sun.color.copy(a.set(sun0)).lerp(b.set(sun1), k); sun.intensity = mix(s0, s1) * DIM;
+    sun.color.copy(a.set(sun0)).lerp(b.set(sun1), k); sun.intensity = mix(s0, s1) * DIM * (wet ? 0.06 : 1);
     // The sun crosses the window from one side to the other and sinks towards evening.
     const across = (hourNow - 13.5) / 6;
     sun.position.copy(sun.target.position).add(new THREE.Vector3(-34, Math.max(6, 25 - Math.abs(across) * 17), -across * 16));
-    hemi.intensity = (0.12 + light * 0.75 + lampLevel * 0.3) * DIM;
+    hemi.intensity = (0.12 + light * 0.75 + lampLevel * 0.3 * bright) * DIM;
     scene.environmentIntensity = (0.05 + light * 0.2 + lampLevel * 0.12) * DIM;
     lamp.intensity = 175 * lampLevel * DIM;
     pane.material.emissiveIntensity = 0.45 * light * DIM;
     monitor.material.emissiveIntensity = 0.36;
-    for (const [l, bulb] of bulbs) { l.intensity = 48 * lampLevel * DIM; bulb.material.emissiveIntensity = 0.05 + 1.5 * lampLevel; }
+    for (const l of ceiling) l.intensity = 48 * lampLevel * bright * DIM;
+    for (const bulb of bulbs) bulb.material.emissiveIntensity = 0.05 + 1.5 * lampLevel;
     glow.intensity = (7 + 9 * (1 - lampLevel)) * DIM;
   }
-  relight();
+  let shown = '';
+  function dress(fit) {
+    const key = [fit.paint, fit.floor, fit.lamps, ...fit.owned].join();
+    if (key === shown) return false;
+    shown = key;
+    drawLooks(fit);
+    bench2.visible = fit.owned.includes('bench2'); plinth.visible = fit.owned.includes('window');
+    relight();
+    return true;
+  }
+  dress({ paint: 'teal', floor: 'boards', lamps: 'shades', owned: [] });
 
   return {
-    bench, desk, shelf, door, targets: [desk, bench, shelf, door, ...loose],
+    bench, desk, shelf, door, bench2, plinth, dress,
+    get targets() { return [desk, bench, shelf, door, ...loose, ...[bench2, plinth].filter((g) => g.visible)]; },
+    setRain(on) { wet = rain.visible = on; relight(); },
+    fall(by) { if (wet) rain.material.map.offset.y += by; },
     // `light` is the hour that sets the daylight, `shown` is what the wall clock says.
     setClock(light, shown = light) { hourNow = light; hour.rotation.z = -(shown / 12) * Math.PI * 2; minute.rotation.z = -shown * Math.PI * 2; relight(); },
     setOutside(level) { outside = level; relight(); }, // the glow pass brightens the view, so the sky has to come down

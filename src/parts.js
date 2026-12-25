@@ -129,13 +129,3 @@ export function specs(p) {
     case 'sleeve': return `Dresses the power cables${colours(p)}${lights(p)}`;
   }
 }
-
-// The idea borrowed from PC Building Simulator: do the fiddly step by hand, then buy your way out of it.
-export const TOOLS = {
-  quick:   { name: 'Power screwdriver', price: 200, level: 2, text: 'Screws turn three times faster.' },
-  tester:  { name: 'Part tester', price: 300, level: 3, text: 'Shows which parts are faulty when you point at them, and in your stock.' },
-  cables:  { name: 'Cable kit', price: 350, level: 3, text: 'One click plugs in every cable.' },
-  shelf:   { name: 'Bigger shelf', price: 400, level: 4, text: 'Take five jobs at once instead of three.' },
-  blower:  { name: 'Air blower', price: 250, level: 4, text: 'One click clears all the dust.' },
-  auto:    { name: 'Auto screwdriver', price: 700, level: 5, text: 'One click does every screw on a part.' },
-};

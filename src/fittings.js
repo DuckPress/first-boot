@@ -1,0 +1,24 @@
+// What money can do for the shop itself. Paint, floors and lamps are a choice of looks: once bought, switch as often as you like.
+// `appeal` is what customers notice. Each point makes them pay 2% more for your work.
+export const LOOKS = { paint: 'Paint', floor: 'Floor', lamps: 'Lamps' };
+export const FITTINGS = {
+  teal:     { kind: 'paint', name: 'Old teal', tone: 0x5f8c8c, appeal: 0 },
+  cream:    { kind: 'paint', name: 'Fresh cream', tone: 0xd8cbb0, price: 150, level: 1, appeal: 1 },
+  brick:    { kind: 'paint', name: 'Warm terracotta', tone: 0xa9604a, price: 150, level: 1, appeal: 1 },
+  forest:   { kind: 'paint', name: 'Forest green', tone: 0x40614b, price: 200, level: 2, appeal: 1 },
+  navy:     { kind: 'paint', name: 'Midnight blue', tone: 0x344a6b, price: 200, level: 2, appeal: 1 },
+  slate:    { kind: 'paint', name: 'Charcoal', tone: 0x474b50, price: 300, level: 4, appeal: 2 },
+
+  boards:   { kind: 'floor', name: 'Old floorboards', tex: 'floor', tile: 9, rough: 0.55, appeal: 0 },
+  lino:     { kind: 'floor', name: 'Checked lino', tex: 'lino', tile: 6, rough: 0.35, price: 350, level: 2, appeal: 1 },
+  concrete: { kind: 'floor', name: 'Polished concrete', tex: 'concrete', tile: 11, rough: 0.3, price: 600, level: 3, appeal: 2 },
+  oak:      { kind: 'floor', name: 'Oak herringbone', tex: 'herringbone', tile: 7, rough: 0.45, price: 1100, level: 5, appeal: 3 },
+
+  shades:   { kind: 'lamps', name: 'Old tin shades', tone: 0xffe0b0, bright: 1, appeal: 0 },
+  globes:   { kind: 'lamps', name: 'Glass globes', tone: 0xffd9a0, bright: 1.25, price: 300, level: 2, appeal: 1 },
+  panels:   { kind: 'lamps', name: 'Studio panels', tone: 0xf2f4ff, bright: 1.6, price: 750, level: 4, appeal: 2 },
+
+  bench2:   { kind: 'extra', name: 'Second bench', text: 'Room for one more PC, by the back wall.', price: 900, level: 3, appeal: 0 },
+  window:   { kind: 'extra', name: 'Display window', text: 'Show off two PCs of your own. The better they look, the more people notice.', price: 1200, level: 3, appeal: 1 },
+};
+export const PLACES = 2; // PCs the window holds

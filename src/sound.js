@@ -1,0 +1,109 @@
+// Every sound is made here from noise and simple waves, so the game needs no sound files.
+const SECONDS = 2; // of noise, played round and round
+
+export function createSound(prefs) {
+  let ctx = null; let main; let fx; let air; let music; let hiss; let fanTone; let fanAir; let hum; let rainAir;
+  const now = () => ctx.currentTime;
+  const ease = (param, value, time = 0.4) => param.setTargetAtTime(value, now(), time);
+  const gain = (to, value = 0) => { const g = ctx.createGain(); g.gain.value = value; g.connect(to); return g; };
+  const filter = (to, type, freq, q = 0.7) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; f.connect(to); return f; };
+  function source(to, loop) { const s = ctx.createBufferSource(); s.buffer = hiss; s.loop = loop; s.connect(to); return s; }
+
+  // Browsers only allow sound after a click or a key press, so this runs on the first one.
+  function start() {
+    if (ctx) { if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); return; }
+    try { ctx = new AudioContext(); } catch { return; } // no sound on this device
+    hiss = ctx.createBuffer(1, ctx.sampleRate * SECONDS, ctx.sampleRate);
+    const data = hiss.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = 0.002; limit.connect(ctx.destination); // nothing distorts, however much happens at once
+    main = gain(limit); fx = gain(main, 1); air = gain(main, 1); music = gain(main);
+    // A running PC: rushing air, and the hum of the blades under it.
+    fanAir = gain(air); fanTone = filter(fanAir, 'bandpass', 500, 0.6); source(fanTone, true).start();
+    const low = filter(gain(fanAir, 0.22), 'lowpass', 420);
+    hum = [1, 2.01].map((n) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 80 * n; o.connect(low); o.start(); return [o, n]; });
+    rainAir = gain(air); source(filter(filter(rainAir, 'highpass', 700), 'lowpass', 4200), true).start(0, 1);
+    apply();
+    setInterval(tune, 400);
+  }
+  function apply() {
+    if (!ctx) return;
+    ease(main.gain, prefs.sound ? prefs.volume ** 1.5 : 0, 0.05);
+    ease(music.gain, prefs.music ? 0.5 : 0, 0.3);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else ctx?.resume(); });
+
+  // ---------- Building blocks ----------
+  const ready = () => ctx && prefs.sound;
+  function tone(freq, ms, { type = 'sine', at = 0, loud = 0.1, to = freq, rise = 0.003, out = fx } = {}) {
+    if (!ready()) return;
+    const t = now() + at; const end = t + ms / 1000; const o = ctx.createOscillator(); const g = gain(out);
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, end);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + rise); g.gain.exponentialRampToValueAtTime(0.0001, end);
+    o.connect(g); o.start(t); o.stop(end); o.onended = () => g.disconnect();
+  }
+  function puff(freq, ms, { type = 'bandpass', at = 0, loud = 0.2, to = freq, q = 1, rise = 0.002 } = {}) {
+    if (!ready()) return;
+    const t = now() + at; const end = t + ms / 1000; const g = gain(fx); const f = filter(g, type, freq, q);
+    f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(to, end);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud * 3, t + rise); g.gain.exponentialRampToValueAtTime(0.0001, end); // filters swallow most of the noise
+    const s = source(f, false); s.start(t, Math.random() * (SECONDS - 1)); s.stop(end); s.onended = () => g.disconnect();
+  }
+  const strike = (f, at, loud) => [[1, 1100, 1], [2.76, 620, 0.5], [5.4, 260, 0.3]].forEach(([n, ms, k]) => tone(f * n, ms, { at, loud: loud * k }));
+  const bubbles = (n, low, high) => { for (let i = 0; i < n; i++) { const f = low + Math.random() * (high - low); tone(f, 70 + Math.random() * 60, { at: i * 0.09 + Math.random() * 0.05, loud: 0.09, to: f * 1.7, rise: 0.012 }); } };
+  // Hard floors click, wooden ones thud.
+  const HEELS = { boards: [170, 900], lino: [240, 1500], concrete: [260, 2400], oak: [210, 1300] };
+
+  const play = {
+    ratchet() { puff(3400 + Math.random() * 500, 24, { loud: 0.16, q: 2 }); },
+    screw() { puff(1700, 45, { loud: 0.24, q: 2 }); tone(190, 70, { loud: 0.14, to: 110 }); },
+    part() { puff(2600, 70, { loud: 0.09, to: 1500 }); puff(340, 130, { type: 'lowpass', at: 0.05, loud: 0.5 }); },
+    slot() { puff(420, 110, { type: 'lowpass', loud: 0.55 }); puff(2300, 28, { at: 0.09, loud: 0.3, q: 3 }); tone(240, 60, { at: 0.09, loud: 0.1, to: 150 }); },
+    cable() { puff(1500, 22, { loud: 0.22, q: 3 }); puff(2700, 20, { at: 0.07, loud: 0.26, q: 4 }); },
+    dust() { puff(3600, 420, { type: 'highpass', loud: 0.07, rise: 0.05 }); },
+    tie() { for (let i = 0; i < 8; i++) puff(1900 + i * 190, 13, { at: i * 0.026, loud: 0.15, q: 5 }); },
+    fill() { bubbles(6, 170, 330); }, drain() { bubbles(9, 110, 240); puff(700, 700, { loud: 0.05, rise: 0.1, to: 350 }); },
+    gurgle() { bubbles(14, 90, 210); },
+    paste() { puff(650, 220, { type: 'lowpass', loud: 0.28, rise: 0.06, to: 260 }); },
+    page() { puff(1500, 190, { loud: 0.13, to: 4200, rise: 0.05 }); },
+    good() { [523, 659, 784].forEach((f, i) => tone(f, 420, { at: i * 0.1, loud: 0.075, type: 'triangle' })); },
+    bad() { tone(196, 300, { loud: 0.12, type: 'triangle' }); tone(147, 520, { at: 0.17, loud: 0.12, type: 'triangle' }); },
+    cash() { puff(2200, 40, { loud: 0.25, q: 2 }); puff(500, 90, { type: 'lowpass', at: 0.05, loud: 0.4 }); strike(1870, 0.13, 0.07); strike(2350, 0.2, 0.05); },
+    bell() { strike(1240, 0, 0.09); strike(1240, 0.17, 0.055); strike(1310, 0.33, 0.03); },
+    knock() { for (const at of [0, 0.17, 0.34]) { puff(260, 90, { type: 'lowpass', at, loud: 0.9 }); tone(150, 80, { at, loud: 0.16, to: 90 }); } },
+    click() { puff(1300, 24, { loud: 0.4, q: 2 }); tone(140, 50, { loud: 0.12, to: 90 }); },
+    beep(step = 0) { tone(880 + step * 70, 70, { type: 'square', loud: 0.05 }); },
+    step(floor) { const [low, heel] = HEELS[floor] || HEELS.boards; const k = 0.85 + Math.random() * 0.3; puff(low * k, 95, { type: 'lowpass', loud: 0.42 }); puff(heel * k, 22, { loud: 0.05, q: 1.5 }); },
+    hammer() { for (const at of [0, 0.22, 0.44]) { puff(900, 45, { at, loud: 0.35, q: 1.5 }); tone(260, 90, { at, loud: 0.12, to: 180 }); } },
+  };
+
+  // ---------- Sounds that go on ----------
+  // `level` is in dB, as the test screen shows it. A quiet PC is a whisper and a loud one fills the room. 0 is off.
+  function fans(level, near = 1) {
+    if (!ctx) return;
+    const k = level ? Math.min(1, Math.max(0, (level - 24) / 20)) : 0;
+    ease(fanAir.gain, level ? (0.012 + 0.2 * k * k) * near : 0, level ? 0.7 : 0.35);
+    ease(fanTone.frequency, 380 + 900 * k, 0.7);
+    for (const [o, n] of hum) ease(o.frequency, (level ? 62 + 95 * k : 30) * n, 0.8);
+  }
+  function rain(on) { if (ctx) ease(rainAir.gain, on ? 0.045 : 0, 1.2); }
+
+  // ---------- Music ----------
+  // Four slow chords, with a few loose notes picked at random over the top. Planned a little ahead, so a busy moment cannot trip it.
+  const CHORDS = [[50, 57, 60, 64, 65], [43, 55, 59, 62, 64], [48, 55, 59, 62, 64], [45, 55, 60, 64, 67]];
+  const SCALE = [72, 74, 76, 79, 81, 84];
+  const BAR = 4.2;
+  let next = 0; let bar = 0;
+  const pitch = (n) => 440 * 2 ** ((n - 69) / 12);
+  function tune() {
+    if (!ready() || !prefs.music || ctx.state !== 'running') { next = 0; return; }
+    if (next < now()) next = now() + 0.2;
+    if (next > now() + 1) return;
+    const at = next - now();
+    CHORDS[bar % 4].forEach((n, i) => { for (const off of [0.998, 1.002]) tone(pitch(n) * off, BAR * 1150, { type: i ? 'triangle' : 'sine', at: at + i * 0.05, loud: i ? 0.017 : 0.05, rise: 0.5, out: music }); });
+    if (bar % 8 > 1) for (let beat = 0; beat < 8; beat++) if (Math.random() < 0.3) tone(pitch(SCALE[Math.floor(Math.random() * SCALE.length)]), 1300, { at: at + (beat * BAR) / 8, loud: 0.028, rise: 0.012, out: music });
+    next += BAR; bar++;
+  }
+
+  return { start, apply, play, fans, rain, get on() { return !!ctx; } };
+}

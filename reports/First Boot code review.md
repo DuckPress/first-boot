@@ -2,7 +2,7 @@
 
 Reviewed on 25 December 2026, after the detailed-parts update. Nothing in the code was changed by this review.
 
-**Update, same day:** version control is started, and findings 1 to 7 are fixed, each marked below. Findings 8 to 18 are still open. Line numbers point to the code as reviewed, which is the first commit.
+**Update, same day:** version control is started, and findings 1 to 10 and 12 are fixed, each marked below. Findings 11 and 13 to 18 are still open. Line numbers point to the code as reviewed, which is the first commit.
 
 **What this repo does:** First Boot is a first-person PC repair game that runs in a web browser. The rules, the 3D view and the screens are plain JavaScript. The only library shipped with the game is three.js, which draws the 3D. The game saves in the player's own browser, and there is no server.
 
@@ -15,13 +15,13 @@ Every problem below was proven with a real case, by running the game's own rules
 | Group | Findings | Meaning |
 |---|---|---|
 | Must fix (all fixed) | 1 to 3 | Players can cheat, or you or a player can lose work |
-| Should fix (4 to 7 fixed) | 4 to 11 | Wrong or confusing in normal play, or risky without a test |
+| Should fix (4 to 10 fixed) | 4 to 11 | Wrong or confusing in normal play, or risky without a test |
 | Nice to have | 12 to 18 | Small gains and tidying |
 
 ## Must fix
 
 1. **Players can strip a customer's PC and keep the parts** (`src/rules.js:774`)
-   - **Status:** Fixed. Giving up now charges the new price of any working part that is missing, and says so first.
+   - **Status:** Fixed. Giving up now charges the new price of any part that is missing, and says so first. The first version of this fix left out parts that arrived broken, which could still be taken and sold; that gap was closed when the upgrade tree was added.
    - **What this is:** "Give up" sends a PC back unfinished. It returns the deposit and costs one star.
    - **Problem:** It never checks what is left inside the PC. I took all 10 parts out of a customer's PC, gave up, and sold them for $446. The only cost was one bad rating, and ratings do not reduce income except from the eight regulars.
    - **Fix:** When giving up, charge the new price of every part in `job.before` that is no longer in the PC. That is about three lines in `giveUp`, plus one test.
@@ -72,18 +72,21 @@ Every problem below was proven with a real case, by running the game's own rules
    - **If we skip it:** The same parts fit or do not fit depending on the order, which feels like a bug because it is one.
 
 8. **No test covers the 3D view or the screens** (`test.js`)
+   - **Status:** Fixed for the 3D view. `test-view.js` takes PCs apart and rebuilds them, and checks that every click spot exists and that the mouse can reach it, for all 91 parts. The drawing of a PC moved from `scene.js` to `pcview.js` so it can run without a screen. The menus and pages still have no test.
    - **What this is:** `npm test` plays thousands of jobs using the rules only. It never loads `scene.js`, `models.js` or `main.js`.
    - **Problem:** Earlier in this project, thermal paste could not be applied at all because its click spot was missing from the 3D view. Every test passed. The game now logs a message when that happens, but only if somebody plays that exact step with the console open.
    - **Fix:** Add one test that builds each kind of PC, asks the rules what can be clicked, and checks that the 3D view made a click spot for each. three.js can build shapes without a browser. It needs a small stand-in for the drawing canvas.
    - **If we skip it:** The next new part type can ship impossible to fit.
 
 9. **Jobs never end, however late they are** (`src/rules.js:672` and `:743`)
+   - **Status:** Fixed. Five days late, the customer takes the PC back. The deposit and the price of any missing part are charged, and the closing summary says so.
    - **What this is:** Customers pay a deposit for parts up front and expect the PC back by a day.
    - **Problem:** Nothing happens after the deadline except lost stars, which stop at one. I took a water loop job, kept its $750 deposit for 40 days, and could still finish it for full pay.
    - **Fix:** After about five days late, have the customer collect the PC: run the same code as giving up, and say so in the closing summary. Do number 1 first, so missing parts are charged too.
    - **If we skip it:** Deadlines are decoration, and deposits work as a free loan.
 
 10. **One fault cannot be seen** (`src/models.js`, `radiatorPlace`)
+    - **Status:** Fixed. The fault only happens to 240 and 280 mm radiators.
     - **What this is:** Some customers arrive with a radiator mounted too low. The player should spot it and move it.
     - **Problem:** A 360 mm radiator fills the whole height of the case, so its "low" and normal positions look the same. The only clue is the gurgling text. It is rare: 3 times in 1,500 fault jobs at top level.
     - **Fix:** In `addFaults`, allow this fault only for 240 and 280 mm radiators. One condition.
@@ -98,6 +101,7 @@ Every problem below was proven with a real case, by running the game's own rules
 ## Nice to have
 
 12. **The basket empties without warning at closing time** (`src/main.js:368`)
+    - **Status:** Fixed. The basket is kept overnight, and the Parts shop tab shows how many parts are in it.
     - **What this is:** At 18:00 the day ends, even if you are shopping.
     - **Problem:** Everything in the basket is thrown away, and the summary does not mention it.
     - **Fix:** Leave `basket` out of the list of things that get reset there.
@@ -158,7 +162,7 @@ Every problem below was proven with a real case, by running the game's own rules
 | 5 | 9 | A design choice, so decide how strict customers should be |
 | 6 | 12 to 18 | When you are next working in those files |
 
-**Verdict:** healthy for its size. The urgent findings are fixed; number 8, a test for the 3D view, is the next one worth doing.
+**Verdict:** healthy for its size. Everything urgent is fixed. Of what is left, number 13, two open windows overwriting each other, is the only one that can lose a player's progress.
 
 **Lean:** about -15 lines, -0 dependencies possible.
 

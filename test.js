@@ -1,7 +1,9 @@
 // Run with: npm test. To save time, run node test.js 1/4, 2/4, 3/4 and 4/4 side by side: together they check everything.
 // A robot player finishes hundreds of random jobs using only the moves the 3D view offers.
 import assert from 'node:assert';
-import { PARTS, TOOLS } from './src/parts.js';
+import { PARTS } from './src/parts.js';
+import { TREE, BRANCHES } from './src/tree.js';
+import { FITTINGS, LOOKS, PLACES } from './src/fittings.js';
 import * as R from './src/rules.js';
 import { THEMES, styleScore, lighting } from './src/style.js';
 
@@ -71,7 +73,7 @@ for (const xp of [0, 80, 220, 420, 700, 1050, 1500, 2100, 2900, 3900].filter((_,
     let profit = 0; let same = 0;
     const runs = 50;
     for (let i = 0; i < runs; i++) {
-      const state = stateAt(xp, { cash: 12000, tools: i % 2 ? Object.keys(TOOLS) : [] });
+      const state = stateAt(xp, { cash: 12000, tools: i % 2 ? Object.keys(TREE) : [] });
       const job = R.makeJob(state, type, rng);
       if (job.type === type) same++;
       const start = R.boot(job.pc);
@@ -97,11 +99,11 @@ assert.deepEqual([...lights].sort(), ['all', 'boot', 'cpu', 'dram', 'heat', 'non
 
 if (share !== shares) { console.log(`Jobs ${share}/${shares} passed`); process.exit(); }
 
-// Used PCs pay off on average, even when every fault is fixed with a new part.
-{
+// Used PCs pay off on average, even when every fault is fixed with a new part. Skills help, but it stays a gamble.
+for (const tools of [[], Object.keys(TREE)]) {
   let profit = 0; let losses = 0;
   for (let i = 0; i < 400; i++) {
-    const state = stateAt(700);
+    const state = stateAt(700, { tools });
     state.market = [R.makeListing(state, rng)];
     const before = state.cash;
     assert.equal(R.buyUsed(state, state.market[0].id), '');
@@ -161,6 +163,100 @@ for (const type of ['virus', 'replace', 'diagnose', 'double']) {
   assert.deepEqual(['dots', 'glowline'].map((id) => R.suits(pc('slate', null), id)), [true, false]);
   assert.equal(R.suits(R.emptyPc(), 'glowline'), true, 'an empty PC rules nothing out');
 }
+
+// Taking only the broken part and giving up does not pay either, and costs the same as a good one, so it gives nothing away.
+{
+  const state = stateAt(3900, { tools: ['salvage'] }); let job; do job = R.makeJob(state, 'replace', rng); while (!job.pc.parts.gpu.broken);
+  state.inbox.push(job); R.accept(state, job.id); const { cash } = state;
+  job.pc.panel = { on: false, screws: [false, false] }; job.pc.parts.gpu.screws = [false];
+  R.act(state, job.pc, R.targets(job.pc, 'remove').find((t) => t.slot === 'gpu' && t.kind === 'part'));
+  assert.equal(R.missingParts(job), PARTS[job.before.gpu].price);
+  R.giveUp(state, job); R.sell(state, state.items[0]);
+  assert(state.cash < cash - job.deposit, 'broken parts can be stolen');
+}
+
+// The upgrade tree: it hangs together, points add up, and the order is enforced.
+{
+  for (const [id, u] of Object.entries(TREE)) {
+    assert(BRANCHES[u.branch] && u.name && u.text, id);
+    let up = u; for (let n = 0; up.needs; n++) { assert(n < 10, `${id} needs itself`); assert.equal(TREE[up.needs]?.branch, u.branch, `${id} hangs from nothing`); up = TREE[up.needs]; }
+    assert(!u.price || (u.level >= 2 && u.level <= 10), id);
+  }
+  const skills = Object.keys(TREE).filter((id) => !TREE[id].price);
+  assert.equal(R.skillPoints(stateAt(0)), 0); assert.equal(R.skillPoints(stateAt(80)), 1); assert.equal(R.skillPoints(stateAt(3900)), 9);
+  assert(skills.length > 9, 'the last level pays for every skill, so there is nothing to choose');
+  const state = stateAt(80, { cash: 1000 });
+  assert.equal(R.upgrade(state, 'tester'), 'Needs Good ear'); assert.equal(R.upgrade(state, 'ear'), ''); assert.equal(R.skillPoints(state), 0);
+  assert.notEqual(R.upgrade(state, 'ear'), ''); assert.equal(R.upgrade(state, 'charm'), 'Needs a skill point'); assert.equal(R.upgrade(state, 'tester'), 'Needs level 3');
+  assert.equal(R.upgrade(state, 'quick'), ''); assert.deepEqual([state.cash, state.tools], [800, ['ear', 'quick']]);
+  state.cash = 10; state.xp = 3900; assert.equal(R.upgrade(state, 'tester'), 'You cannot afford that yet');
+  // Everything can be had in the end, in some order.
+  const rich = stateAt(9000, { cash: 1e5 }); for (let n = 0; n < 10; n++) for (const id of Object.keys(TREE)) R.upgrade(rich, id);
+  assert.equal(rich.tools.length, Object.keys(TREE).length);
+}
+
+// Every skill changes something.
+{
+  const [plain, full] = [[], Object.keys(TREE)].map((tools) => stateAt(3900, { tools }));
+  const used = { id: 'tiger90', used: true };
+  assert(R.sellPrice(full, used) > R.sellPrice(plain, used)); assert(R.partPrice(full, 'tiger90') < R.partPrice(plain, 'tiger90'));
+  assert.deepEqual([R.deliveryPrice(full, 'slow'), R.deliveryPrice(full, 'fast'), R.deliveryPrice(plain, 'slow'), R.deliveryPrice(plain, 'fast')], [0, 20, 10, 40]);
+  assert(R.sellPrice(full, { id: 'tiger90' }) < R.partPrice(full, 'tiger90'), 'buying and selling back makes money');
+  const pc = R.randomPc(9, rng); assert(R.resale(full, pc) > R.resale(plain, pc)); assert.equal(R.faultCount(pc), 0);
+  delete pc.cables.main; pc.parts.gpu.broken = true; pc.paste = false; assert.equal(R.faultCount(pc), 3); assert.equal(R.faultCount(R.emptyPc()), 7);
+  const pay = {}; for (const [k, state] of Object.entries({ plain, full })) {
+    const job = R.makeJob(state, 'virus', seeded(5)); state.inbox.push(job); R.accept(state, job.id); assert.equal(job.due - state.day, k === 'full' ? 3 : 2);
+    robot(state, job); pay[k] = R.finish(state, job).tip;
+  }
+  assert(pay.full > pay.plain);
+  const mail = (state) => { let n = 0; for (let d = 0; d < 60; d++) { state.inbox = []; n += R.endDay(state, rng).mail; } return n / 60; };
+  assert(mail(full) > mail(plain) + 0.6, 'word does not get round');
+  const wired = R.randomPc(1, rng); wired.panel.on = false; wired.cables = {}; wired.tidy = false; R.act(full, wired, R.targets(wired, 'cable')[0]);
+  assert(wired.tidy && R.allPlugged(wired), 'neat by nature is not neat');
+}
+
+// Nobody waits for ever: five days late, the PC is collected, and the deposit goes back with the price of anything missing.
+{
+  const state = stateAt(3900, { cash: 1000 }); const job = R.makeJob(state, 'ram', rng); state.inbox.push(job); R.accept(state, job.id);
+  assert(job.deposit > 0); delete job.pc.parts.ram1; const owed = R.missingParts(job); assert(owed > 0);
+  while (state.day < job.due + R.COLLECT_AFTER - 1) assert.deepEqual(R.endDay(state, rng).collected, [], 'collected too soon');
+  assert.equal(state.jobs.length, 1); const { cash } = state; const news = R.endDay(state, rng);
+  assert.deepEqual(news.collected, [{ name: job.name, cost: job.deposit + owed }]); assert.equal(news.earned, -job.deposit - owed);
+  assert.deepEqual([state.jobs.length, state.bench, state.ratings.at(-1), state.cash], [0, null, 1, cash - job.deposit - owed - news.bill]);
+  state.market = [R.makeListing(state, rng)]; R.buyUsed(state, state.market[0].id); for (let d = 0; d < 20; d++) R.endDay(state, rng);
+  assert.equal(state.jobs.length, 1, 'somebody collected a PC that is yours');
+}
+
+// A radiator hangs too low only where that can be seen.
+for (let i = 0, low = 0; i < 6000; i++) {
+  const { pc } = R.makeListing(stateAt(3900), rng); if (pc.parts.cooler.at !== 'low') continue;
+  low++; assert.notEqual(PARTS[pc.parts.cooler.id].rad, 360); if (low > 5) break;
+}
+
+// Doing up the shop.
+{
+  for (const [id, f] of Object.entries(FITTINGS)) { assert(f.name && f.appeal >= 0 && (LOOKS[f.kind] || f.text), id); assert(f.price ? f.level >= 1 && f.level <= 10 : f.appeal === 0, id); }
+  const state = stateAt(0, { cash: 1000 }); assert.equal(R.appeal(state), 0);
+  assert.equal(R.fitOut(state, 'oak'), 'Needs level 5'); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, state.fit.paint, R.appeal(state)], [850, 'cream', 1]);
+  assert.equal(R.fitOut(state, 'teal'), ''); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, R.appeal(state)], [850, 1], 'changing back costs money or appeal');
+  state.xp = 3900; assert.equal(R.fitOut(state, 'oak'), 'You cannot afford that yet'); state.cash = 1e5;
+  const places = R.maxJobs(state); for (const id of Object.keys(FITTINGS)) assert.equal(R.fitOut(state, id), ''); assert.equal(R.maxJobs(state), places + 1);
+  const pay = (s) => { const j = R.makeJob(s, 'virus', seeded(3)); return j.pay - j.deposit; }; assert(pay(state) > pay(stateAt(3900)), 'appeal does not pay');
+  // The window takes only finished PCs of your own, up to its limit, and each can be sold later for the usual price.
+  for (let n = 0; n < PLACES + 1; n++) {
+    state.market = [R.makeListing(state, rng)]; R.buyUsed(state, state.market[0].id); const own = state.jobs.at(-1);
+    assert.equal(R.putInWindow(state, own), false, 'a broken PC went on show'); robot(state, own); assert.equal(R.putInWindow(state, own), n < PLACES);
+  }
+  assert.deepEqual([state.display.length, state.jobs.length], [PLACES, 1]);
+  const again = R.upgradeSave(JSON.parse(JSON.stringify(state)), rng); assert.deepEqual([again.display.length, R.appeal(again)], [PLACES, R.appeal(state)]);
+  const { cash, xp } = state; const worth = R.resale(state, state.display[0].pc); const sold = R.sellFromWindow(state, 0);
+  assert.deepEqual([sold.pay, state.cash, state.xp, state.display.length], [worth, cash + worth, xp + 60, PLACES - 1]);
+  const virus = R.makeJob(state, 'virus', rng); state.inbox.push(virus); state.jobs = []; R.accept(state, virus.id); robot(state, virus); assert.equal(R.putInWindow(state, virus), false, "a customer's PC went on show");
+  // Shops from before this could be bought, and shops with something that has since gone, still open.
+  const old = JSON.parse(JSON.stringify(stateAt(100))); delete old.fit; delete old.display; assert.equal(R.upgradeSave(old).fit.paint, 'teal');
+  const gone = JSON.parse(JSON.stringify(stateAt(100))); gone.fit = { owned: ['gone', 'cream'], paint: 'gone', floor: 'boards', lamps: 'shades' }; assert.deepEqual(R.upgradeSave(gone).fit, { owned: ['cream'], paint: 'teal', floor: 'boards', lamps: 'shades' });
+}
+{ const wet = Array.from({ length: 400 }, (_, d) => R.raining(d + 1)).filter(Boolean).length; assert(wet > 60 && wet < 140 && !R.raining(1)); }
 
 // Rush jobs: in time pays extra, late loses the extra and a star, too late to accept is refused.
 {
