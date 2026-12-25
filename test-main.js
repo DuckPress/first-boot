@@ -32,7 +32,7 @@ function open() {
   globalThis.document = listens({ hidden: false, activeElement: null, getElementById: $, createElement: element, querySelector: () => null, querySelectorAll: () => [] });
   globalThis.pretendScene = (calls) => { on = calls; return new Proxy({ glass: () => ({ w: 1000, h: 600 }), guestReady: () => true, photo: () => '', photoPc: () => '', photoRoom: () => '', nearness: () => 1, where: () => null }, { get: (o, key) => o[key] ?? (() => {}) }); };
   const { document } = globalThis; new Function(code)();
-  return { $, win, go: (place) => on.onGo(place),
+  return { $, win, go: (place) => on.onGo(place), work: (target) => on.onAct(target), choose: (shop) => $('file').fire('change', { target: { files: [{ text: async () => (typeof shop === 'string' ? shop : R.toFile(shop)) }], value: '' } }),
     // Only a button that is really on the page can be pressed.
     press(act, id) {
       const tag = `data-act="${act}"${id === undefined ? '' : ` data-id="${id}"`}`; assert(page.includes(tag) || [...all.values()].some((e) => !e.hidden && e.innerHTML.includes(tag)), `there is no button for ${tag}`);
@@ -61,6 +61,33 @@ function open() {
 }
 { // A damaged save is kept aside, and the game still starts.
   disk.set('pc-workshop', '{"v":2'); const g = open(); assert.equal(disk.get('pc-workshop-damaged'), '{"v":2'); assert(g.$('dialog').innerHTML.includes('could not be opened')); assert.equal(g.$('go-on').hidden, true);
+}
+{ // Free build has a save of its own. One that will not open is kept aside, whatever is wrong with it, and the player hears about it.
+  const free = () => JSON.parse(disk.get('pc-workshop-free')); const shop = JSON.stringify({ ...R.newGame(), cash: 777 }); disk.clear(); disk.set('pc-workshop', shop);
+  let g = open(); g.press('free-build'); assert(free().free && !g.$('dialog').open); g.press('surprise'); const parts = Object.keys(free().jobs[0].pc.parts); assert(parts.length > 6);
+  g = open(); g.press('free-build'); assert.deepEqual(Object.keys(free().jobs[0].pc.parts), parts, 'the build was gone the next day'); assert(!g.$('dialog').open);
+  for (const bad of ['{"v":2,"free":true,"jobs":[', '{"v":2,"free":true}']) { disk.set('pc-workshop-free', bad); g = open(); g.press('free-build'); assert.equal(disk.get('pc-workshop-free-damaged'), bad, 'no copy was kept'); assert(g.$('dialog').open && g.$('dialog').innerHTML.includes('could not be opened')); assert.equal(free().jobs.length, 1); }
+  assert.equal(disk.get('pc-workshop'), shop, 'free build touched the shop');
+}
+{ // A shop file replaces the shop only when it is sound and the player says yes, and a free build leaves the shop alone.
+  disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), cash: 777 })); const g = open(); const other = { ...R.newGame(), cash: 42 };
+  g.choose('{"firstBoot":1}'); await pause(5); assert(g.$('dialog').innerHTML.includes('will not open')); await g.answer('ok'); assert.equal(saved().cash, 777);
+  g.choose(other); await pause(5); await g.answer(''); assert.equal(saved().cash, 777, 'it was opened without a yes');
+  g.choose(R.newFree()); await pause(5); await g.answer('yes'); assert.equal(saved().cash, 777, 'a free build replaced the shop'); assert(JSON.parse(disk.get('pc-workshop-free')).free);
+  const h = open(); h.choose(other); await pause(5); await h.answer('yes'); assert.equal(saved().cash, 42);
+}
+{ // At the counter: one visitor hands over a PC, and another collects theirs and pays.
+  const s = { ...R.newGame(), callers: [], inbox: [] }; const job = R.makeJob(s, 'dust', Math.random, false, true); s.callers = [{ at: R.OPEN, came: false, job }]; disk.set('pc-workshop', JSON.stringify(s));
+  let g = open(); g.press('go-on'); g.go('counter'); await g.answer('yes'); assert.deepEqual([saved().jobs[0].id, saved().callers.length], [job.id, 0]);
+  const done = saved(); const [mine] = done.jobs; mine.pc.dust.fill(false); R.pressPower(mine.pc); assert(R.finish(done, mine).waiting); done.time += 10; const { cash } = done; const { due } = done.pickups[0]; disk.set('pc-workshop', JSON.stringify(done));
+  g = open(); g.press('go-on'); g.go('counter'); await pause(5); await g.answer('ok'); assert.deepEqual([saved().pickups.length, saved().tally.counter], [0, 1]); assert(saved().cash >= cash + due, 'nobody paid');
+}
+{ // The next stick is picked up by itself, unless the shop can tell that it is faulty.
+  for (const tools of [['ear', 'tester'], []]) {
+    const s = { ...R.newGame(), callers: [], inbox: [], tools }; const j = R.makeJob(s, 'dust'); s.inbox.push(j); R.accept(s, j.id); const { id } = j.pc.parts.ram1; delete j.pc.parts.ram1; delete j.pc.parts.ram2; j.pc.panel.on = false;
+    s.items = [{ id, used: true, broken: true }, { id, used: true, broken: false }]; disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 1);
+    g.work(R.targets(saved().jobs[0].pc, 'install', { id }).find((t) => t.kind === 'slot')); assert.equal(saved().items.length, 1); assert.equal(g.$('panel').innerHTML.includes('data-key="hold-0" aria-pressed="true"'), !tools.length, tools.length ? 'a stick marked faulty was picked up' : 'the next stick stayed where it was');
+  }
 }
 console.log('main.js starts, saves, closes the day and opens again');
 process.exit(); // messages on the screen would keep it waiting

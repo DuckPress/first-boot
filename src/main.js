@@ -141,8 +141,8 @@ function doTarget(t) {
   quiet();
   if (t.kind === 'slot') {
     ui.held = null;
-    // Memory and fans usually go in several at a time, so pick up the next matching one.
-    if (held.id && !PARTS[held.id].rad) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && R.SLOT_IDS.some((s) => !R.whyNotFit(pc, i.id, s))) || null;
+    // Memory and fans usually go in several at a time, so pick up the next matching one, but never one that is known to be faulty.
+    if (held.id && !PARTS[held.id].rad) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && R.SLOT_IDS.some((s) => !R.whyNotFit(pc, i.id, s))) || null;
   }
   if (t.kind === 'pick') ui.held = { cable: t.slot };
   if (t.kind === 'route') { ui.held = null; if (t.i >= 0) toast(routeOf(pc, t.slot) === bestRoute(pc, t.slot) ? 'It slips out of sight, right behind its plug.' : 'It comes out on the wrong side, and has to cross everything.'); }
@@ -607,11 +607,12 @@ async function newShop() {
 // ---------- Shop files ----------
 function freeBuild() {
   claim();
-  const kept = read(FREE); let next = null;
-  try { next = kept?.free ? R.upgradeSave(kept) : null; } catch { /* damaged: set aside below */ }
-  if (kept && !next) write(`${FREE}-damaged`, kept);
+  let raw = null; let next = null;
+  try { raw = localStorage.getItem(FREE); const kept = JSON.parse(raw); next = kept?.free ? R.upgradeSave(kept) : null; } catch { /* damaged: set aside below */ }
+  const lost = !!raw && !next && write(`${FREE}-damaged`, raw);
   state = next || R.newFree();
   scene.setView('door', true); openShop(); toBench(state.bench); go('bench');
+  if (lost) dialog('<h2>Your free build could not be opened</h2><p>The save is damaged. A copy has been kept in this browser, and this is a new workshop.</p>');
 }
 async function takePhoto() {
   const j = job(); ui.held = null; ui.focus = null;

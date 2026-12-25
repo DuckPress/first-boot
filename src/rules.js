@@ -411,6 +411,7 @@ const fitted = (id, slot, used, at) => ({ id, broken: false, used, screws: Array
 const everyday = (id) => !PARTS[id].loop && !PARTS[id].water; // loops and what hangs on them are only ever asked for by name
 const plugAll = (pc) => { for (const c of [...neededCables(pc), ...looseLights(pc).map(ledKey)]) pc.cables[c] = true; };
 
+const WHOLE = ['case', 'psu', 'board', 'cpu', 'cooler', 'ram1', 'ssd', 'gpu']; // what every PC that comes in has
 // A complete, working PC made from parts the shop level allows.
 export function randomPc(level, rng, used = true) {
   for (;;) {
@@ -423,8 +424,7 @@ export function randomPc(level, rng, used = true) {
     };
     // Whoever built it chose parts that go together, so small cases are not rarer than they should be.
     const any = (type) => { const all = idsOf(type, level).filter(everyday); const fit = ['board', 'cpu', 'ram', 'psu', 'gpu', 'cooler'].includes(type) ? all.filter((id) => !whyNotFit(pc, id, type === 'ram' ? 'ram1' : type)) : all; return pick(fit.length ? fit : all, rng); };
-    const slots = ['case', 'psu', 'board', 'cpu', 'cooler', 'ram1', 'ssd', 'gpu'];
-    if (!slots.every((s) => put(s, any(SLOTS[s].type)))) continue;
+    if (!WHOLE.every((s) => put(s, any(SLOTS[s].type)))) continue;
     if (rng() < 0.6) put('ram2', pc.parts.ram1.id);
     const fan = any('fan');
     put('fan1', fan);
@@ -976,7 +976,11 @@ export function fromFile(text, rng = Math.random) {
     const state = upgradeSave(shop, rng);
     const shaped = (list, shape) => list.every((x) => Object.entries(shape).every(([key, type]) => typeof x?.[key] === type));
     if (!shaped(state.mails, { id: 'number', day: 'number', kind: 'string', from: 'string', subject: 'string', text: 'string' }) || !shaped(state.ledger, { day: 'number', amount: 'number', kind: 'string', text: 'string' })
-      || !shaped(state.reviews, { day: 'number', stars: 'number', name: 'string', text: 'string' }) || !state.reviews.every((r) => [1, 2, 3, 4, 5].includes(r.stars))) return null;
+      || !shaped(state.reviews, { day: 'number', stars: 'number', name: 'string', text: 'string' }) || !state.reviews.every((r) => [1, 2, 3, 4, 5].includes(r.stars))
+      || !shaped(state.market, { id: 'number', price: 'number', arrived: 'number', seller: 'string', note: 'string' }) || !state.market.every(({ pc }) => WHOLE.every((s) => pc.parts[s])) || !shaped(state.display, { subject: 'string' })
+      || !shaped([...state.inbox, ...state.callers.map((c) => c.job)], { subject: 'string', days: 'number', arrived: 'number' })) return null;
+    // A scan that makes no sense is forgotten, and can be run again.
+    for (const { pc } of [...state.inbox, ...state.jobs, ...state.market, ...state.callers.map((c) => c.job)]) if (pc.found && !(Array.isArray(pc.found) && shaped(pc.found, { name: 'string', where: 'string', opened: 'string', own: 'boolean' }))) pc.found = null;
     for (const key of ['tally', 'today']) for (const part of Object.keys(model[key])) if (typeof state[key][part] !== 'number') return null;
     // Every PC has to be one the game can work with.
     for (const job of [...state.inbox, ...state.jobs, ...state.callers.map((c) => c.job)]) { checklist(job); boot(job.pc); if (typeof job.id !== 'number' || typeof job.pay !== 'number' || typeof job.text !== 'string' || typeof job.name !== 'string') return null; }

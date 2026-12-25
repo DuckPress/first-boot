@@ -328,10 +328,13 @@ for (let run = 0; run < 25; run++) {
   }
   const broken = (change) => { const s = JSON.parse(R.toFile(R.newGame(seeded(9)))); change(s.shop, s); return R.fromFile(JSON.stringify(s)); };
   assert(broken(() => {})); assert.equal(R.fromFile(''), null); assert.equal(R.fromFile('[]'), null); assert.equal(R.fromFile('null'), null); assert.equal(R.fromFile('{"v":2}'), null); assert.equal(R.fromFile(`${' '.repeat(3e6)}{}`), null);
+  const listing = () => R.makeListing(stateAt(TOP), seeded(9)); assert(broken((s) => { s.market = [listing()]; }), 'a whole used PC was refused');
+  for (const found of [3, [null], [{ name: 'x' }]]) { const s = broken((x) => { x.inbox[0].pc.virus = true; x.inbox[0].pc.found = found; }); assert.equal(s.inbox[0].pc.found, null); assert(R.scanFiles(s.inbox[0].pc, seeded(9)).length, 'a scan cannot be run again'); }
   for (const [why, change] of Object.entries({
     'code in a name': (s) => { s.inbox[0].name = '<img src=x onerror=alert(1)>'; }, 'a quote in an id': (s) => { s.inbox[0].id = '1" onclick="alert(1)'; }, 'code in a key': (s) => { s.regulars['<b>'] = { last: 5, bad: 0 }; }, 'code in a colour': (s) => { s.inbox[0].pc.glow.color = '"><script>'; },
     'no jobs list': (s) => { s.jobs = null; }, 'cash as text': (s) => { s.cash = '100'; }, 'a PC with nothing in it': (s) => { s.inbox[0].pc = {}; }, 'another version': (s) => { s.v = 3; }, 'not a shop': (s, file) => { file.firstBoot = 0; }, 'a tally that is not a number': (s) => { s.tally.served = 'many'; },
-    'a letter from nobody': (s) => { s.mails = [{ id: 1, day: 1, kind: 'person' }]; }, 'nothing in the bank book': (s) => { s.ledger = [null]; }, 'six stars': (s) => { s.reviews = [{ day: 1, stars: 6, name: 'Jin', text: 'Good.' }]; }, 'a customer without a name': (s) => { delete s.inbox[0].name; },
+    'a letter from nobody': (s) => { s.mails = [{ id: 1, day: 1, kind: 'person' }]; }, 'nothing in the bank book': (s) => { s.ledger = [null]; }, 'six stars': (s) => { s.reviews = [{ day: 1, stars: 6, name: 'Jin', text: 'Good.' }]; }, 'a customer without a name': (s) => { delete s.inbox[0].name; }, 'a letter without a subject': (s) => { delete s.inbox[0].subject; },
+    'a used PC from nobody': (s) => { s.market = [listing()]; delete s.market[0].seller; }, 'a used PC without a price': (s) => { s.market = [listing()]; delete s.market[0].price; }, 'a used PC without a processor': (s) => { s.market = [listing()]; delete s.market[0].pc.parts.cpu; },
   })) assert.equal(broken(change), null, `opened a file with ${why}`);
 }
 

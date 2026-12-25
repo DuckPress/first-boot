@@ -147,7 +147,7 @@ Agreed with the user, to be built in stages they can play one by one. Stage 1 (s
   - 16: leftover code
   - 17: `rules.js` has grown to 1,405 lines. Moving the job making into its own file before stage 2 would help
   - 18: every mouse movement at the bench searches the whole PC
-- `test-main.js` starts `main.js` on a stand-in page and plays a first day. The free build, file and counter buttons are not covered yet
+- `test-main.js` starts `main.js` on a stand-in page and plays a first day, then tries free build, shop files, the counter and damaged saves. The customers' screens and the keyboard mat are not covered there yet
 
 ## Ideas not started
 
