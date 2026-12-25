@@ -6,7 +6,9 @@ First Boot is a first-person PC repair game for the browser. Read your mail, ser
 
 ## Play
 
-The built game is in this repository, so there is nothing to install. Serve the folder with any web server, for example:
+**[Play it in your browser](https://duckpress.github.io/first-boot/)**
+
+To run it on your own computer, there is nothing to install: the built game is in this repository. Serve the folder with any web server, for example:
 
 ```
 python -m http.server 5190 --bind 127.0.0.1

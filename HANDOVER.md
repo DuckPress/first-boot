@@ -6,7 +6,7 @@ Read this first, then the files it points to. Last updated 25 December 2026.
 
 First Boot is a first-person PC repair game that runs in the browser. The player runs a small repair shop: read mail, serve people at the counter, open PCs, find faults, fit parts by hand, and send them back. The user asked for something like PC Building Simulator with simpler graphics. It uses three.js 0.188 and plain JavaScript modules, bundled by esbuild into `game.js`. There are no image or sound files: everything is drawn or synthesised in code.
 
-The folder is `Desktop\PC Workshop` (the old name). It is a git repository on `main`, and public at https://github.com/DuckPress/first-boot, so never commit anything private.
+The folder is `Desktop\PC Workshop` (the old name). It is a git repository on `main`, and public at https://github.com/DuckPress/first-boot, so never commit anything private. Every push to `main` also updates the game people play at https://duckpress.github.io/first-boot/, so test and build first.
 
 ## What the user wants
 
