@@ -44,6 +44,7 @@ Browser testing tips:
 | File | Job |
 |---|---|
 | `src/rules.js` | All game rules, as pure functions on a plain `state` object. No page or 3D code. Start here |
+| `src/jobs.js` | Random PCs, their faults, every kind of job, and the checklist. Part of the rules, so it is still reached as `R.makeJob` and so on |
 | `src/parts.js`, `style.js`, `tree.js`, `fittings.js`, `goals.js`, `days.js`, `people.js` | Data: parts, themes and lights, upgrades, shop fittings, ranks and the ending, special days, and every word the game says |
 | `src/main.js` | Ties it together: saves, clock, buttons (`ACTIONS`), the bench panels, dialogs, the end of the day |
 | `src/computer.js`, `apps.js`, `icons.js` | The shop computer: windows, every app and site, icons (`ICONS` in colour, `SIGNS` as thin lines). No emoji |
@@ -141,11 +142,10 @@ Agreed with the user, to be built in stages they can play one by one. Stage 1 (s
 
 **Small things worth doing on the way**
 - The mice are plain shapes and could look better
-- Findings 14 to 18 of `reports/First Boot code review.md` are still open:
+- Findings 14, 15, 16 and 18 of `reports/First Boot code review.md` are still open:
   - 14: the radiator outline depends on the wording of its label (`pcview.js`)
   - 15: the same "does it fit anywhere?" check is now written four times (`main.js` and `freebuild.js`)
   - 16: leftover code
-  - 17: `rules.js` has grown to 1,405 lines. Moving the job making into its own file before stage 2 would help
   - 18: every mouse movement at the bench searches the whole PC
 - `test-main.js` starts `main.js` on a stand-in page and plays a first day, then tries free build, shop files, the counter and damaged saves. The customers' screens and the keyboard mat are not covered there yet
 
