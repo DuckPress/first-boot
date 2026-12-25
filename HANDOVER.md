@@ -2,11 +2,18 @@
 
 Read this first, then the files it points to. Last updated 26 December 2026.
 
+## Where to begin
+
+- **State:** everything described here is built, passes its tests, and was published on 26 December 2026 (`e93325c`). No work is half done.
+- **Next:** nothing is promised. The user is playing the new version, so expect a list of notes from that first. After that comes stage 2 under "Next goals", when they ask for it.
+- **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
+- Before changing anything: read "What the user wants" and "Traps", and run the tests once.
+
 ## What this is
 
 First Boot is a first-person PC repair game that runs in the browser. The player runs a small repair shop: read mail, serve people at the counter, open PCs, find faults, fit parts by hand, and send them back. The user asked for something like PC Building Simulator with simpler graphics. It uses three.js 0.188 and plain JavaScript modules, bundled by esbuild into `game.js`. There are no image or sound files: everything is drawn or synthesised in code, except the customers' bodies. Those come from Quaternius's CC0 packs and are packed into `src/bodies.js`.
 
-The folder is `Desktop\PC Workshop` (the old name). It is a git repository on `main`, and public at https://github.com/DuckPress/first-boot, so never commit anything private. Every push to `main` also updates the game people play at https://duckpress.github.io/first-boot/, so test and build first.
+The folder is `Desktop\PC Workshop` (the old name). It is a git repository, public at https://github.com/DuckPress/first-boot, so never commit anything private. Every push to `main` also updates the game people play at https://duckpress.github.io/first-boot/, so test and build first. Work in progress can go on a branch: `play-test-changes` was one, and is fully merged.
 
 ## What the user wants
 
@@ -16,7 +23,9 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository on `m
 - **Plain language** in replies: short, no jargon, honest about what was not tested.
 - **Smallest complete change.** No speculative options or layers. New logic comes with a test.
 - They often say "yes" or "all recommended" to a proposal. Do what was proposed, then report.
-- **Commit and push only when asked.** End commit messages with the attribution line the session gives.
+- **Commit and push only when asked.** They are separate questions: "commit it" does not mean "publish it". End commit messages with the attribution line the session gives.
+- They play for real and report in short lists, often with screenshots. Find the cause of each note in the code before proposing anything, and say what you could not check.
+- Ask before downloading anything, and name the file, the source and the size.
 
 ## Run and test
 
@@ -24,12 +33,18 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository on `m
 |---|---|
 | `npm run build` | Bundles `src/` into `game.js`. **Do this after every change to `src/`**, because the page loads `game.js` |
 | `npm test` | Builds `game.js`, then runs all the tests, one after another. The parts below do not build |
-| `node test.js 1/12` to `12/12`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts, any number of shares. Run them side by side, about ten at a time |
+| `node test.js 1/12` to `12/12`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts, any number of shares. Run them side by side, as below |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
+
+All the tests side by side, in about a minute, from Git Bash. It ends with `all passed`, or with the error of whatever failed:
+
+```
+{ seq 26 | sed 's|.*|test.js &/26|'; printf '%s\n' 'test-view.js parts' 'test-view.js sizes' test-apps.js test-main.js test-scene.js; } | xargs -P 11 -L 1 node && echo all passed
+```
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
 
-**Protect the user's shop.** They play at `http://127.0.0.1:5190`, and never write to storage on that address. Test at `http://localhost:5190`, which has separate storage. **They sometimes play there too, in the browser pane.** So before loading a test shop, copy `pc-workshop`, `pc-workshop-free` and `pc-workshop-settings` to backup keys. Afterwards quit to the title, copy them back, and check the day and the cash.
+**Protect the user's shop.** They play at `http://127.0.0.1:5190`, and sometimes at `http://localhost:5190`. Never write to storage on either. Serve the folder a second time on another port, such as 5197, and test there: every address has its own storage. A page saves its shop as you leave it, so put a test shop in place from a page that is not the game, then open the game.
 
 Browser testing tips:
 - The browser pane must be visible and the tab in front. Hidden tabs pause animation, delay pop-ups and give false speed readings.
@@ -37,7 +52,9 @@ Browser testing tips:
 - Delete any `tmp-*` file you make in the folder.
 - The pane stops at about 34 frames a second, whatever the game does. To compare speeds, set a 4K window size so that the graphics card is the limit.
 - Sounds can be measured without a speaker: run `src/sound.js` with an `OfflineAudioContext`, and start the sound half a second in, after the volume has faded up.
-- For Firefox there is Mozilla's own tool, `firefox` in the user's Claude settings (`@mozilla/firefox-mcp`). It opens a separate window with an empty profile. It clicks on buttons and presses keys, but cannot hold a mouse button or aim at a spot in the 3D view. On this PC Firefox runs on the weak Intel chip, which makes it a good test of a slow one.
+- For Firefox there is Mozilla's own tool, `firefox` in the user's Claude settings (`@mozilla/firefox-mcp`, installed on 26 December at their request). Its tools should be there in any session started since. It opens a separate window with an empty profile. It clicks on buttons and presses keys, but cannot hold a mouse button or aim at a spot in the 3D view. On this PC Firefox runs on the weak Intel chip, which makes it a good test of a slow one. Its calls give up after five seconds, which the start of the game can take, so ask again.
+- The user's own Chrome and Firefox can only be looked at through computer use, not clicked. Do not work round that.
+- This PC has two graphics chips, a Quadro T1000 and Intel UHD 630, and a 1366 x 768 screen. An idle Quadro needs about 0.2 seconds to reach full speed, so never trust the first few pictures.
 - Click with the real mouse at least once. A test can prove that a click spot exists, but not that people will click there.
 
 ## The code
@@ -64,7 +81,7 @@ Browser testing tips:
 | `src/pcview.js`, `models.js` | Draws one PC with its click spots; the shape of every part |
 | `src/hands.js`, `handshape.js` | The player's hands |
 | `src/visitor.js`, `person.js`, `bodies.js` | Customers coming and going; one customer, with colours, face, walk and arms; their shapes, made by `tools/bodies.mjs` and never edited by hand |
-| `src/saving.js` | Whether compatibility mode is on. Everything that draws less looks at this |
+| `src/saving.js` | Whether compatibility mode is on, and how large to draw on a slow device. Everything that draws less looks at this |
 | `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading, sunbeams and soft shadows; wear and relief; painted textures; part photos |
 | `src/sound.js` | Every sound and the music |
 | `index.html`, `desktop.css` | The page and its styles. The colours are variables at the top of `index.html`: a dark set for everything over the 3D world, and a light set for the screens inside it (`.os` and `.pcs`). Each site in the shop's browser only changes `--accent`. The old owner's notes keep his handwriting, and the adverts are ugly on purpose |
@@ -95,11 +112,12 @@ Browser testing tips:
 - `whyNowhere(pc, id)` says why a part fits in no slot at all. A PC on the bench can lack any part, the power supply too, so the rules must never assume one is there.
 - `leave()` in `main.js` is the only way to the title screen for a player. It stays in the shop when that could not be saved.
 - Text goes straight into the page. `fromFile()` refuses any shop file containing `<`, `>`, `"` or a backtick, so game text must never contain them.
-
 - Parts arrive in boxes: `state.boxes`, each with its `parts` and the `shop` or client it came from. `openBox()` is the only way they get into `state.items`. `state.orders` is a list of orders, each a list of parts.
 - Nothing may be seen for the first time in the middle of play. `scene.warm()` shows samples of every surface to the graphics card while the title is up, and `scene.prepare(pc)` builds the parts of a PC below the floor, one for each picture, overnight or at the desk. A new kind of surface belongs in `warm()`.
 - `keepShapes()` in `pcview.js` keeps the small shapes of the PC on the bench, so that a turned screw does not send a hundred of them to the graphics card again.
 - `createPace()` draws high quality a little smaller, down to 70%, but only when the graphics card itself is too slow. Firefox cannot tell the game how busy the card is, so there it never draws smaller. Instead `hopeless()` times the card on the title screen, and a card that could not reach 28 pictures a second loses high quality, once. Never make that switch during play: every surface is prepared again, which froze Firefox for almost 6 seconds.
+- `boot(pc)` says what a player sees when they press power, in the order a real PC would fail. Two faults that one repair can swap must not share their words: taking the cooler off for paste also unplugs it, and with one text for both, the paste seemed to do nothing.
+- The side panel comes on and off with the power on. Anything else done to a PC switches it off.
 - Four PCs fit in a new shop. The shelf, the second bench and the annex add 1, 1 and 2, which makes eight, and there is room for no more.
 - Jobs come by mail all day. `state.later` holds them with their times, thought up in the morning, and `bringMail()` delivers them.
 - The street is eight shapes with light and shade painted into their corners once. No lamp in the shop shines on it: `relight()` hands it the colour of the day through `street.set()`. It has its own haze, because fog in three.js would change the shader of everything indoors too.
@@ -147,11 +165,20 @@ All of this is built and passes its tests: 172 parts in three sizes and four soc
 12. Popularity from reviews, and projects for system integrators
 13. Compatibility mode, faster drawing and start-up, and free build locked until the ending
 
+**Added on 26 December 2026,** after two play tests by the user:
+
+1. The four stages listed further down
+2. From the second play test: sharper store pictures and normal quality, power that stays on while the side panel is fitted, far less stutter, and jobs that come by mail all day
+3. Four PCs at once in a new shop, instead of three
+4. Firefox: slow graphics chips get normal quality, decided on the title screen
+5. An unplugged cooler no longer reads like missing thermal paste
+
 **Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.6 for an average one and 7.3 for a new one. An average player does 4.9 jobs a day in the first five days, and has nothing to do for 16% of them. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
 
 **Never checked:**
 - Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts
-- A real person playing from day 1 to the ending. This is the biggest gap, and it grew on 25 December: nobody has played the new jobs, prices or minigames
+- A real person playing from day 1 to the ending. This is the biggest gap. The user has played the early days twice, but as far as we know not the later jobs, prices or minigames
+- Smoothness on the user's own screen since the last fixes, and opening a box by holding the mouse button. The second passes an automated test
 - Whether the sounds and music are pleasant, the keyboards above all. They were only measured
 - Safari, very old graphics cards, a real phone. Firefox 162 was tested on 26 December on this PC's Intel graphics: 15 of 15 steps, 60 pictures a second in normal quality. Mouse capture there was not
 - Opening `index.html` by double-clicking it
@@ -159,7 +186,7 @@ All of this is built and passes its tests: 172 parts in three sizes and four soc
 - In a browser: the heatwave, storm, sale and school days, and the "cores" and "make it smaller" jobs. Their rules are tested
 - Names. Quick searches found nothing for most new ones, but these were never searched: Tangerine, Clatter, Murmur, Quickstep, Biscuit, Rook, Harpsichord, Wren, Tortoise, Herald, Switchboard, Cathedral, Speed Bump, Slippers, Blush, Tundra. Nothing has had a real trademark check
 
-**From the user's play test, 26 December 2026.** Agreed in four stages. All four are built. Claude played days 1 and 2 with a real mouse in the browser pane, before the last two:
+**From the user's play test, 26 December 2026.** Agreed in four stages. All four are built. Claude played days 1 and 2 with a real mouse in the browser pane, before the last two were built:
 
 1. Fixes: lag, case vents, cables through parts, separate scrolling in the shop, the hidden sticky note, and a question before the day ends
 2. Boxes with tape to cut, an install list with pictures and colours, and owner tags on parts and waiting PCs

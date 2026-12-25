@@ -2,7 +2,7 @@
 
 A small repair shop, and everybody else's problems.
 
-First Boot is a first-person PC repair game for the browser. Read your mail, serve people at the counter, open up their PCs, find out what is wrong, and send them home working. There are no image or sound files in the game: everything is drawn or made in code, with [three.js](https://threejs.org).
+First Boot is a first-person PC repair game for the browser. Read your mail, serve people at the counter, open up their PCs, find out what is wrong, and send them home working. There are no image or sound files in the game: everything is drawn or made in code, with [three.js](https://threejs.org). Only the customers' bodies come from elsewhere: they are based on the free (CC0) characters by [Quaternius](https://quaternius.com).
 
 ## Play
 
