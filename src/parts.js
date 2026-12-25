@@ -1,0 +1,141 @@
+// Every brand and number here is invented. `level` is the shop level that unlocks the part.
+// `noise` is in dB on its own. `tones` are the colours a part shows, the main one first; style jobs score them.
+// Sizes are in millimetres and are drawn to scale.
+export const PARTS = {
+  ember2:   { type: 'cpu', name: 'Ember 2', price: 80, level: 1, socket: 'E1', speed: 75, watts: 55 },
+  ember3:   { type: 'cpu', name: 'Ember 3', price: 110, level: 1, socket: 'E1', speed: 95, watts: 65 },
+  ember5:   { type: 'cpu', name: 'Ember 5', price: 190, level: 2, socket: 'E1', speed: 150, watts: 105 },
+  ember5x:  { type: 'cpu', name: 'Ember 5X', price: 235, level: 3, socket: 'E1', speed: 165, watts: 110 },
+  ember7:   { type: 'cpu', name: 'Ember 7', price: 290, level: 4, socket: 'E1', speed: 185, watts: 125 },
+  volt3:    { type: 'cpu', name: 'Volt 3', price: 175, level: 3, socket: 'V2', speed: 140, watts: 65 },
+  volt5:    { type: 'cpu', name: 'Volt 5', price: 240, level: 3, socket: 'V2', speed: 170, watts: 95 },
+  volt7:    { type: 'cpu', name: 'Volt 7', price: 380, level: 5, socket: 'V2', speed: 210, watts: 120 },
+  volt7c:   { type: 'cpu', name: 'Volt 7 Cool', price: 410, level: 6, socket: 'V2', speed: 200, watts: 75 },
+  volt9:    { type: 'cpu', name: 'Volt 9', price: 560, level: 7, socket: 'V2', speed: 250, watts: 170 },
+  volt9x:   { type: 'cpu', name: 'Volt 9X', price: 760, level: 9, socket: 'V2', speed: 290, watts: 190 },
+
+  // `rgb` counts the old 12 V lighting plugs, `argb` the newer 5 V ones. `short` boards stop above the lower card slots.
+  moss:     { type: 'board', name: 'Moss E1', price: 70, level: 1, socket: 'E1', ram: 'DDR4', fans: 1, rgb: 0, argb: 0, short: true, tones: ['green', 'blue'], about: 'office board' },
+  slate:    { type: 'board', name: 'Slate E1', price: 90, level: 1, socket: 'E1', ram: 'DDR4', fans: 2, rgb: 1, argb: 0, short: true, tones: ['black', 'grey'], about: 'budget board' },
+  slatepro: { type: 'board', name: 'Slate Pro E1', price: 140, level: 3, socket: 'E1', ram: 'DDR4', fans: 3, rgb: 1, argb: 1, tones: ['grey', 'brown', 'black'], about: 'tough board' },
+  flint:    { type: 'board', name: 'Flint V2', price: 125, level: 3, socket: 'V2', ram: 'DDR5', fans: 1, rgb: 1, argb: 1, tones: ['black', 'grey', 'cyan'], about: 'everyday board' },
+  basalt:   { type: 'board', name: 'Basalt V2', price: 160, level: 3, socket: 'V2', ram: 'DDR5', fans: 2, rgb: 0, argb: 2, leds: 12, tones: ['white', 'silver', 'wood'], about: 'studio board' },
+  basaltpro:{ type: 'board', name: 'Basalt Pro V2', price: 245, level: 6, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 3, leds: 20, tones: ['black', 'silver'], about: 'flagship board' },
+  veil:     { type: 'board', name: 'Veil V2', price: 220, level: 7, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, tones: ['white', 'silver'], about: 'clean-front board' },
+  anvil:    { type: 'board', name: 'Anvil V2', price: 330, level: 9, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, leds: 8, tones: ['black', 'brass'], about: 'overclocking board' },
+
+  swift8:   { type: 'ram', name: 'Swift 8 GB', price: 30, level: 1, ram: 'DDR4', gb: 8, tall: 31, bare: true, color: 0x2a6b45, tones: ['green'] },
+  swift16:  { type: 'ram', name: 'Swift 16 GB', price: 55, level: 1, ram: 'DDR4', gb: 16, tall: 35, color: 0x23272b, tones: ['black'] },
+  swift16w: { type: 'ram', name: 'Swift Glow 16 GB', price: 72, level: 3, ram: 'DDR4', gb: 16, tall: 44, leds: 10, color: 0xeef0f0, tones: ['white'] },
+  swift32:  { type: 'ram', name: 'Swift 32 GB', price: 105, level: 3, ram: 'DDR4', gb: 32, tall: 35, color: 0xb3261e, tones: ['red', 'black'] },
+  flux16:   { type: 'ram', name: 'Flux 16 GB', price: 85, level: 3, ram: 'DDR5', gb: 16, tall: 35, color: 0x23272b, tones: ['black'] },
+  flux32:   { type: 'ram', name: 'Flux 32 GB', price: 150, level: 5, ram: 'DDR5', gb: 32, tall: 44, leds: 12, color: 0x2c3136, tones: ['black', 'grey'] },
+  flux32w:  { type: 'ram', name: 'Flux Glow 32 GB', price: 168, level: 5, ram: 'DDR5', gb: 32, tall: 44, leds: 12, color: 0xf2f4f4, tones: ['white'] },
+  flux64:   { type: 'ram', name: 'Flux 64 GB', price: 290, level: 8, ram: 'DDR5', gb: 64, tall: 56, leds: 12, color: 0x9aa4ab, tones: ['silver', 'black'] },
+
+  // `high` runs from the board towards the glass, `thick` from top to bottom.
+  pika40:   { type: 'gpu', name: 'Pika 40', price: 110, level: 1, speed: 45, watts: 60, length: 168, high: 115, thick: 40, noise: 27, shape: 'single', color: 0x9aa7b0, tones: ['black', 'silver'] },
+  pika50:   { type: 'gpu', name: 'Pika 50', price: 160, level: 1, speed: 60, watts: 75, length: 200, high: 115, thick: 40, noise: 29, shape: 'single', color: 0xe9e4d8, tones: ['black'] },
+  pika60:   { type: 'gpu', name: 'Pika 60', price: 250, level: 1, speed: 90, watts: 150, length: 230, high: 123, thick: 50, noise: 31, shape: 'dual', color: 0xf0b429, tones: ['black', 'yellow'] },
+  lynx65:   { type: 'gpu', name: 'Lynx 65', price: 340, level: 2, speed: 115, watts: 180, length: 260, high: 111, thick: 40, noise: 33, shape: 'blower', color: 0x6fbfe0, tones: ['black', 'blue'] },
+  lynx70:   { type: 'gpu', name: 'Lynx 70', price: 450, level: 3, speed: 140, watts: 220, length: 290, high: 134, thick: 51, noise: 33, shape: 'dual', color: 0x3f9bd8, tones: ['black', 'blue'] },
+  lynx70q:  { type: 'gpu', name: 'Lynx 70 Quiet', price: 510, level: 4, speed: 140, watts: 200, length: 305, high: 138, thick: 65, noise: 25, shape: 'triple', shell: 0xe8ebea, color: 0x8fa396, tones: ['white', 'silver'] },
+  lynx80:   { type: 'gpu', name: 'Lynx 80', price: 620, level: 4, speed: 170, watts: 270, length: 315, high: 138, thick: 65, noise: 34, shape: 'triple', leds: 14, color: 0x2f6fb0, tones: ['black', 'grey'] },
+  lynx80w:  { type: 'gpu', name: 'Lynx 80 Hydro', price: 780, level: 8, speed: 178, watts: 270, length: 260, high: 153, thick: 29, noise: 0, shape: 'water', water: true, color: 0xd5dde2, tones: ['silver', 'black'] },
+  tiger85:  { type: 'gpu', name: 'Tiger 85', price: 750, level: 5, speed: 190, watts: 300, length: 304, high: 137, thick: 40, noise: 35, shape: 'slim', leds: 10, color: 0xf08a4b, tones: ['black', 'silver'] },
+  tiger90:  { type: 'gpu', name: 'Tiger 90', price: 900, level: 6, speed: 215, watts: 340, length: 340, high: 142, thick: 68, noise: 36, shape: 'flagship', leds: 20, color: 0xe2683c, tones: ['black', 'red'] },
+  tiger95:  { type: 'gpu', name: 'Tiger 95', price: 1400, level: 9, speed: 260, watts: 420, length: 355, high: 149, thick: 75, noise: 37, shape: 'flagship', leds: 24, color: 0xc2282d, tones: ['black', 'red'] },
+
+  brick450: { type: 'psu', name: 'Brick 450', price: 45, level: 1, watts: 450, noise: 28, grade: 'bare' },
+  brick550: { type: 'psu', name: 'Brick 550', price: 60, level: 1, watts: 550, noise: 28, grade: 'bare' },
+  brick650: { type: 'psu', name: 'Brick 650', price: 80, level: 2, watts: 650, noise: 27, grade: 'black' },
+  hush650:  { type: 'psu', name: 'Hush 650', price: 125, level: 3, watts: 650, noise: 15, grade: 'white' },
+  brick750: { type: 'psu', name: 'Brick 750', price: 100, level: 3, watts: 750, noise: 27, grade: 'black' },
+  hush850:  { type: 'psu', name: 'Hush 850', price: 175, level: 5, watts: 850, noise: 15, grade: 'white' },
+  brick1000:{ type: 'psu', name: 'Brick 1000', price: 170, level: 5, watts: 1000, noise: 28, grade: 'best' },
+  brick1200:{ type: 'psu', name: 'Brick 1200', price: 240, level: 8, watts: 1200, noise: 29, grade: 'best' },
+
+  puck:     { type: 'cooler', name: 'Puck', price: 20, level: 1, resist: 0.42, height: 47, noise: 38, shape: 'round', tones: ['silver', 'black'] },
+  disc:     { type: 'cooler', name: 'Saucer', price: 35, level: 1, resist: 0.36, height: 75, noise: 35, shape: 'flat', tones: ['silver', 'black'] },
+  petal:    { type: 'cooler', name: 'Petal', price: 45, level: 2, resist: 0.34, height: 62, noise: 33, shape: 'flower', tones: ['pink', 'silver'] },
+  tower:    { type: 'cooler', name: 'Tower', price: 60, level: 2, resist: 0.28, height: 150, noise: 28, shape: 'tower', tones: ['silver', 'black'] },
+  arch:     { type: 'cooler', name: 'Archway', price: 75, level: 3, resist: 0.29, height: 134, noise: 26, shape: 'arch', tones: ['black', 'silver'] },
+  whisper:  { type: 'cooler', name: 'Whisper Tower', price: 95, level: 4, resist: 0.3, height: 152, noise: 20, shape: 'tower', pair: true, tones: ['white', 'silver'] },
+  twin:     { type: 'cooler', name: 'Twin Peak', price: 85, level: 4, resist: 0.25, height: 155, noise: 30, shape: 'dual', tones: ['black', 'silver'] },
+  drift240: { type: 'cooler', name: 'Drift 240', price: 110, level: 4, resist: 0.2, height: 55, noise: 27, shape: 'aio', rad: 240, leds: 12, tones: ['black'] },
+  glacier:  { type: 'cooler', name: 'Glacier', price: 110, level: 5, resist: 0.22, height: 165, noise: 27, shape: 'dual', tones: ['silver', 'blue'] },
+  monolith: { type: 'cooler', name: 'Monolith', price: 110, level: 5, resist: 0.44, height: 158, noise: 0, shape: 'fanless', tones: ['black'] },
+  drift280: { type: 'cooler', name: 'Drift 280', price: 130, level: 5, resist: 0.19, height: 55, noise: 26, shape: 'aio', rad: 280, leds: 12, white: true, tones: ['white'] },
+  drift360: { type: 'cooler', name: 'Drift 360', price: 160, level: 6, resist: 0.18, height: 55, noise: 25, shape: 'aio', rad: 360, leds: 16, tones: ['black'] },
+  frost:    { type: 'cooler', name: 'Frostbite', price: 135, level: 8, resist: 0.21, height: 168, noise: 25, shape: 'dual', leds: 10, tones: ['black', 'grey'] },
+  tidepool: { type: 'cooler', name: 'Tidepool loop kit', price: 750, level: 8, resist: 0.18, height: 40, noise: 22, shape: 'loop', rad: 360, loop: true, leds: 14, tones: ['silver', 'black'] },
+
+  dash250:  { type: 'ssd', name: 'Dash 250 GB', price: 30, level: 1, gb: 250 },
+  dash500:  { type: 'ssd', name: 'Dash 500 GB', price: 45, level: 1, gb: 500 },
+  dash1000: { type: 'ssd', name: 'Dash 1 TB', price: 75, level: 1, gb: 1000 },
+  dash2000: { type: 'ssd', name: 'Dash 2 TB', price: 130, level: 2, gb: 2000, sink: true },
+  dash4000: { type: 'ssd', name: 'Dash 4 TB', price: 280, level: 5, gb: 4000, sink: true },
+  dash8000: { type: 'ssd', name: 'Dash 8 TB', price: 620, level: 8, gb: 8000, sink: true },
+
+  // `air` is how much heat the bare case traps, `hush` how much noise it soaks up, `maxRad` the longest radiator it holds.
+  crate:    { type: 'case', name: 'Crate', price: 65, level: 1, maxGpu: 300, maxCooler: 160, maxRad: 0, look: 1, air: 0.06, hush: 0, front: 'office', color: 0xd9d0ba, tones: ['beige'] },
+  harbor:   { type: 'case', name: 'Harbor', price: 95, level: 2, maxGpu: 360, maxCooler: 170, maxRad: 280, look: 2, air: 0.055, hush: 0, front: 'panel', color: 0x35607a, tones: ['blue'] },
+  ember:    { type: 'case', name: 'Coral', price: 95, level: 3, maxGpu: 360, maxCooler: 170, maxRad: 280, look: 2, air: 0.055, hush: 0, front: 'mesh', color: 0xc2453a, tones: ['red'] },
+  gust:     { type: 'case', name: 'Gust', price: 120, level: 3, maxGpu: 365, maxCooler: 170, maxRad: 360, look: 2, air: 0.04, hush: 0, front: 'mesh', color: 0x23272b, tones: ['black'] },
+  cocoon:   { type: 'case', name: 'Cocoon', price: 145, level: 4, maxGpu: 350, maxCooler: 168, maxRad: 280, look: 2, air: 0.07, hush: 5, front: 'padded', color: 0x454c50, tones: ['grey', 'black'] },
+  walnut:   { type: 'case', name: 'Walnut', price: 190, level: 5, maxGpu: 355, maxCooler: 168, maxRad: 280, look: 3, air: 0.055, hush: 2, front: 'wood', color: 0x24211f, tones: ['wood', 'black', 'brass'] },
+  peony:    { type: 'case', name: 'Peony', price: 160, level: 5, maxGpu: 360, maxCooler: 170, maxRad: 360, look: 3, air: 0.05, hush: 0, front: 'mesh', color: 0xf0a3bf, tones: ['pink'] },
+  arctic:   { type: 'case', name: 'Arctic', price: 175, level: 5, maxGpu: 365, maxCooler: 170, maxRad: 360, look: 3, air: 0.045, hush: 0, front: 'smoked', color: 0xf1f4f6, tones: ['white'] },
+
+  whiff:    { type: 'fan', name: 'Whiff fan', price: 10, level: 1, air: 1, noise: 27, blades: 7, color: 0x3a4249, tones: ['black'] },
+  breeze:   { type: 'fan', name: 'Breeze fan', price: 18, level: 2, air: 1.2, noise: 22, blades: 9, color: 0xdfe4e6, frame: 0xeef0f0, tones: ['white'] },
+  gale:     { type: 'fan', name: 'Gale fan', price: 26, level: 3, air: 1.9, noise: 32, blades: 9, color: 0xb3261e, tones: ['red', 'black'] },
+  moth:     { type: 'fan', name: 'Moth fan', price: 32, level: 4, air: 1.1, noise: 14, blades: 7, ring: true, color: 0x8fa396, frame: 0x565f5a, tones: ['grey', 'green'] },
+  aurora:   { type: 'fan', name: 'Halo fan', price: 40, level: 4, air: 1.4, noise: 20, blades: 7, leds: 16, plug: 5, color: 0x3a4249, tones: ['black'] },
+  auroraw:  { type: 'fan', name: 'Halo fan, white', price: 42, level: 5, air: 1.4, noise: 20, blades: 7, leds: 16, plug: 5, color: 0xe6eaec, frame: 0xf2f4f4, tones: ['white'] },
+  prism:    { type: 'fan', name: 'Prism fan', price: 58, level: 7, air: 1.5, noise: 21, blades: 9, ring: true, leds: 40, plug: 5, color: 0x3a4249, tones: ['black', 'silver'] },
+
+  dots:     { type: 'strip', name: 'Dot strip', price: 8, level: 2, leds: 10, plug: 12, length: 300 },
+  glowline: { type: 'strip', name: 'Glowline strip', price: 18, level: 3, leds: 28, plug: 5, length: 400 },
+  silk:     { type: 'strip', name: 'Silk strip', price: 30, level: 5, leds: 44, plug: 5, length: 430 },
+  hub:      { type: 'hub', name: 'Light hub', price: 28, level: 3 },
+
+  sleeveb:  { type: 'sleeve', name: 'Black cable set', price: 25, level: 2, color: 0x1b1f23, tones: ['black'] },
+  sleevew:  { type: 'sleeve', name: 'White cable set', price: 28, level: 3, color: 0xf0f1ee, tones: ['white'] },
+  sleever:  { type: 'sleeve', name: 'Red cable set', price: 28, level: 3, color: 0xb3261e, tones: ['red'] },
+  sleevep:  { type: 'sleeve', name: 'Pink cable set', price: 30, level: 4, color: 0xf08fb4, tones: ['pink'] },
+  sleevec:  { type: 'sleeve', name: 'Copper cable set', price: 32, level: 4, color: 0xa8703c, tones: ['brown', 'brass'] },
+  sleeveg:  { type: 'sleeve', name: 'Lit cable set', price: 65, level: 6, leds: 108, lit: true, color: 0xe6eaec, tones: ['white'] },
+};
+
+export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', gpu: 'Graphics cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets' };
+
+const tb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
+const colours = (p) => (p.tones ? `, ${p.tones.join(' and ')}` : '');
+const lights = (p) => (p.leds ? ', lit' : '');
+export function specs(p) {
+  switch (p.type) {
+    case 'cpu': return `Socket ${p.socket}, speed ${p.speed}, ${p.watts} W`;
+    case 'board': return `Socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
+    case 'ram': return `${p.ram}, one stick, ${p.tall} mm tall${colours(p)}${lights(p)}`;
+    case 'gpu': return `Speed ${p.speed}, ${p.watts} W, ${p.length} mm, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : ''}`;
+    case 'psu': return `${p.watts} W, ${p.noise} dB, ${{ bare: 'loose coloured wires', black: 'black cables', white: 'white', best: 'socket panel' }[p.grade]}`;
+    case 'cooler': return `${p.rad ? `${p.rad} mm radiator` : `${p.height} mm tall`}, ${p.resist < 0.24 ? 'best' : p.resist < 0.32 ? 'strong' : 'basic'} cooling, ${p.noise ? `${p.noise} dB` : 'silent'}${colours(p)}${lights(p)}`;
+    case 'ssd': return `${tb(p.gb)}${p.sink ? ', with heatsink' : ''}`;
+    case 'case': return `Looks ${'★'.repeat(p.look)}, cards to ${p.maxGpu} mm, coolers to ${p.maxCooler} mm, ${p.maxRad ? `radiators to ${p.maxRad} mm` : 'no radiators'}${colours(p)}${p.air < 0.05 ? ', airy' : ''}${p.hush ? ', padded walls' : ''}`;
+    case 'fan': return `${p.air >= 1.6 ? 'Strong' : p.air >= 1.2 ? 'Good' : 'Gentle'} airflow, ${p.noise} dB${colours(p)}${p.leds ? `, ${p.leds} lights (5 V)` : ''}`;
+    case 'strip': return `${p.length} mm, ${p.leds} lights, ${p.plug} V plug${p.plug === 12 ? '. One colour at a time, dots show' : p.leds > 40 ? '. Perfectly smooth' : '. Smooth'}`;
+    case 'hub': return 'Runs 200 lights from the power supply, 5 V plugs';
+    case 'sleeve': return `Dresses the power cables${colours(p)}${lights(p)}`;
+  }
+}
+
+// The idea borrowed from PC Building Simulator: do the fiddly step by hand, then buy your way out of it.
+export const TOOLS = {
+  quick:   { name: 'Power screwdriver', price: 200, level: 2, text: 'Screws turn three times faster.' },
+  tester:  { name: 'Part tester', price: 300, level: 3, text: 'Shows which parts are faulty when you point at them, and in your stock.' },
+  cables:  { name: 'Cable kit', price: 350, level: 3, text: 'One click plugs in every cable.' },
+  shelf:   { name: 'Bigger shelf', price: 400, level: 4, text: 'Take five jobs at once instead of three.' },
+  blower:  { name: 'Air blower', price: 250, level: 4, text: 'One click clears all the dust.' },
+  auto:    { name: 'Auto screwdriver', price: 700, level: 5, text: 'One click does every screw on a part.' },
+};

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First Boot</title>
+<style>
+  :root { --ink: #1d2529; --soft: #57646b; --paper: #fbfaf6; --rule: #ddd9cc; --sun: #ffc83d; --teal: #1f5f63; --bad: #b3341f; --good: #1a7346; --hand: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #14191c; color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  h2 { font-size: 20px; margin: 0 0 8px; } h3 { font-size: 16px; margin: 0 0 4px; } p { margin: 6px 0; } ul, ol { padding-left: 20px; margin: 8px 0; }
+  button { font: inherit; color: var(--ink); background: #fff; border: 1px solid #a59f8e; border-radius: 6px; padding: 6px 12px; min-height: 40px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--ink); background: #f3f0e6; }
+  button:disabled, button[aria-disabled=true] { opacity: .5; } button:disabled { cursor: not-allowed; }
+  button[aria-pressed=true] { background: var(--teal); border-color: var(--teal); color: #fff; }
+  button.main, button.power { background: var(--sun); border-color: #c9951a; font-weight: 700; } button.main:hover:not(:disabled), button.power:hover:not(:disabled) { background: #ffd566; }
+  button.wide { width: 100%; margin-top: 6px; }
+  :focus-visible { outline: 3px solid #e2683c; outline-offset: 2px; }
+  kbd { font: 600 12px/1 system-ui, sans-serif; border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; opacity: .75; }
+  small { display: block; font-size: 13px; color: var(--soft); } .soft { color: var(--soft); } .bad { color: var(--bad); } .good { color: var(--good); font-weight: 600; } .low, .low b { color: #ffab9a; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tag { background: var(--bad); color: #fff; font-size: 12px; border-radius: 4px; padding: 2px 7px; vertical-align: 2px; }
+  #top { background: #14191c; color: #fff; display: flex; flex-wrap: wrap; gap: 2px 22px; align-items: center; padding: 6px 14px; font-variant-numeric: tabular-nums; }
+  #top button { background: none; color: #fff; border-color: #fff5; min-height: 32px; padding: 3px 10px; } #top button:hover { background: #fff2; } #top .end { margin-left: auto; }
+  #time { min-width: 62px; } #time b { font-size: 21px; } #time .late { color: #ff9b7d; } progress { width: 70px; height: 9px; accent-color: var(--sun); }
+  #work { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  #stage { flex: 1; min-height: 0; position: relative; } #view { display: block; width: 100%; height: 100%; touch-action: none; position: absolute; } #view:focus-visible { outline-offset: -4px; }
+  #job, #panel { background: var(--paper); padding: 12px 14px; overflow: auto; }
+  #job { max-height: 38%; } #panel { max-height: 40%; }
+  summary { font-weight: 700; cursor: pointer; } .check { list-style: none; padding: 0; } .check li { padding: 2px 0; } .check .ok { color: var(--good); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; } .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .tray { margin: 8px 0; } .item { display: block; width: 100%; text-align: left; margin-bottom: 6px; } .item[aria-pressed=true] small { color: #dcebea; }
+  .screen { background: #12181b; color: #dbe7ea; border: 5px solid #2a2f32; border-radius: 6px; padding: 6px 12px; min-height: 84px; margin-bottom: 8px; } .screen.lit { background: #0f4c6b; color: #fff; } .screen .off { color: #93a1a7; }
+  .load { height: 8px; border-radius: 4px; background: #fff3; overflow: hidden; } .load::after { content: ''; display: block; height: 100%; background: var(--sun); animation: load 2s linear forwards; } @keyframes load { from { width: 0; } to { width: 100%; } }
+  #computer { position: absolute; inset: 0; margin: auto; width: min(980px, 100%); height: min(700px, 100%); background: var(--paper); border: 10px solid #1c2125; border-radius: 12px; display: flex; flex-direction: column; }
+  #computer nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #e9e5d8; } #page { flex: 1; overflow: auto; padding: 14px 18px; }
+  article { border-top: 1px solid var(--rule); padding: 12px 0; } .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--rule); padding: 8px 0; } .line button, .line span { flex: none; }
+  .tick { display: flex; gap: 8px; align-items: center; min-height: 40px; } .tick input[type=checkbox] { width: 18px; height: 18px; }
+  .lights { border: 1px solid var(--rule); border-radius: 6px; margin: 10px 0 0; padding: 6px 10px 10px; } .lights p { font-weight: 600; margin: 4px 0; } .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; } .swatches button, .swatches button:hover { min-height: 30px; padding: 0; background: var(--c); color: #fff; } .swatches button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 1px; } select { font: inherit; min-height: 34px; } .lights .row { margin-top: 8px; }
+  .style { background: #f1ede0; border-radius: 6px; padding: 8px 10px; margin: 8px 0; } .style div { display: grid; grid-template-columns: 66px 1fr 26px; gap: 8px; align-items: center; font-size: 14px; } .style meter { width: 100%; height: 10px; }
+  #away { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 2; }
+  #tip { position: fixed; z-index: 5; pointer-events: none; max-width: 230px; background: #14191cee; color: #fff; border-radius: 6px; padding: 5px 9px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  #ring { flex: none; width: 26px; height: 26px; border-radius: 50%; background: conic-gradient(var(--sun) calc(var(--k) * 360deg), #fff3 0); }
+  #toast { position: fixed; z-index: 6; bottom: 70px; left: 50%; transform: translateX(-50%); background: #14191cee; color: #fff; padding: 10px 16px; border-radius: 6px; max-width: 90vw; }
+  dialog { border: 0; border-radius: 8px; padding: 22px 26px; max-width: 460px; max-height: 84vh; overflow: auto; color: var(--ink); background: var(--paper); box-shadow: 0 18px 50px #000a; } dialog::backdrop { background: #0b0f11b0; }
+  dialog form { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; } dialog.stack { width: 300px; } dialog.stack form { flex-direction: column; } .stars { font-size: 30px; color: #a06a00; margin: 0; letter-spacing: 3px; }
+  dialog.sticky { background: #ffe680; border-radius: 2px; width: 340px; font: 21px/1.45 var(--hand); transform: rotate(-1.2deg); } dialog.sticky small, dialog.sticky button { font: 14px system-ui, sans-serif; } dialog.sticky button { background: #fff6; }
+  dialog.letter > p { font: 19px/1.5 var(--hand); } .sign { text-align: right; } .controls { width: 100%; border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 10px; } .controls td { padding: 3px 0; }
+  dialog.book { width: 460px; } dialog.book article p { font: 17px/1.5 var(--hand); }
+  #walk { position: absolute; inset: 0; pointer-events: none; color: #fff; text-align: center; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fffc; box-shadow: 0 0 0 1px #0006; } #cross.on { width: 16px; height: 16px; margin: -8px; background: none; border: 3px solid var(--sun); }
+  #prompt { position: absolute; left: 0; right: 0; top: calc(50% + 22px); margin: 0; font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 2px #000; } #prompt kbd { background: var(--sun); color: var(--ink); border: 0; padding: 3px 8px; font-size: 14px; text-shadow: none; opacity: 1; }
+  #stick { display: none; position: absolute; left: 18px; bottom: 18px; width: 116px; height: 116px; border-radius: 50%; background: #1d2b3399; border: 2px solid #fff8; pointer-events: auto; touch-action: none; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #fffd; transform: translate(calc(var(--x, 0) * 34px), calc(var(--y, 0) * 34px)); }
+  #title { position: absolute; inset: 0; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; padding: 0 0 4vh max(5vw, 24px); background: linear-gradient(90deg, #0b0f11e0, #0b0f1188 34%, #0b0f1100 62%); }
+  #title h1 { font: 800 clamp(52px, 9vw, 116px)/.92 system-ui, sans-serif; letter-spacing: -.045em; margin: 0 0 6px; } #title h1 i { display: inline-block; width: .16em; height: .16em; border-radius: 50%; background: #ff4b3e; margin-left: .06em; animation: led 6s steps(1) infinite; }
+  @keyframes led { 0% { background: #ff4b3e; } 38% { background: #ffb020; } 46% { background: #43d17c; } }
+  #title p { font-size: 17px; margin: 0 0 18px; max-width: 30ch; color: #e6e9e6; } #title button { width: 280px; text-align: left; background: #fff1; color: #fff; border-color: #fff5; font-size: 17px; min-height: 46px; } #title button:hover { background: #fff3; } #title button.main { background: var(--sun); color: var(--ink); border-color: var(--sun); }
+  #night { position: absolute; inset: 0; z-index: 7; color: #fff; display: grid; place-items: center; background: #070b10; opacity: 0; visibility: hidden; transition: opacity .7s, visibility .7s; } #night.on { opacity: .94; visibility: visible; } #night > div { width: 320px; } #night h2 { font-size: 44px; margin: 0; } #night .soft { color: #b9c3c7; margin: 0; } #night .big { font-size: 34px; font-weight: 700; margin: 4px 0 12px; } #night ul { margin-bottom: 20px; } #night small { display: inline; font-size: 16px; font-weight: 400; color: #b9c3c7; }
+  #fade { position: fixed; inset: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; } #fade.on { opacity: 1; }
+  @media (pointer: coarse) { #stick { display: block; } #prompt kbd { display: none; } }
+  @media (min-width: 600px) and (max-width: 899px) { #work { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; } #job { max-height: 45vh; } #stage { grid-area: 2 / 1; } #panel { grid-area: 1 / 2 / 3 / 3; width: 250px; max-height: none; } }
+  @media (min-width: 900px) {
+    #stage { position: absolute; inset: 0; } #job, #panel { position: absolute; top: 14px; width: 300px; max-height: calc(100% - 28px); border-radius: 8px; box-shadow: 0 6px 24px #0007; z-index: 1; } #job { left: 14px; } #panel { right: 14px; }
+    .tray { max-height: 38vh; overflow: auto; padding: 3px; } .cols { display: grid; grid-template-columns: 1fr 270px; gap: 24px; } aside { position: sticky; top: 0; align-self: start; }
+  }
+  @media (prefers-reduced-motion: reduce) { .load::after { animation: none; width: 60%; } #title h1 i { animation: none; background: #43d17c; } #night, #fade { transition: none; } }
+</style>
+</head>
+<body>
+<header id="top" hidden></header>
+<div id="work">
+  <section id="job" aria-label="Current job" hidden></section>
+  <div id="stage"><canvas id="view" tabindex="0" role="application" aria-label="3D workshop. Walk with W A S D, turn with the left and right arrow keys, and press E to use what is in front of you. At the bench, use the arrow keys to choose a highlighted part or screw, and hold Enter to work on it."></canvas>
+    <div id="walk" hidden><i id="cross"></i><p id="prompt" role="status"></p><div id="stick" aria-hidden="true"><i></i></div></div></div>
+  <section id="panel" aria-label="Workbench tools" hidden></section>
+  <section id="computer" aria-label="Shop computer" hidden></section>
+  <button id="away" data-act="away" data-key="away" hidden>Step away <kbd>E</kbd></button>
+  <section id="title" aria-label="Title screen"><h1>First Boot<i></i></h1><p>A small repair shop, and everybody else's problems.</p>
+    <button id="go-on" class="main" data-act="go-on">Continue</button><button data-act="new-shop">New shop</button><button data-act="settings">Settings</button></section>
+  <section id="night" aria-label="End of the day"></section>
+</div>
+<div id="tip" hidden><i id="ring"></i><span id="tiptext"></span></div>
+<div id="toast" role="status" hidden></div>
+<div id="live" class="sr" aria-live="polite"></div>
+<div id="fade"></div>
+<dialog id="dialog"></dialog>
+<script src="game.js"></script>
+</body>
+</html>

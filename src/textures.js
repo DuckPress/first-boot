@@ -1,0 +1,160 @@
+// Every surface is painted here in code, so the game needs no image files.
+import * as THREE from 'three';
+
+const cache = {};
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const between = (a, b) => a + rnd() * (b - a);
+const css = (hex, alpha = 1) => `rgba(${hex >> 16},${(hex >> 8) & 255},${hex & 255},${alpha})`;
+const shade = (hex, by) => [16, 8, 0].reduce((n, s) => n | (Math.max(0, Math.min(255, ((hex >> s) & 255) * by)) << s), 0);
+
+function paint(w, h, draw, { color = true } = {}) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  seed = 7;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const speckle = (g, w, h, n, alpha, size = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${alpha * rnd()})` : `rgba(255,255,255,${alpha * rnd()})`; g.fillRect(rnd() * w, rnd() * h, between(1, size), between(1, size)); } };
+
+function grain(g, x, y, w, h, base) {
+  g.save();
+  g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.fillStyle = css(base); g.fillRect(x, y, w, h);
+  for (let i = 0; i < h * 0.9; i++) {
+    const yy = y + rnd() * h; const bend = between(-5, 5);
+    g.strokeStyle = css(shade(base, between(0.62, 1.22)), between(0.06, 0.3));
+    g.lineWidth = between(0.5, 2.4);
+    g.beginPath(); g.moveTo(x, yy);
+    g.bezierCurveTo(x + w * 0.3, yy + bend, x + w * 0.7, yy - bend, x + w, yy + between(-3, 3));
+    g.stroke();
+  }
+  if (rnd() < 0.55) {
+    const kx = x + between(0.15, 0.85) * w; const ky = y + between(0.3, 0.7) * h;
+    for (let r = Math.min(h * 0.24, 17); r > 1; r -= 2.2) { g.strokeStyle = css(shade(base, 0.5), 0.35); g.beginPath(); g.ellipse(kx, ky, r * 1.8, r, 0.1, 0, 7); g.stroke(); }
+  }
+  g.restore();
+}
+
+const MAKERS = {
+  floor: () => paint(1024, 1024, (g, w, h) => {
+    const rows = 6; const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const cut = between(0.25, 0.75) * w;
+      for (const [x, len] of [[0, cut], [cut, w - cut]]) grain(g, x, r * rh, len, rh, shade(0x86603f, between(0.78, 1.12)));
+      g.fillStyle = 'rgba(20,10,4,.75)'; g.fillRect(0, r * rh, w, 3); g.fillRect(cut, r * rh, 3, rh);
+      g.fillStyle = 'rgba(255,230,190,.12)'; g.fillRect(0, r * rh + 3, w, 2);
+      for (const x of [cut - 12, cut + 14]) for (const y of [0.2, 0.8]) { g.fillStyle = 'rgba(25,15,8,.8)'; g.beginPath(); g.arc(x, (r + y) * rh, 3, 0, 7); g.fill(); }
+    }
+    speckle(g, w, h, 5000, 0.08);
+  }),
+  wood: (base) => paint(1024, 512, (g, w, h) => { const n = 3; for (let i = 0; i < n; i++) { grain(g, 0, (i * h) / n, w, h / n, shade(base, between(0.9, 1.08))); g.fillStyle = 'rgba(30,15,5,.35)'; g.fillRect(0, (i * h) / n, w, 1.5); } }),
+  plaster: (base) => paint(512, 512, (g, w, h) => {
+    g.fillStyle = css(base); g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 240; i++) {
+      const x = rnd() * w; const y = rnd() * h; const r = between(16, 80);
+      const s = g.createRadialGradient(x, y, 0, x, y, r); const c = shade(base, between(0.84, 1.14));
+      s.addColorStop(0, css(c, 0.16)); s.addColorStop(1, css(c, 0));
+      for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { g.setTransform(1, 0, 0, 1, dx, dy); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    speckle(g, w, h, 14000, 0.1, 2.5);
+  }),
+  metal: () => paint(512, 512, (g, w, h) => { g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${between(0.02, 0.1)})`; g.fillRect(between(-100, w), rnd() * h, between(60, 420), 1); } }),
+  rubber: (base) => paint(512, 512, (g, w, h) => {
+    g.fillStyle = css(base); g.fillRect(0, 0, w, h); speckle(g, w, h, 16000, 0.16);
+    g.strokeStyle = 'rgba(235,245,250,.3)'; g.lineWidth = 1.6;
+    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo((i * w) / 4, 0); g.lineTo((i * w) / 4, h); g.moveTo(0, (i * h) / 4); g.lineTo(w, (i * h) / 4); g.stroke(); }
+  }),
+  card: () => paint(256, 256, (g, w, h) => { g.fillStyle = '#b98e5b'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 5) { g.fillStyle = `rgba(80,50,20,${between(0.04, 0.14)})`; g.fillRect(0, y, w, 2); } speckle(g, w, h, 3000, 0.12); }),
+  // Each motherboard has its own print. Coordinates are millimetres from the top left corner.
+  board: (id) => {
+    const tall = id === 'moss' || id === 'slate' ? 244 : 305; const S = 4;
+    const base = { moss: 0x1f6b35, slate: 0x17181a, slatepro: 0x2b2c2b, flint: 0x141619, basalt: 0xdfe2e4, basaltpro: 0x0d0e11, veil: 0xeff0ee, anvil: 0x121110 }[id];
+    const light = base > 0x808080;
+    return paint(244 * S, tall * S, (g) => {
+      g.scale(S, S);
+      g.fillStyle = css(base); g.fillRect(0, 0, 244, tall);
+      const line = (c, w, pts) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], n) => (n ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+      if (id === 'slate') for (let k = 0; k < 15; k++) { g.strokeStyle = `rgba(190,198,204,${0.16 + (k % 3) * 0.09})`; g.lineWidth = 0.7; g.beginPath(); for (let x = 0; x <= 244; x += 6) g.lineTo(x, 130 + k * 9 + Math.sin(x / 26 + k * 0.32) * (8 + k) + Math.sin(x / 11 + k) * 2); g.stroke(); }
+      if (id === 'slatepro') { g.fillStyle = '#a58d63'; for (const s of [[[0, 170], [70, 170], [110, 215], [40, 244], [0, 230]], [[150, 250], [244, 215], [244, 270], [190, 290]], [[60, 270], [120, 252], [150, 305], [70, 305]]]) { g.beginPath(); s.forEach(([x, y], n) => (n ? g.lineTo(x, y) : g.moveTo(x, y))); g.fill(); } g.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < 9; k++) g.fillRect(176 + k * 7, 258, 3, 18); }
+      if (id === 'flint') { g.fillStyle = '#4a5157'; g.beginPath(); g.moveTo(120, 305); g.lineTo(190, 160); g.lineTo(214, 160); g.lineTo(144, 305); g.fill(); line('#27b7ac', 2, [[150, 305], [220, 160]]); }
+      if (id === 'basaltpro') { for (let k = 0; k < 13; k++) line(`rgba(150,165,190,${0.1 + (k % 4) * 0.05})`, 1.1, [[212, 208], [212 + Math.cos(2 + k * 0.17) * 330, 208 + Math.sin(2 + k * 0.17) * 330]]); }
+      if (id === 'basalt') for (let k = 0; k < 6; k++) line('rgba(120,130,138,.4)', 0.6, [[20 + k * 5, 305], [20 + k * 5, 240 - k * 5], [80 + k * 5, 180 - k * 5]]);
+      if (id !== 'veil') {
+        const traces = { moss: 'rgba(120,190,110,.7)', anvil: 'rgba(190,120,60,.75)' }[id] || (light ? 'rgba(170,178,184,.7)' : 'rgba(95,104,112,.5)');
+        for (let k = 0; k < (id === 'moss' || id === 'anvil' ? 150 : 90); k++) {
+          let x = Math.round(rnd() * 48) * 5; let y = Math.round(rnd() * (tall / 5)) * 5; const pts = [[x, y]];
+          for (let s = 0; s < 4; s++) { const d = Math.floor(rnd() * 8) * (Math.PI / 4); const l = between(4, 24); x += Math.cos(d) * l; y += Math.sin(d) * l; pts.push([x, y]); }
+          line(traces, between(0.35, 0.9), pts);
+          g.fillStyle = '#c8b26a'; g.beginPath(); g.arc(x, y, 0.8, 0, 7); g.fill();
+        }
+        for (let k = 0; k < 170; k++) { const x = rnd() * 240; const y = rnd() * tall; const l = between(1.4, 3.6); const up = rnd() < 0.5; g.fillStyle = rnd() < 0.5 ? '#1b1f22' : '#b59b6c'; g.fillRect(x, y, up ? 1.4 : l, up ? l : 1.4); g.fillStyle = '#d9dddf'; g.fillRect(x, y, up ? 1.4 : 0.6, up ? 0.6 : 1.4); }
+      }
+      g.strokeStyle = g.fillStyle = light ? 'rgba(40,48,54,.75)' : 'rgba(240,245,245,.8)'; g.lineWidth = 0.5; g.font = '600 4.4px monospace';
+      for (const [x, y, w, h] of [[84, 124, 20, 9], [168, 262, 30, 8], [20, 232, 26, 14]]) g.strokeRect(x, y, w, h);
+      for (const [s, x, y] of [['CPU_FAN', 160, 11], ['DIMM', 184, 166], ['PCIE_1', 100, 178], ['M2_1', 26, 149], ['CMOS', 44, 229]]) g.fillText(s, x, y);
+      if (id === 'moss') { g.font = '700 5px monospace'; g.fillText('MADE FOR WORK  REV A02', 120, 236); }
+      if (id === 'flint') { g.fillStyle = '#27b7ac'; g.font = '700 9px sans-serif'; g.fillText('flint', 60, 262); }
+    });
+  },
+  // The zig-zag of a radiator.
+  fins: () => paint(256, 256, (g, w) => { g.fillStyle = '#14171a'; g.fillRect(0, 0, w, w); for (let row = 0; row < 8; row++) { g.fillStyle = '#3d444a'; g.fillRect(0, row * 32, w, 5); g.strokeStyle = '#6d777f'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, row * 32 + ((x / 8) % 2 ? 30 : 7)); g.stroke(); } }),
+  // Light patterns that slide along strips and rings.
+  rainbow: () => paint(256, 4, (g, w, h) => { for (let x = 0; x < w; x++) { g.fillStyle = `hsl(${(x / w) * 360},100%,55%)`; g.fillRect(x, 0, 1, h); } }),
+  comet: () => paint(256, 4, (g, w, h) => { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#060606'); s.addColorStop(0.55, '#0c0c0c'); s.addColorStop(0.95, '#fff'); s.addColorStop(1, '#060606'); g.fillStyle = s; g.fillRect(0, 0, w, h); }),
+  stars: () => paint(256, 4, (g, w, h) => { for (let x = 0; x < w; x += 8) { const v = Math.round(rnd() ** 2 * 255); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 8, h); } }),
+  half: () => paint(256, 4, (g, w, h) => { for (let x = 0; x < w; x++) { g.fillStyle = x < w / 2 ? `hsl(${(x / w) * 720},100%,55%)` : '#050505'; g.fillRect(x, 0, 1, h); } }),
+  poster1: () => paint(512, 700, (g, w, h) => {
+    g.fillStyle = '#e2683c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(w / 2, 300, 170, 0, 7); g.fill();
+    g.fillStyle = '#22303a'; g.fillRect(150, 210, 212, 250); g.fillStyle = '#3f9bd8'; g.beginPath(); g.arc(256, 290, 52, 0, 7); g.fill(); g.fillStyle = '#22303a'; g.beginPath(); g.arc(256, 290, 16, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.moveTo(362, 420); g.bezierCurveTo(480, 400, 400, 560, 512, 540); g.stroke();
+    g.fillStyle = '#fff6e2'; g.textAlign = 'center'; g.font = '800 58px sans-serif'; g.fillText('DUST NEVER', w / 2, 575); g.fillText('SLEEPS', w / 2, 640); g.font = '700 26px sans-serif'; g.fillText('CLEAN PC WEEK 1998', w / 2, 80); speckle(g, w, h, 5000, 0.1);
+  }),
+  poster2: () => paint(512, 700, (g, w, h) => {
+    g.fillStyle = '#1e4258'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(220,240,250,.8)'; g.lineWidth = 3; g.strokeRect(90, 120, 332, 420);
+    for (const [x, y, a, b] of [[150, 170, 100, 100], [310, 160, 20, 160], [345, 160, 20, 160], [120, 400, 240, 24], [130, 320, 110, 24]]) g.strokeRect(x, y, a, b);
+    g.beginPath(); g.arc(200, 220, 36, 0, 7); g.stroke(); g.fillStyle = 'rgba(220,240,250,.92)'; g.textAlign = 'center'; g.font = '700 38px monospace'; g.fillText('KNOW YOUR BOARD', w / 2, 80); g.font = '22px monospace'; g.fillText('FIG. 1: THE PATIENT', w / 2, 590); speckle(g, w, h, 5000, 0.08);
+  }),
+  screen: () => paint(512, 300, (g, w, h) => {
+    const s = g.createLinearGradient(0, 0, w, h); s.addColorStop(0, '#1d6f9b'); s.addColorStop(1, '#2d3f7c'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f4f7f9'; g.fillRect(140, 46, 300, 190); g.fillStyle = '#d3dee4'; g.fillRect(140, 46, 300, 24);
+    for (let i = 0; i < 5; i++) { g.fillStyle = i ? '#8fa3ae' : '#ffc83d'; g.fillRect(158, 88 + i * 28, 14, 14); g.fillStyle = '#60727c'; g.fillRect(184, 90 + i * 28, between(110, 230), 9); }
+    for (let i = 0; i < 4; i++) { g.fillStyle = ['#ffc83d', '#e2683c', '#7ff0d0', '#fff'][i]; g.fillRect(28, 34 + i * 54, 34, 30); }
+    g.fillStyle = 'rgba(10,20,30,.7)'; g.fillRect(0, h - 26, w, 26);
+  }),
+  clock: () => paint(512, 512, (g, w) => {
+    g.fillStyle = '#f7f3e8'; g.fillRect(0, 0, w, w); g.translate(w / 2, w / 2); g.fillStyle = '#20282d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 54px sans-serif';
+    for (let i = 0; i < 60; i++) { const a = (i * Math.PI) / 30; g.save(); g.rotate(a); g.fillRect(-(i % 5 ? 1.5 : 5), -232, i % 5 ? 3 : 10, i % 5 ? 12 : 26); g.restore(); if (i % 5 === 0) g.fillText(String(i / 5 || 12), Math.sin(a) * 172, -Math.cos(a) * 172); }
+  }),
+  note: () => paint(256, 256, (g, w, h) => {
+    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#f5dc6a'); s.addColorStop(1, '#ffeb8c'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#3a4660'; g.lineWidth = 5; g.lineCap = 'round';
+    for (let y = 60; y < 220; y += 36) { g.beginPath(); g.moveTo(26, y); for (let x = 26; x < between(150, 228); x += 9) g.lineTo(x, y + between(-6, 6)); g.stroke(); }
+  }),
+  shadow: () => paint(256, 256, (g, w) => { const s = g.createRadialGradient(w / 2, w / 2, 8, w / 2, w / 2, w / 2); s.addColorStop(0, 'rgba(0,0,0,.62)'); s.addColorStop(0.6, 'rgba(0,0,0,.3)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(0, 0, w, w); }),
+  town: () => paint(1024, 512, (g, w, h) => {
+    for (const [tone, low, high, n] of [['rgba(70,92,112,.85)', 90, 210, 16], ['rgba(38,52,66,1)', 50, 140, 13]]) {
+      for (let i = 0; i < n; i++) { const bw = w / n + 8; const bh = between(low, high); const x = (i * w) / n; g.fillStyle = tone; g.fillRect(x, h - bh, bw, bh); if (rnd() < 0.5) { g.beginPath(); g.moveTo(x, h - bh); g.lineTo(x + bw / 2, h - bh - 34); g.lineTo(x + bw, h - bh); g.fill(); } }
+    }
+  }),
+  // Lit windows, shown only after dark.
+  townlights: () => paint(1024, 512, (g, w, h) => { for (let i = 0; i < 150; i++) { g.fillStyle = `rgba(255,${Math.round(between(190, 225))},130,${between(0.5, 1)})`; g.fillRect(Math.round(rnd() * 85) * 12, h - 12 - Math.round(rnd() * 9) * 13, 5, 7); } }),
+};
+
+export function texture(name, base) {
+  const key = `${name}:${base ?? ''}`;
+  return (cache[key] ??= MAKERS[name](base));
+}
+
+// Stretches a box's texture by its real size, so wood grain is the same scale on a shelf and on a desk.
+export function scaleUv(geometry, w, h, d, tile) {
+  const uv = geometry.attributes.uv;
+  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  const each = uv.count / 6;
+  for (let i = 0; i < uv.count; i++) { const [a, b] = faces[Math.floor(i / each)]; uv.setXY(i, (uv.getX(i) * a) / tile, (uv.getY(i) * b) / tile); }
+}

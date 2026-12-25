@@ -1,0 +1,17 @@
+{
+  "name": "pc-workshop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild src/main.js --bundle --outfile=game.js --servedir=. --serve=127.0.0.1:5190",
+    "build": "esbuild src/main.js --bundle --minify --outfile=game.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

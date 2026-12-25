@@ -1,0 +1,145 @@
+// Everything the game says in words: customers, emails, and the clues that replace a tutorial.
+
+export const NAMES = `Aisha Abel Adaeze Agnes Ahmad Aiko Alejandro Amara Amir Ana Anders Anika Arjun Astrid Ayo Beatriz Ben Bilal Bjorn Bronwyn
+Carlos Chidi Chloe Ciara Dalia Daniel Dewi Diego Dmitri Ebele Elif Emeka Enzo Esi Eun-ji Farah Fatima Felix Freya Gabriela
+Goran Greta Hana Haruto Hassan Helga Hugo Ibrahim Ines Ingrid Isabel Ivan Jamal Jasper Javier Jia Jin Joao Kai Kamala
+Kateryna Keira Khadija Kofi Lars Layla Leila Lena Liam Linh Lucia Maja Malik Marek Mateo Mei Mila Minh Mohini Nadia
+Naveen Ngozi Nikolai Noor Nora Obinna Olga Omar Oscar Paolo Pedro Petra Pia Priya Quinn Rafael Rania Ravi Rosa Ruth
+Sam Sanjay Sanna Selam Siti Sofia Stefan Tala Tara Tariq Tomas Tuan Uma Valentina Victor Wei Yara Yusuf Zanele Zoe`.split(/\s+/);
+
+// Regulars remember how their last visit went.
+export const REGULARS = {
+  'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup'], hello: 'Dear young person,', warm: 'You did such a lovely job last time. I have told my whole choir.', cold: 'I am giving you one more chance. My nephew says I should not.', bye: 'Kind regards, Mrs Okafor' },
+  'Big Dave': { likes: ['score', 'loud', 'hot'], hello: 'ALRIGHT MATE', warm: 'LAST ONE WAS SPOT ON. TOP WORK', cold: 'NOT BEING FUNNY BUT LAST TIME WAS ROUGH', bye: 'CHEERS, DAVE' },
+  'Professor Lindqvist': { likes: ['cpu', 'ram', 'storage'], hello: 'To the technician.', warm: 'Your previous work was, statistically, excellent.', cold: 'I have documented the shortcomings of your previous work. Please improve upon them.', bye: 'Prof. E. Lindqvist' },
+  Pixelpanda: { likes: ['score', 'case', 'style', 'lights'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda' },
+  'Mr Tan': { likes: ['replace', 'diagnose', 'storage'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.' },
+  'Aunt Marisol': { likes: ['dust', 'case', 'virus'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol' },
+  Vesper: { likes: ['double', 'diagnose', 'hot'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.' },
+  'Coach Bruno': { likes: ['ram', 'cpu', 'build'], hello: "Let's go, champ!", warm: 'You brought the A game last time!', cold: 'We lost that last one. Shake it off. Do better.', bye: 'Hustle, Coach Bruno' },
+};
+
+// Several ways to say the same thing. Words in {braces} are filled in by the job.
+export const EMAILS = {
+  virus: [
+    ['Pop-ups everywhere', 'Every time I open anything, I win another free cruise. Please get rid of whatever this is.'],
+    ['My mouse has opinions', 'The pointer moves by itself and opens adverts for hats. I do not even like hats.'],
+    ['I clicked the thing', 'It said my PC was slow and offered to fix it for free. It is much slower now.'],
+    ['Homepage changed itself', 'My browser speaks a language I do not, and it wants my card number.'],
+  ],
+  dust: [
+    ['Sounds like a hairdryer', 'It has lived under my bed for three years. Could you give the inside a proper clean?'],
+    ['Three cats, one PC', 'I looked through the vent and something looked back. Please clean it out.'],
+    ['Workshop PC', 'It sits next to my table saw. I think it is mostly sawdust by now.'],
+  ],
+  tuneup: [
+    ['Make it like new', 'It is slow, filthy and full of things I never installed. Give it the full treatment, please.'],
+    ['Selling it to my brother', 'He will complain about everything, so I want it clean inside and out. Software too.'],
+  ],
+  ram: [
+    ['Too many tabs', 'It crawls with a few programs open. I have {now} GB of memory. Please take it to at least {goal} GB.'],
+    ['Photo editor keeps freezing', 'The help page says I need {goal} GB of memory. I have {now}. Can you sort it out?'],
+    ['Slideshow mode', 'Switching windows takes so long I make tea. I was told {goal} GB of memory would cure it.'],
+  ],
+  storage: [
+    ['Out of space again', 'I deleted every photo I could live without. Please fit at least {goal} of storage. I have a backup, so nothing needs copying.'],
+    ['One game ate my drive', 'It wants another update and there is nothing left to delete. I would like {goal} or more.'],
+    ['Wedding videos', 'I film weddings and I have run out of room for the crying. At least {goal}, please. Everything is backed up.'],
+  ],
+  replace: [
+    ['Dead {part}', 'A friend tested it and says the {part} has died. It was a {name}. The same or something better, please.'],
+    ['There was a smell', 'It was the {part}, a {name}. It is not coming back. Please fit another, no weaker than the old one.'],
+  ],
+  hot: [
+    ['I can fry an egg on it', 'My legs are sweating from the thing under my desk. Can you get the processor to {goal} °C or lower when it is working hard?'],
+    ['Slows down after ten minutes', 'It starts fast and then wades through glue. A forum told me to ask for {goal} °C or less.'],
+    ['Attic office', 'It is warm up here before I even switch it on. I need the processor at {goal} °C or below.'],
+  ],
+  loud: [
+    ['Neighbours have noticed', 'It sounds like a drone landing. I would like it at {goal} dB or quieter.'],
+    ['Recording a podcast', 'Listeners asked who is vacuuming. It must be {goal} dB or less.'],
+    ['Sleeping baby', 'The baby sleeps in the same room as my PC. For now. {goal} dB at most, please.'],
+  ],
+  cpu: [
+    ['The program says no', 'My work software wants a processor with a speed of {goal} or more. Mine is a {name}. Do whatever you have to do.'],
+    ['Spreadsheet of doom', 'It has forty thousand rows and it takes an hour. I need a processor rated {goal} or better.'],
+  ],
+  case: [
+    ['It is ugly', 'The insides are fine. The outside looks like a filing cabinet. Please move everything into a case with at least {goal} for looks.'],
+    ['It is on camera now', 'People can see my PC behind me in calls. It needs a new home. {goal} for looks or better, same insides.'],
+  ],
+  score: [
+    ['I need more frames', 'It scores about {now} in FrameMark. My rival has {goal}. Get me there and I will never mention it again. (I will.)'],
+    ['Tournament next week', 'The organisers want {goal} in FrameMark. I get {now} on a good day.'],
+  ],
+  build: [
+    ['Build me a PC', 'I want a brand new PC, built by you. Pick whatever you like, as long as it does what I need.'],
+    ['First ever PC', 'I have saved since spring. I do not know what any of the parts are called. I trust you.'],
+    ['Starting a studio', 'I need a machine that will not embarrass me in front of clients.'],
+  ],
+  double: [
+    ['It got worse', 'I tried to fix it myself with a video. Now it is broken in a new way as well. Please do not laugh.'],
+    ['Fell down the stairs', 'Only the last few steps. It has not been right since.'],
+    ['Lightning', 'There was a storm. There was a bang. I would like my PC back.'],
+  ],
+  style: [
+    ['Make it {theme}', 'The PC is fine. It is just so ugly. I want {words}. And {wish}, please. Change what you need to, but keep it as fast as it is.'],
+    ['It is for my new room', 'I painted the whole room to match. The PC has to be {words}. I would love {wish} too.'],
+    ['My stream needs a backdrop', 'Picture {words}. That is what I want behind me. Oh, and {wish}.'],
+  ],
+  showpiece: [
+    ['A PC that stops people talking', 'Build me something from nothing: {words}. With {wish}. I want visitors to walk past the television to look at it.'],
+    ['The {theme} build', 'I drew it on a napkin and lost the napkin. It was {words}. It had {wish}. It also needs to be a good PC.'],
+  ],
+  'lights-odd': [['One of them will not listen', 'All my lights do one thing and one strip does another. It is like a choir with one drunk.']],
+  'lights-half': [['Half a rainbow', 'The rainbow runs along and stops in the middle, as if it hit a wall.']],
+  'lights-plug': [['A strip went dark', 'I moved my desk, and one light strip has not come back on.']],
+  liquid: [
+    ['No more fans on fans', 'I want one of those coolers with the tubes. My {name} looks like a filing cabinet.'],
+    ['Water. In a computer. On purpose.', 'My flatmate has liquid cooling and will not shut up about it. Give me the same, but better.'],
+  ],
+  loop: [
+    ['The real thing', 'Not a box with two hoses. A proper water loop, with a tank, and tubes, and coolant I can see. I know what it costs.'],
+    ['An aquarium without fish', 'I want to watch it move. Build me a water loop, and please make sure it does not leak on my carpet.'],
+  ],
+  'loop-murky': [['Pond water', 'My loop used to be clear pink. Now something is living in it, and the PC runs hot.']],
+  'loop-leak': [['There is a stain on my desk', 'It is pink and it was not there on Monday. The PC keeps switching itself off.']],
+  none: [['Completely dead', 'I press the button and nothing happens at all.'], ['It has gone quiet', 'Yesterday it worked. Today it is furniture.']],
+  all: [['Blinks and dies', 'The lights blink once and then it gives up. My cousin says it is haunted.']],
+  cpuLight: [['Fans but no picture', 'The fans spin and nothing else happens. I need it for work.'], ['Pretending to work', 'It makes all the right noises. The screen disagrees.']],
+  dram: [['Black screen', 'The fans spin but the screen stays black. It was fine yesterday.'], ['Moved house', 'It survived the van. It has not shown a picture since.']],
+  vga: [['No signal', 'I can hear it start up, but the screen says no signal.'], ['Monitor is asleep', 'The PC hums away and the monitor floats a little box around.']],
+  boot: [['White text', 'It turns on, then shows white text about a missing device.'], ['It forgot everything', 'It starts and then asks me where its brain went.']],
+  heat: [['Switches itself off', 'It runs for a minute and then stops. The side is too hot to touch.'], ['One minute wonder', 'I get exactly long enough to type my password.']],
+};
+
+export const SELLER_NOTES = [
+  'Worked last time I tried it. That was a while ago.', 'My ex left it. Take it away.', 'House clearance. No idea.', 'Probably just needs a clean.',
+  'Selling because I bought a console.', 'Bit temperamental. Lovely when it feels like it.', 'Sold as seen. Please do not call me.', 'It only did the smoke thing once.',
+  'Son says it is broken. Son says a lot of things.', 'Found in the office when we moved in.',
+];
+
+// Sticky notes hidden around the workshop by the old owner. They hint, and never instruct.
+export const NOTES = {
+  monitor: { title: 'On the monitor', text: "They'll tell you what it does. They'll never tell you what's wrong. That's the job." },
+  toolwall: { title: 'By the tools', text: 'Everything in there is held by something. Nothing worth taking comes out in one go.' },
+  bench: { title: 'Under the lamp', text: 'If it won\'t come out, something is sitting on it. If it won\'t go in, read the label again.' },
+  shelf: { title: 'On the shelf', text: 'Dust is a blanket. Computers do not want a blanket.' },
+  door: { title: 'By the door', text: 'Parts come in the night. Patience is cheaper than a courier.' },
+  window: { title: 'On the window frame', text: 'Metal on metal never quite touches. There is a grey paste for that. I once forgot it. Once.' },
+  poster: { title: 'Behind the poster', text: 'Two sticks beat one. But when one goes bad, they look like twins. Send them in alone and see who lies.' },
+  desk: { title: 'Under the desk', text: 'Quiet, cool, cheap. I could always find them two of the three.' },
+};
+
+// Added to the notebook the first time each fault is seen.
+export const SYMPTOMS = {
+  none: { title: 'No life at all', text: 'Power is a river. Follow it from the wall. It has to arrive somewhere before anything wakes.' },
+  all: { title: 'One flash, then nothing', text: 'The river ran and the town did not wake. Do not blame the river.' },
+  cpu: { title: 'First light stays on', text: 'The thinker is silent. Perhaps it is dead. Perhaps nobody fed it: it has a cable of its own, up in the corner.' },
+  dram: { title: 'Second light stays on', text: 'It woke up and could not remember. There may be two of them. Only one may be guilty.' },
+  vga: { title: 'Third light stays on', text: 'It thinks, it remembers, it cannot draw. Big artists need their own supply.' },
+  boot: { title: 'Fourth light stays on', text: 'All of it works, and it has nowhere to go. Look for the smallest thing on the board.' },
+  heat: { title: 'Runs, then stops', text: 'It is protecting itself. Heat has to climb: chip, paste, metal, fan, out. Find the missing rung.' },
+  leak: { title: 'Drops where there should be none', text: 'Water always tells you where it has been. It never tells you before. Look for the ring that turns under your finger.' },
+  trip: { title: 'Dies when it works hard', text: 'It idles happily and faints when asked to run. Add up what it eats. Then look at who is cooking.' },
+};
