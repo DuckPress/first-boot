@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { box, disc, mat, bake } from './models.js';
 import { texture } from './textures.js';
 import { FITTINGS } from './fittings.js';
+import { REACH, SOFT } from './effects.js';
 import { free } from './pcview.js';
 
 export const FLOOR = -6.2;
@@ -24,14 +25,20 @@ export function createRoom(scene) {
   box(room, 36, 0.2, 21, 0xffffff, 0, 9.5, 5, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 }); // ceiling
   // Walls, floor and lampshades are drawn again whenever the player changes them.
   const looks = new THREE.Group(); scene.add(looks);
-  function drawLooks({ paint, floor, lamps }) {
+  function drawLooks({ paint, floor, lamps, owned }) {
     free(looks); looks.clear();
     const wall = (w, h, d, x, y, z) => box(looks, w, h, d, 0xffffff, x, y, z, { ...WALL, tone: FITTINGS[paint].tone });
     const { tex, tile, rough } = FITTINGS[floor];
     box(looks, 36, 0.2, 21, 0xffffff, 0, FLOOR - 0.1, 5, { tex, tile, rough, bump: floor === 'boards' ? 1.4 : 0.5, round: 0 });
     wall(36, 16, 0.3, 0, 1.6, -5.15);
     wall(0.3, 16, 21, 17.15, 1.6, 5);
-    wall(36, 16, 0.3, 0, 1.6, 15.15);
+    if (!owned.includes('annex')) wall(36, 16, 0.3, 0, 1.6, 15.15); else {
+      // An archway through the back wall, and the empty shop behind it.
+      wall(7, 16, 0.3, -14.5, 1.6, 15.15); wall(24, 16, 0.3, 6, 1.6, 15.15); wall(5, 5.4, 0.3, -8.5, 6.9, 15.15);
+      box(looks, 18.7, 0.2, 9.9, 0xffffff, -6, FLOOR - 0.1, 20.2, { tex, tile, rough, bump: floor === 'boards' ? 1.4 : 0.5, round: 0 });
+      wall(0.3, 16, 9.8, -15.2, 1.6, 20.1); wall(0.3, 16, 9.8, 3.2, 1.6, 20.1); wall(18.7, 16, 0.3, -6, 1.6, 24.95);
+      box(looks, 18.7, 0.2, 9.8, 0xffffff, -6, 9.5, 20.1, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 });
+    }
     // The window wall is built round a real hole, so sunlight falls through it on to the floor.
     wall(0.3, WIN.y0 - FLOOR + 0.2, 21, -17.15, (WIN.y0 + FLOOR) / 2, 5);
     wall(0.3, 9.6 - WIN.y1, 21, -17.15, (9.6 + WIN.y1) / 2, 5);
@@ -66,7 +73,7 @@ export function createRoom(scene) {
   for (let i = 0; i < 16; i++) { const a = i * 2.4; const l = box(room, 0.12, 1 + (i % 4) * 0.22, 0.03, i % 3 ? 0x4c7d43 : 0x6b9a4f, -16.4 + Math.cos(a) * 0.32, WIN.y0 + 1.1, 3.1 + Math.sin(a) * 0.32, { rough: 0.8 }); l.rotation.set(Math.sin(a) * 0.55, a, -Math.cos(a) * 0.55); }
 
   const flat = (w, h, material, x, y, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material); m.position.set(x, y, z); m.rotation.y = turn; room.add(m); return m; };
-  const sky = flat(80, 50, new THREE.MeshBasicMaterial({ toneMapped: false }), -40, 6, midZ, Math.PI / 2);
+  const sky = flat(260, 90, new THREE.MeshBasicMaterial({ toneMapped: false }), -40, 6, midZ, Math.PI / 2);
   const town = flat(70, 22, new THREE.MeshBasicMaterial({ map: texture('town'), transparent: true, toneMapped: false }), -36, 4, midZ, Math.PI / 2);
   const townlights = flat(70, 22, new THREE.MeshBasicMaterial({ map: texture('townlights'), transparent: true, opacity: 0, toneMapped: false }), -35.8, 4, midZ, Math.PI / 2);
 
@@ -76,9 +83,10 @@ export function createRoom(scene) {
   for (const [w, d, x, z] of [[36, 0.12, 0, -4.94], [36, 0.12, 0, 14.94], [0.12, 21, 16.94, 5], [0.12, 21, -16.94, 5]]) box(room, w, 0.6, d, 0xefe9db, x, FLOOR + 0.3, z, TRIM);
 
   // Soft dark patches where furniture meets the floor.
+  const patches = [];
   const contact = (w, d, x, z, turn = 0, parent = room) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: texture('shadow'), transparent: true, depthWrite: false, opacity: 0.75 }));
-    m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, FLOOR + 0.02, z); parent.add(m);
+    m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, FLOOR + 0.02, z); parent.add(m); patches.push(m.material);
   };
   contact(13, 8, 0, 0.2); contact(9, 6, -11, -0.5, 0.45); contact(9, 5, 11, -2.4, -0.35);
 
@@ -146,8 +154,8 @@ export function createRoom(scene) {
 
   box(room, 3.4, 0.08, 4.6, 0x46423a, 14.6, FLOOR + 0.04, 7.5, { rough: 1 }); // doormat
 
-  const picture = (name, x, w = 3.4, h = 4.65) => { box(room, w + 0.24, h + 0.24, 0.1, 0x20262b, x, 3, 14.94); const m = flat(w, h, new THREE.MeshStandardMaterial({ map: texture(name), roughness: 0.9 }), x, 3, 14.87, Math.PI); m.receiveShadow = true; };
-  picture('poster1', -6.5); picture('poster2', -1.4);
+  const picture = (name, x, w = 3.4, h = 4.65) => { const g = new THREE.Group(); g.name = 'keep'; g.position.set(x, 3, 14.94); room.add(g); box(g, w + 0.24, h + 0.24, 0.1, 0x20262b, 0, 0, 0); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture(name), roughness: 0.9 })); m.position.z = -0.07; m.rotation.y = Math.PI; m.receiveShadow = true; g.add(m); return g; };
+  const poster = picture('poster1', -6.5); picture('poster2', -1.4);
   // Old radiator, boxes in the corner
   for (let i = 0; i < 12; i++) box(room, 0.28, 2.6, 0.5, 0xeee8da, 4 + i * 0.36, FLOOR + 1.7, 14.6, { rough: 0.4, round: 0.1 });
   for (const [x, y, z, s] of [[-14.6, 0.9, 13.2, 1.8], [-14.4, 2.45, 13.3, 1.3], [-12.4, 0.7, 13.5, 1.4]]) { box(room, s * 1.1, s, s, 0xffffff, x, FLOOR + y, z, { tex: 'card', tile: 2, rough: 0.95, round: 0.03 }); box(room, 0.3, s + 0.01, s + 0.01, 0xd8b98a, x, FLOOR + y, z, { round: 0.03 }); }
@@ -162,7 +170,7 @@ export function createRoom(scene) {
   // Sticky notes left by the old owner
   const note = (id, parent, x, y, z, rx = 0, ry = 0, rz = 0.06) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshStandardMaterial({ map: texture('note'), roughness: 0.9, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.userData.go = `note:${id}`; m.receiveShadow = true; parent.add(m); return m; };
   const loose = [
-    note('toolwall', room, 2.85, 6.2, -4.8), note('window', room, -16.9, 0.5, 11.2, 0, Math.PI / 2), note('poster', room, -8.55, 1.3, 14.85, 0, Math.PI, -0.1), note('door', room, 16.96, FLOOR + 6.5, 4.1, 0, -Math.PI / 2),
+    note('toolwall', room, 2.85, 6.2, -4.8), note('window', room, -16.9, 0.5, 11.2, 0, Math.PI / 2), note('poster', poster, -2.05, -1.7, -0.09, 0, Math.PI, -0.1), note('door', room, 16.96, FLOOR + 6.5, 4.1, 0, -Math.PI / 2),
   ];
   note('monitor', desk, 1.62, 0.1, -0.47); note('desk', desk, 3.1, -4.3, 0.6, 0, Math.PI / 2, -0.08);
   note('bench', bench, -4.2, -2.33, 1.4, -Math.PI / 2, 0, 0.3); note('shelf', shelf, -2.3, 0.72, 1.32);
@@ -180,6 +188,20 @@ export function createRoom(scene) {
   for (const z of [-2.4, 2.4]) disc(plinth, 1.45, 0.12, 0x1c2125, 0, FLOOR + 3.1, z, 40, { rough: 0.35, metal: 0.4 }).rotation.x = 0;
   contact(5.4, 11, 0.3, 0, 0, plinth);
   bench2.visible = plinth.visible = false;
+  // Next door: a long stand under a sign, for four more PCs.
+  const annex = group('annex', 0, 0, 0);
+  for (const x of [-11.1, -5.9]) box(annex, 0.3, 10.6, 0.5, 0xf1ece0, x, FLOOR + 5.2, 15.15, TRIM);
+  box(annex, 5.5, 0.35, 0.5, 0xf1ece0, -8.5, 4.3, 15.15, TRIM);
+  box(annex, 17.4, 2.9, 3, 0xffffff, -6, FLOOR + 1.45, 23, { tex: 'wood', tone: 0x2f3437, tile: 5, rough: 0.6 });
+  box(annex, 17.7, 0.16, 3.3, 0xffffff, -6, FLOOR + 2.98, 23, WOOD);
+  const stands = [-12.6, -8.2, -3.8, 0.6];
+  for (const x of stands) disc(annex, 1.45, 0.12, 0x1c2125, x, FLOOR + 3.1, 23, 40, { rough: 0.35, metal: 0.4 }).rotation.x = 0;
+  for (const [w, d, x, z] of [[18.1, 0.12, -6, 24.75], [0.12, 9.6, -15, 20], [0.12, 9.6, 3, 20]]) box(annex, w, 0.6, d, 0xefe9db, x, FLOOR + 0.3, z, TRIM);
+  box(annex, 9, 0.05, 3.6, 0xffffff, -6, FLOOR + 0.03, 18.8, { tex: 'rubber', tone: 0x7a2f35, tile: 3, rough: 1, round: 0.02 });
+  contact(19, 6, -6, 22.6, 0, annex);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.9), new THREE.MeshBasicMaterial({ map: texture('sign'), transparent: true, toneMapped: false })); sign.position.set(-6, 3.9, 24.76); sign.rotation.y = Math.PI; annex.add(sign);
+  const strips = new THREE.MeshBasicMaterial({ color: 0xffffff }); for (const x of [-11, -6, -1]) { const s = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 0.5), strips); s.position.set(x, 9.34, 20.6); annex.add(s); }
+  annex.visible = false;
 
   // One framed certificate for each step up in the shop's name.
   const frames = [1, 2, 3, 4].map((n) => {
@@ -189,21 +211,21 @@ export function createRoom(scene) {
     g.visible = false; return g;
   });
 
-  for (const g of [bench, desk, shelf, door, leaf, counter, bench2, plinth, ...frames, room]) bake(g); // hundreds of little boxes become a handful of meshes
+  for (const g of [bench, desk, shelf, door, leaf, counter, bench2, plinth, annex, ...frames, room]) bake(g); // hundreds of little boxes become a handful of meshes
 
   // ---------- Light ----------
   const hemi = new THREE.HemisphereLight(0xfff6e6, 0x7a6248, 0.9); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 4); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16, near: 1, far: 90 }); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0004;
-  scene.add(sun, sun.target); sun.target.position.set(-5, -3, 5);
-  const lamp = new THREE.SpotLight(0xffe2b4, 1, 40, 0.72, 0.55, 1.6); lamp.position.set(2.2, 8, 8.5); lamp.target.position.set(0, -0.8, 0); lamp.castShadow = true;
-  lamp.shadow.normalBias = 0.03; lamp.shadow.bias = -0.0005; Object.assign(lamp.shadow.camera, { near: 2, far: 24 }); scene.add(lamp, lamp.target);
+  Object.assign(sun.shadow.camera, { left: -REACH.sun.wide / 2, right: REACH.sun.wide / 2, top: REACH.sun.high / 2, bottom: -REACH.sun.high / 2, near: REACH.sun.near, far: REACH.sun.far }); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0004;
+  scene.add(sun, sun.target); sun.target.position.set(-3, -1, 9); // the middle of both shops, so no wall is out of its reach
+  const lamp = new THREE.SpotLight(0xffe2b4, 1, 40, REACH.lamp.angle, 0.55, 1.6); lamp.position.set(2.2, 8, 8.5); lamp.target.position.set(0, -0.8, 0); lamp.castShadow = true;
+  lamp.shadow.normalBias = 0.03; lamp.shadow.bias = -0.0005; Object.assign(lamp.shadow.camera, { near: REACH.lamp.near, far: REACH.lamp.far }); scene.add(lamp, lamp.target);
   for (const x of [-9.5, 9.5]) { const l = new THREE.PointLight(0xffe0b0, 1, 34, 1.7); l.position.set(x, 6.4, 5); scene.add(l); ceiling.push(l); }
   const glow = new THREE.PointLight(0x6fb6e6, 5, 11, 1.6); glow.position.set(-10, -0.6, 1.6); scene.add(glow); // the monitor's light on the desk
 
   // Everything lit stays below 1, so only lamps are bright enough to glow. The camera exposure makes up for it.
   const DIM = 0.4;
-  let hourNow = 9; let lampLevel = 1; let outside = 1; let wet = false;
+  let hourNow = 9; let lampLevel = 1; let screenOn = true; let outside = 1; let wet = false;
   const a = new THREE.Color(); const b = new THREE.Color();
   function relight() {
     const i = Math.max(1, DAY.findIndex(([h]) => h >= hourNow));
@@ -225,10 +247,11 @@ export function createRoom(scene) {
     scene.environmentIntensity = (0.05 + light * 0.2 + lampLevel * 0.12) * DIM;
     lamp.intensity = 175 * lampLevel * DIM;
     pane.material.emissiveIntensity = 0.45 * light * DIM;
-    monitor.material.emissiveIntensity = 0.36;
+    monitor.material.emissiveIntensity = screenOn ? 0.36 : 0;
+    strips.color.setHex(0xfff4e0).multiplyScalar(0.12 + 1.15 * lampLevel); sign.material.color.setHex(0xffc46b).multiplyScalar(screenOn ? 1.7 : 0.12);
     for (const l of ceiling) l.intensity = 48 * lampLevel * bright * DIM;
     for (const bulb of bulbs) bulb.material.emissiveIntensity = 0.05 + 1.5 * lampLevel;
-    glow.intensity = (7 + 9 * (1 - lampLevel)) * DIM;
+    glow.intensity = screenOn ? (7 + 9 * (1 - lampLevel)) * DIM : 0;
   }
   let shown = '';
   function dress(fit) {
@@ -237,14 +260,15 @@ export function createRoom(scene) {
     shown = key;
     drawLooks(fit);
     bench2.visible = fit.owned.includes('bench2'); plinth.visible = fit.owned.includes('window');
+    annex.visible = fit.owned.includes('annex'); poster.position.x = annex.visible ? 2.6 : -6.5; // the archway goes where the poster was
     relight();
     return true;
   }
   dress({ paint: 'teal', floor: 'boards', lamps: 'shades', owned: [] });
 
   return {
-    bench, desk, shelf, door, bench2, plinth, dress,
-    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...[bench2, plinth].filter((g) => g.visible)]; },
+    bench, desk, shelf, door, bench2, plinth, annex, stands, dress, looks,
+    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...[bench2, plinth, annex].filter((g) => g.visible)]; },
     counter, monitor,
     setRank(n) { frames.forEach((f, i) => { f.visible = i < n; }); },
     // Swings the door towards open or shut. Says whether it moved.
@@ -254,7 +278,8 @@ export function createRoom(scene) {
     // `light` is the hour that sets the daylight, `shown` is what the wall clock says.
     setClock(light, shown = light) { hourNow = light; hour.rotation.z = -(shown / 12) * Math.PI * 2; minute.rotation.z = -shown * Math.PI * 2; relight(); },
     setOutside(level) { outside = level; relight(); }, // the glow pass brightens the view, so the sky has to come down
-    setLamps(level) { lampLevel = level; relight(); },
-    setShadows(size) { for (const l of [sun, lamp]) { l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; } },
+    setLamps(level, screen = true) { lampLevel = level; screenOn = screen; relight(); },
+    // In high quality the corners darken by themselves, so the painted patches step back.
+    setShadows(size, soft) { sun.shadow.radius = soft ? SOFT.sun : 1; lamp.shadow.radius = soft ? SOFT.lamp : 1; for (const p of patches) p.opacity = soft ? 0.5 : 0.75; for (const l of [sun, lamp]) { l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; } },
   };
 }

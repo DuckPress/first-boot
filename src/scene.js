@@ -10,12 +10,14 @@ import { box, disc, model, drawItem } from './models.js';
 import { createPcView, free } from './pcview.js';
 import { createRoom, FLOOR } from './room.js';
 import { createHands } from './hands.js';
+import { CornerPass, softenShadows } from './effects.js';
 import { createVisitors } from './visitor.js';
 import { createStudio } from './studio.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPause, onFrame, onSound }) {
+  softenShadows(); // before any material is made
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // redrawn only when something has moved
@@ -34,14 +36,15 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let stale = 2; // frames of shadow drawing still owed
   const waiting = new THREE.Group();
   room.shelf.add(waiting);
+  const honour = new THREE.Group(); room.annex.add(honour);
   const parcels = new THREE.Group();
   scene.add(parcels);
   const second = new THREE.Group(); // the PC on the second bench
   room.bench2.add(second);
   // The player's own PCs, running in the window.
-  const windows = [-2.4, 2.4].map((z, i) => {
-    const v = createPcView(room.plinth, { still });
-    v.group.position.set(0, FLOOR + 5.36, z); v.group.rotation.y = Math.PI / 2 - Math.sign(z) * 0.3; v.group.scale.setScalar(0.78); v.group.userData.go = `show:${i}`;
+  const windows = [...[-2.4, 2.4].map((z) => [room.plinth, 0, z, Math.PI / 2 - Math.sign(z) * 0.3]), ...room.stands.map((x) => [room.annex, x, 23, Math.PI - (x + 6) * 0.045])].map(([home, x, z, turn], i) => {
+    const v = createPcView(home, { still });
+    v.group.position.set(x, FLOOR + 5.36, z); v.group.rotation.y = turn; v.group.scale.setScalar(0.78); v.group.userData.go = `show:${i}`;
     return { v, pc: null };
   });
 
@@ -69,12 +72,12 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
   let doorOpen = false; let wasReady = false; let gaze = null;
   const visitors = createVisitors(scene, { still, onDoor(open) { doorOpen = open; }, onMove() { stale = Math.max(stale, 1); } });
-  function setRoom({ pcs, boxes, spare = null, shown = [], keepsake = null }) {
+  function setRoom({ pcs, boxes, spare = null, shown = [], keepsake = null, dark = false }) {
     stale = 2;
     free(second); second.clear();
     second.userData.go = spare ? `job:${spare.id}` : undefined;
     if (spare) { second.add(waitingPc(spare.box)); second.scale.setScalar(0.72); second.position.y = -0.66; }
-    windows.forEach((w, i) => { const pc = shown[i] || null; if (w.pc !== pc) { w.pc = pc; w.v.set(pc && { ...pc, on: true }); } });
+    windows.forEach((w, i) => { const pc = shown[i] || null; if (w.pc !== pc || w.dark !== dark) { w.pc = pc; w.dark = dark; w.v.set(pc && { ...pc, on: !dark }); } });
     free(waiting); waiting.clear();
     parcelsOut = boxes > 0;
     pcs.forEach(({ id, box: caseId }, i) => {
@@ -84,7 +87,12 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       g.position.set(i % 2 ? 1.6 : -1.6, [-0.64, -4.04, 2.76][Math.floor(i / 2)], 0);
       waiting.add(g);
     });
-    if (keepsake) { const g = waitingPc(keepsake); g.scale.setScalar(0.5); g.position.set(0, 2.76, 0); waiting.add(g); }
+    free(honour); honour.clear();
+    if (keepsake) {
+      // It has the top of the shelf to itself, until there is a showroom to put it in.
+      const next = room.annex.visible; const g = waitingPc(keepsake); g.scale.setScalar(0.5); (next ? honour : waiting).add(g);
+      if (next) { g.position.set(1.4, FLOOR + 4.42, 17.3); g.rotation.y = -2.2; box(honour, 1.9, 3, 1.9, 0xffffff, 1.4, FLOOR + 1.5, 17.3, { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 }); } else g.position.set(0, 2.76, 0);
+    }
     free(parcels); parcels.clear();
     for (let i = 0; i < Math.min(boxes, 6); i++) {
       const x = 5.9 + (i % 2) * 1.5; const y = FLOOR + 0.6 + Math.floor(i / 2) * 1.15;
@@ -108,7 +116,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let stick = { x: 0, y: 0 };
   let stride = 0;
   let walking = 0;
-  const blocked = (x, z) => x < -15.8 || x > 15.6 || z < -3.6 || z > 13.6
+  // The workshop, and through the archway to the shop next door.
+  const inside = (x, z) => (x > -15.8 && x < 15.6 && z > -3.6 && z < 13.6) || (room.annex.visible && ((x > -10.1 && x < -6.9 && z > 13 && z < 17.5) || (x > -13.9 && x < 1.9 && z > 16.5 && z < 20.4 && !(x > -0.7 && z < 19.4))));
+  const blocked = (x, z) => !inside(x, z)
     || [...SOLID, ...(parcelsOut ? [PARCELS] : []), ...(room.bench2.visible ? [BENCH2] : []), ...(room.plinth.visible ? [PLINTH] : [])].some(([x0, x1, z0, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);
   const facing = () => new THREE.Vector3(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
   const eye = () => new THREE.Vector3(player.x, EYE + (still ? 0 : Math.abs(Math.sin(stride)) * 0.14 * walking), player.z);
@@ -188,7 +198,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   // What the player is looking at in the room, if it is close enough to use.
   function placeAt(at, reach = REACH) {
     ray.setFromCamera(new THREE.Vector2(at.x, at.y), camera);
-    const hit = ray.intersectObjects([...room.targets, visitors.group, pcGroup], true).find((h) => h.object.visible);
+    const hit = ray.intersectObjects([...room.targets, room.looks, visitors.group, pcGroup], true).find((h) => h.object.visible);
     return hit && hit.distance < reach ? up(hit.object, 'go') : null;
   }
   let looking = null;
@@ -260,11 +270,12 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const hands = createHands({ box, disc, still, drawItem, reflections });
   // High quality adds a glow round anything brighter than white.
   let fancy = false;
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) }));
   const handsPass = new RenderPass(hands.scene, hands.camera);
   handsPass.clear = false; handsPass.clearDepth = true;
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.5, 1.05);
-  for (const pass of [new RenderPass(scene, camera), handsPass, bloom, new OutputPass()]) composer.addPass(pass);
+  const corners = new CornerPass(camera);
+  for (const pass of [new RenderPass(scene, camera), corners, handsPass, bloom, new OutputPass()]) composer.addPass(pass);
   let lookTimer = 0;
   let holdTime = 0.6;
   let last = performance.now();
@@ -332,7 +343,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (stale > 0) { renderer.shadowMap.needsUpdate = true; stale--; }
     const showHands = view === 'room' || view === 'bench';
     if (showHands) hands.update(dt, { walking: view === 'room' ? walking : 0, stride, turning: !!hold, low: view === 'bench' });
-    if (fancy) { handsPass.enabled = showHands; composer.render(); return; }
+    // At the bench the corners stay lighter, because you need to see into the case to work.
+    if (fancy) { corners.strength = view === 'bench' ? 0.55 : 1; handsPass.enabled = showHands; composer.render(); return; }
     renderer.clear();
     renderer.render(scene, camera);
     if (showHands) { renderer.clearDepth(); renderer.render(hands.scene, hands.camera); }
@@ -343,7 +355,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   return {
     setPc, setRoom, setView, slide, startHold, stopHold, use, lock, unlock,
     setClock(light, shown) { room.setClock(light, shown); stale = 1; },
-    setLamps(level) { room.setLamps(level); },
+    setLamps(level, screen) { room.setLamps(level, screen); },
     setRain(on) { room.setRain(on); },
     setGuest: visitors.set, guestReady: visitors.ready, guestTakes: visitors.takesPc, guestTalk: visitors.talk, guestReact: visitors.react,
     faceGuest() { gaze = visitors.face(); },
@@ -353,10 +365,19 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     // The size of the monitor's glass on screen, once you are sitting down. It is always in the middle.
     glass() { const high = canvas.clientHeight / (2 * deskDistance() * HALF_DESK); return { w: GLASS.w * high, h: GLASS.h * high }; },
     photo: studio.photo, photoPc: studio.photoPc,
+    // The PC on the bench as you see it now, without your hands in the way, and sharp enough to keep.
+    picture() {
+      const ratio = renderer.getPixelRatio(); const sharp = Math.min(3, Math.max(ratio, 1920 / canvas.clientWidth)); const size = (k) => { renderer.setPixelRatio(k); composer.setPixelRatio(k); };
+      size(sharp); renderer.shadowMap.needsUpdate = true; pcView.shine(performance.now());
+      if (fancy) { handsPass.enabled = false; corners.strength = 0.8; composer.render(); } else { renderer.clear(); renderer.render(scene, camera); }
+      const picture = canvas.toDataURL('image/jpeg', 0.93);
+      size(ratio);
+      return picture;
+    },
     // The room as it would look with these fittings.
-    photoRoom(fit, w, h) {
+    photoRoom(fit, w, h, nextDoor) {
       const now = lastFit; room.dress(fit);
-      const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5);
+      const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); if (nextDoor) { cam.position.set(-8.9, 2.6, 11.4); cam.lookAt(-6.2, -0.9, 23); } else { cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5); }
       const hidden = visitors.group.visible; visitors.group.visible = false;
       const picture = studio.snap(scene, cam, w, h);
       visitors.group.visible = hidden; if (now) room.dress(now);
@@ -364,7 +385,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     },
     nearness: () => (view === 'bench' ? 1 : Math.min(1, 4 / Math.max(4, camera.position.length() - 4))),
     setMouseSpeed(n) { mouseSpeed = n; },
-    setQuality(high) { fancy = high; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 0.8); room.setShadows(high ? 4096 : 1024); stale = 2; resize(); },
+    setQuality(high) { fancy = high; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 0.8); room.setShadows(high ? 2048 : 1024, high); stale = 2; resize(); },
     setTool: hands.setTool,
     setStick(x, y) { stick = { x, y }; },
     reach(at, kind) { hands.reach(toScreen(at.x, at.y), kind); },

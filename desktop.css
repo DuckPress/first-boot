@@ -68,3 +68,11 @@
 .check { list-style: none; margin: 8px 0; padding: 0; } .check li { position: relative; padding: 2px 0 2px 28px; font: 16px/1.4 var(--hand); } .check i { position: absolute; left: 0; top: 5px; width: 17px; height: 17px; border: 1.8px solid #56626a; border-radius: 2px; } .check svg { position: absolute; left: -1px; top: -8px; width: 27px; overflow: visible; } .check path { fill: none; stroke: #1f4fa8; stroke-width: 3.4; stroke-linecap: round; } .check .ok { color: #4b5a62; }
 @media (max-width: 899px) { #job { position: relative; border-radius: 0; } }
 @media (prefers-reduced-motion: reduce) { #computer, .nosignal, .blink, .splash i, .on .cover i, .advert button { animation: none !important; } }
+
+/* ---------- Free build ---------- */
+.name { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .name input { flex: 1; min-width: 0; font: inherit; padding: 5px 9px; border: 1px solid #a59f8e; border-radius: 5px; } .facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 8px 0; } .facts dt { color: var(--soft); } .facts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dept { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; } .dept select { flex: 1; min-width: 0; } .pictured { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: center; padding: 5px; } .pictured img { width: 62px; height: 47px; object-fit: cover; border-radius: 4px; } .pictured small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+dialog.photo { max-width: min(900px, 94vw); } dialog.photo img { display: block; width: 100%; border-radius: 6px; }
+
+/* ---------- Special days ---------- */
+.event { background: var(--sun); color: #1d2529; font-weight: 700; border-radius: 5px; padding: 1px 9px; }

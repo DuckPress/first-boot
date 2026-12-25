@@ -8,12 +8,15 @@ import { createScene } from './scene.js';
 import { createSound } from './sound.js';
 import { SKINS } from './visitor.js';
 import { FITTINGS } from './fittings.js';
+import { DAYS, SCHOOL } from './days.js';
 import { openApp, visit as browse, goBack, closeApp, toggleApp, closeFront, putAllAway, desktopHtml, handleDrags, freshDesk, setRoom } from './computer.js';
 import { clientHtml, freshClient, framesOf } from './client.js';
 import { createFrameMark } from './framemark.js';
+import { cardHtml, partsHtml, nextType, cleanName } from './freebuild.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'pc-workshop';
+const FREE = 'pc-workshop-free'; // free build is kept apart, so nothing done there can touch the shop
 const PREFS = 'pc-workshop-settings';
 const money = (n) => `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US')}`;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -27,9 +30,11 @@ const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } ca
 const write = (key, value) => { try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); return true; } catch { return false; } };
 const prefs = { sound: true, music: true, volume: 0.7, mouse: 1, high: true, skin: 2, station: 0, ...read(PREFS) };
 
-let saved = read(SAVE);
+let saved = null;
 let state = null;
-try { state = R.upgradeSave(saved); } catch { /* damaged: handled below */ }
+// Reads the shop again, in case another window has moved it on.
+function load() { saved = read(SAVE); state = null; try { state = R.upgradeSave(saved); } catch { /* damaged: handled below */ } }
+load();
 // A shop that cannot be opened is set aside before a new one can write over it.
 let lost = false;
 try { const raw = localStorage.getItem(SAVE); lost = !!raw && !state && write(`${SAVE}-damaged`, raw); } catch { /* storage is blocked, so there was no shop to lose */ }
@@ -37,9 +42,23 @@ const fresh = () => ({ ...freshDesk(), cl: freshClient(), view: 'title', mode: '
 let ui = fresh();
 const NOT_SAVED = 'This browser is not letting the game save. Your shop will be gone when you close it.';
 let toldUnsaved = false;
+// Only one window may have the shop open, or each would write over the other. The last one to open it wins.
+const OPEN = 'pc-workshop-open';
+const ME = Math.random().toString(36).slice(2);
+const claim = () => write(OPEN, ME);
+const mine = () => { try { return [ME, null].includes(localStorage.getItem(OPEN)); } catch { return true; } };
+function movedAway() {
+  load(); toTitle();
+  dialog('<h2>Your shop is open in another window</h2><p>It carries on there. To play here instead, press Continue.</p>');
+}
+addEventListener('storage', (e) => {
+  if (e.key === OPEN && inShop() && !mine()) movedAway(); // at night it waits for the morning
+  if (e.key === SAVE && ui.view === 'title') { load(); renderTitle(); }
+});
 function store() {
   if (!state) return true;
-  const ok = write(SAVE, state);
+  if (!mine()) { movedAway(); return false; }
+  const ok = write(state.free ? FREE : SAVE, state);
   if (!ok && !toldUnsaved) { toldUnsaved = true; toast(NOT_SAVED); }
   return ok;
 }
@@ -58,7 +77,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { co
 function hear() {
   const pc = inShop() && job()?.pc;
   sound.fans(pc?.on ? R.noise(pc) - (ui.busy === 'mark' ? 0 : 3) : 0, scene.nearness());
-  sound.rain(inShop() && R.raining(state.day));
+  sound.rain(inShop() && R.raining(state));
 }
 
 // ---------- 3D view ----------
@@ -70,13 +89,13 @@ const scene = createScene($('view'), {
   onGo(seen) {
     const place = onShelf(seen);
     if (place === 'far') toast('Too far away.');
-    else if (place === 'computer') go('computer');
-    else if (place === 'door') closeShop();
+    else if (place === 'computer') { if (R.powerOut(state)) toast('The screen is black. So is everything else.'); else go('computer'); }
+    else if (place === 'door') { if (state.free) { store(); toTitle(); } else closeShop(); }
     else if (place === 'counter') { if (ui.guest && scene.guestReady()) talk(); else toast(ui.guest ? 'Give them a second.' : 'Nobody here at the moment.'); }
     else if (place.startsWith('note:')) readNote(place.slice(5));
     else if (place.startsWith('job:')) { toBench(Number(place.slice(4))); SOUNDS.part(); toast(`${owner(job())} is on the bench.`); render(); }
     else if (place.startsWith('show:')) lookAtShow(Number(place.slice(5)));
-    else if (place === 'window') toast(state.display.length ? 'There is room for one more here.' : 'A PC of your own would look good here.');
+    else if (place === 'window' || place === 'annex') toast(state.display.length >= R.showPlaces(state) ? 'Every stand is taken.' : 'A PC of your own would look good here.');
     else if (place === 'bench' && job()) go('bench');
     else toast('Nothing here yet.');
   },
@@ -84,7 +103,7 @@ const scene = createScene($('view'), {
   onFrame: tick,
   onSound: (name) => SOUNDS[name](state?.fit.floor),
 });
-const owner = (j) => (j.type === 'flip' ? `The ${j.subject}` : `${j.name}'s PC`);
+const owner = (j) => (j.type === 'free' ? j.name : j.type === 'flip' ? `The ${j.subject}` : `${j.name}'s PC`);
 // The second bench takes the first PC in the queue, and the shelf takes the rest.
 function waiting() {
   const rest = state.jobs.filter((j) => j.id !== state.bench);
@@ -102,7 +121,7 @@ function placeName(seen) {
   if (place.startsWith('job:')) { const j = state.jobs.find((x) => x.id === Number(place.slice(4))); return j ? `Put ${owner(j).replace('The ', 'the ')} on the bench` : ''; }
   if (place.startsWith('show:')) return `Look at the ${state.display[place.slice(5)]?.subject}`;
   if (place === 'counter' && ui.guest && scene.guestReady()) return ui.guest.pickup ? `Give ${ui.guest.pickup.name} the PC` : `Talk to ${ui.guest.caller.job.name}`;
-  return { counter: 'Counter', bench2: 'Second bench', window: 'Display window', computer: 'Use the computer', door: 'Close up and go home', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
+  return { counter: 'Counter', bench2: 'Second bench', window: 'Display window', annex: 'Showroom', computer: 'Use the computer', door: state.free ? 'Leave' : 'Close up and go home', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
 }
 
 function doTarget(t) {
@@ -120,7 +139,10 @@ function doTarget(t) {
     if (held.id && !PARTS[held.id].rad) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && R.SLOT_IDS.some((s) => !R.whyNotFit(pc, i.id, s))) || null;
   }
   if (t.kind === 'paste' || (t.kind === 'fill' && !R.canFill(pc))) ui.held = null;
-  if (out) say(`${PARTS[out.id].name} is in your stock.`);
+  if (state.free) {
+    state.items = []; // parts come from nowhere and go back there
+    if (t.kind === 'slot') { ui.dept = ''; if (held.id && !PARTS[held.id].rad && R.SLOT_IDS.some((s) => !R.whyNotFit(pc, held.id, s))) { ui.held = { ...held }; ui.dept = PARTS[held.id].type; } }
+  } else if (out) say(`${PARTS[out.id].name} is in your stock.`);
   render();
   if (t.kind === 'slot') scene.slide(t.slot, false);
   ui.focus = null;
@@ -172,7 +194,7 @@ function draw() {
   scene.setHoldTime(R.owns(state, 'quick') ? 0.2 : 0.55);
   const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id });
   scene.dress(state.fit); scene.setRank(R.rankOf(state));
-  scene.setRoom({ keepsake: state.keepsake, pcs: rest.map(closed), spare: spare && closed(spare), boxes: state.orders.length, shown: state.display.map((d) => { d.pc.heat = 50; return d.pc; }) });
+  scene.setRoom({ keepsake: state.keepsake, dark: R.powerOut(state), pcs: rest.map(closed), spare: spare && closed(spare), boxes: state.orders.length, shown: state.display.map((d) => { d.pc.heat = 50; return d.pc; }) });
   hear();
   const { held } = ui;
   if (ui.view !== 'bench') scene.setTool('none');
@@ -226,9 +248,10 @@ function renderTop() {
   $('away').hidden = ui.view !== 'bench' || ui.cl.open;
   $('walk').hidden = ui.view !== 'room';
   if ($('top').hidden) return;
+  if (state.free) { $('top').innerHTML = '<b>Free build</b><span>Every part is yours, and nobody is waiting.</span><span class="end"></span><button data-act="book" data-key="book">Notebook (N)</button><button data-act="pause" data-key="pause">Menu</button>'; return; }
   const level = R.levelOf(state); const next = R.nextLevelXp(state);
   const avg = state.ratings.length ? (state.ratings.reduce((a, b) => a + b, 0) / state.ratings.length).toFixed(1) : '–';
-  $('top').innerHTML = `<span id="time"></span><span>Day <b>${state.day}</b></span><span class="${state.cash < 0 ? 'low' : ''}">Cash <b>${money(state.cash)}</b></span>
+  $('top').innerHTML = `<span id="time"></span><span>Day <b>${state.day}</b></span>${state.event ? `<span class="event">${R.powerOut(state) ? `No power until about ${R.clockText(Math.ceil(state.event.to / 15) * 15)}` : DAYS[state.event.id].name}</span>` : ''}${state.school ? `<span>School PCs <b>${state.school.done} of ${SCHOOL.pcs}</b></span>` : ''}<span class="${state.cash < 0 ? 'low' : ''}">Cash <b>${money(state.cash)}</b></span>
     <span>Level <b>${level}</b> ${next ? `<progress max="${next}" value="${state.xp}" aria-label="${state.xp} of ${next} experience"></progress>` : ''}</span><span>Rating <b>${avg}${avg === '–' ? '' : ' ★'}</b></span>
     ${ui.guest ? `<span class="end">At the counter <b>${(ui.guest.pickup || ui.guest.caller.job).name}</b></span>` : ''}<span class="${ui.guest ? '' : 'end'}">Email <b>${state.inbox.length}</b></span><button data-act="book" data-key="book">Notebook (N)</button><button data-act="pause" data-key="pause">Menu</button>`;
   showTime();
@@ -253,6 +276,7 @@ function renderJob() {
   const j = job();
   $('job').hidden = ui.view !== 'bench' || !j;
   if ($('job').hidden) return;
+  if (j.type === 'free') { $('job').innerHTML = cardHtml({ state, job: j, money, tick: TICK, shut: ui.jobShut }); return; }
   const list = R.checklist(j); const flip = j.type === 'flip';
   $('job').innerHTML = `<div class="clip" aria-hidden="true"></div>${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === j}">${x.name}</button>`).join('')}</div>` : ''}
     <details ${ui.jobShut ? '' : 'open'}><summary><small>Repair ticket ${j.id}</small>${j.subject}</summary>
@@ -275,6 +299,7 @@ function trayHtml(pc) {
   if (pc.parts.case) html += row('panel', 'Side panel', 'Leaning on the bench', ui.held === 'panel', '');
   if (pc.parts.cpu && !pc.parts.cooler && !pc.paste) html += row('paste', 'Grey tube', 'Thermal paste', ui.held === 'paste', '');
   if (R.canFill(pc)) for (const [k, name] of Object.entries(R.COOLANTS)) html += row(`coolant-${k}`, `${name} coolant`, `Squeeze ${pc.coolant.level} of ${R.FULL}`, ui.held?.coolant === k, '');
+  if (state.free) return html + partsHtml({ pc, type: ui.dept || nextType(pc), held: ui.held, photo: scene.photo });
   const open = (i) => R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[i.id].type).map((s) => R.whyNotFit(pc, i.id, s));
   const rows = state.items.map((i, n) => ({ i, n, why: open(i).every(Boolean) ? open(i).at(-1) : '' })).sort((a, b) => !!a.why - !!b.why);
   html += rows.map(({ i, n, why }) => row(n, PARTS[i.id].name, `${condition(i)}. ${specs(PARTS[i.id])}`, ui.held === i, why)).join('');
@@ -320,9 +345,10 @@ async function lookAtShow(i) {
   const d = state.display[i];
   if (!d) return;
   const name = (slot) => PARTS[d.pc.parts[slot].id].name;
-  const sell = await dialog(`<h2>${d.subject}</h2><p>${name('cpu')}, ${name('gpu')}, ${R.ramGb(d.pc)} GB.</p><p>${showText(d)} <span class="soft">Appeal ${R.showing(d.pc)}.</span></p>`, [['', 'Leave it there'], ['yes', `Sell for ${money(R.resale(state, d.pc))}`]]);
-  if (sell) sellShow(i);
+  const sell = await dialog(`<h2>${d.subject}</h2><p>${name('cpu')}, ${name('gpu')}, ${R.ramGb(d.pc)} GB.</p><p>${showText(d)} ${state.free ? '' : `<span class="soft">Appeal ${R.showing(d.pc)}.</span>`}</p>`, [['', 'Leave it there'], ['yes', state.free ? 'Take it back' : `Sell for ${money(R.resale(state, d.pc))}`]]);
+  if (sell) { if (state.free) takeBack(i); else sellShow(i); }
 }
+function takeBack(i) { const why = R.takeFromWindow(state, i); if (why) return toast(why); SOUNDS.part(); toBench(state.bench); render(); toast(`${job().name} is on the bench.`); }
 function sellShow(i) { const d = R.sellFromWindow(state, i); render(); showResult(d); }
 
 // ---------- Goals ----------
@@ -338,13 +364,14 @@ function celebrate() {
 // ---------- The counter ----------
 // Lets people in and out as the day goes on.
 function visit() {
-  const { came, left, caller, pickup } = R.atCounter(state);
+  const { came, left, wrote, caller, pickup } = R.atCounter(state);
+  if (wrote) { scene.guestTakes(true); toast(`${wrote} could not wait any longer, and will send you an email.`); }
   if (left) { scene.guestTakes(true); scene.guestReact('cross'); toast(`${left} got tired of waiting and left.`); }
   if (came) { SOUNDS.bell(); toast(caller ? `${caller.job.name} comes in, carrying a PC.` : `${pickup.name} is here for the PC.`); }
   ui.guest = caller ? { caller } : pickup ? { pickup } : null;
   const who = caller?.job || pickup;
   scene.setGuest(who ? { key: caller ? `in${who.id}` : `out${who.name}${who.at}`, name: who.name, box: caller ? who.pc.parts.case.id : who.box, bringing: !!caller } : null);
-  if (came || left) renderTop();
+  if (came || left || wrote) renderTop();
 }
 async function talk() {
   scene.faceGuest();
@@ -353,11 +380,12 @@ async function talk() {
   const j = caller.job; const full = state.jobs.length >= R.maxJobs(state);
   scene.guestTalk(Math.min(6, j.text.length / 22)); SOUNDS.chat(j.name, j.text.length);
   const say = await dialog(`<h2>${j.name}${j.rush ? ' <span class="tag">Rush</span>' : ''}</h2><p class="speech">“${j.text}”</p><p><b>${payText(j)}</b> ${j.rush ? `${money(j.rush.extra)} more if it is ready by ${R.clockText(j.rush.by)} today.` : `You would have ${many(R.jobDays(state, j), 'day')}.`}</p>${full ? '<p class="bad">There is no room for another PC. Finish one first.</p>' : ''}`,
-    full ? [['', 'Ask them to wait'], ['no', 'Turn them away']] : [['yes', 'Take the job'], ['', 'Ask them to wait'], ['no', 'Turn them away']], 'talk');
+    full ? [['', 'Ask them to wait'], ...(j.finale || j.rush ? [] : [['note', 'Ask them to email']]), ['no', 'Turn them away']] : [['yes', 'Take the job'], ['', 'Ask them to wait'], ['no', 'Turn them away']], 'talk');
   if (say === 'yes') {
     const why = R.takeCaller(state);
     if (why) return toast(why);
     SOUNDS.slot(); toast(`${j.name} leaves the PC with you.`);
+  } else if (say === 'note') { R.leaveNote(state); scene.guestTakes(true); SOUNDS.page(); toast(`${j.name} will send you an email about it.`);
   } else if (say === 'no') { R.refuseCaller(state); scene.guestTakes(true); }
   if (say) { visit(); render(); }
 }
@@ -377,9 +405,9 @@ async function ending() {
 }
 
 const roomShots = new Map();
-function photoRoom(fit) {
-  const key = JSON.stringify([fit, state.day]);
-  if (!roomShots.has(key)) { if (roomShots.size > 30) roomShots.clear(); roomShots.set(key, scene.photoRoom(fit, 520, 260)); }
+function photoRoom(fit, nextDoor) {
+  const key = JSON.stringify([fit, state.day, !!nextDoor]);
+  if (!roomShots.has(key)) { if (roomShots.size > 30) roomShots.clear(); roomShots.set(key, scene.photoRoom(fit, 520, 260, nextDoor)); }
   return roomShots.get(key);
 }
 const kit = () => ({ state, ui, prefs, pc: job()?.pc, money, many, payText, condition, wrongText, showText, photo: scene.photo, photoPc: scene.photoPc, photoRoom, stations: sound.stations });
@@ -401,13 +429,13 @@ function renderTitle() {
 }
 
 function render() {
-  const at = document.activeElement; const key = at?.dataset?.key; const caret = at?.type === 'search' ? at.selectionStart : null;
+  const at = document.activeElement; const key = at?.dataset?.key; const caret = ['search', 'text'].includes(at?.type) ? at.selectionStart : null;
   const pc = ui.view !== 'title' && job()?.pc;
   if (pc && !ui.busy && pc.on !== (ui.cl.shows === 'desk') && (pc.on || ui.cl.shows === 'desk')) ui.cl = { ...freshClient(), open: ui.cl.open && pc.on, shows: pc.on ? 'desk' : 'dark' };
   renderTitle(); renderTop(); renderJob(); renderPanel(); renderClient(); renderComputer();
   const again = key && (document.querySelector(`#client:not([hidden]) [data-key="${key}"], #computer:not([hidden]) [data-key="${key}"]`) || document.querySelector(`[data-key="${key}"]`));
   if (again) { again.focus({ preventScroll: true }); if (caret !== null) again.setSelectionRange(caret, caret); }
-  if (inShop()) celebrate();
+  if (inShop() && !state.free) celebrate();
   draw();
   if (inShop()) store();
 }
@@ -422,10 +450,11 @@ function tick(dt) {
   if (ui.cheers.length && $('toast').hidden) { SOUNDS.good(); toast(ui.cheers.shift()); }
   state.time += dt * R.MINUTES_PER_SECOND;
   sinceSave += dt;
-  if (sinceSave > 5) { sinceSave = 0; store(); }
+  if (sinceSave > 5) { sinceSave = 0; store(); if (!inShop()) return; }
   const minute = Math.floor(state.time);
   if (minute === shownMinute) return;
   shownMinute = minute;
+  electricity();
   visit();
   // Without a clock, the day never moves on and the wall shows the real time.
   if (state.relaxed) { const real = new Date(); scene.setClock(11.5, real.getHours() + real.getMinutes() / 60); return; }
@@ -440,6 +469,13 @@ function tick(dt) {
   if (state.time >= R.CLOSE && !ui.busy) closeShop();
 }
 
+// The street goes dark for a while on some days. Everything with a plug stops; hands, screwdrivers and visitors do not.
+function electricity() {
+  const out = R.powerOut(state); if (out === !!ui.out || ui.busy) return;
+  ui.out = out; scene.setLamps(out ? 0 : 1, !out); SOUNDS.click();
+  if (out) { for (const j of state.jobs) j.pc.on = false; quiet(); if (ui.view === 'computer') go('room'); toast('Everything goes dark and quiet. The power is off.'); } else { SOUNDS.good(); toast('The lights come back on.'); }
+  render();
+}
 let skip = false;
 const skipper = (e) => { if (ui.view === 'night') { e.preventDefault(); skip = true; } };
 addEventListener('keydown', skipper); addEventListener('pointerdown', skipper);
@@ -449,6 +485,7 @@ async function play(seconds, step = () => {}) {
   for (let k = 0; k < 1;) { k = skip ? 1 : Math.min((performance.now() - start) / 1000 / seconds, 1); step(k); if (k < 1) await wait(16); }
 }
 async function closeShop() {
+  if (!mine()) return movedAway();
   const from = state.relaxed ? 16.5 : state.time / 60;
   const day = state.day;
   const forced = !state.relaxed && state.time >= R.CLOSE;
@@ -478,6 +515,7 @@ async function closeShop() {
     await wait(450);
     $('night').classList.remove('on');
     openShop();
+    if (state.event) ui.cheers.unshift(DAYS[state.event.id].say);
     await wait(80);
     $('fade').classList.remove('on');
     SOUNDS.bell();
@@ -487,7 +525,7 @@ function openShop() {
   shownMinute = -1;
   scene.setLamps(1);
   scene.setClock(state.relaxed ? 11.5 : state.time / 60);
-  scene.setRain(R.raining(state.day));
+  scene.setRain(R.raining(state));
   ui.view = 'room'; ui.sat = false;
   scene.setGuest(null, true); visit();
   scene.setView('room', true);
@@ -497,15 +535,17 @@ function openShop() {
 
 // ---------- Title, pause and settings ----------
 function toTitle() {
-  ui = fresh();
+  ui = fresh(); if (state?.free) load();
   scene.unlock(); scene.setGuest(null, true);
   scene.setLamps(0.1); scene.setRain(false); scene.setClock(20.2);
   scene.setView('title', true);
   render();
 }
 async function newShop() {
-  const how = await dialog(`<h2>New shop</h2>${state ? `<p class="bad">This replaces your shop on day ${state.day}.</p>` : ''}<p><b>Normal:</b> the shop is open from 9:00 to 18:00, about eight minutes. Rush jobs pay extra.</p><p><b>Relaxed:</b> no clock. You go home when you feel like it.</p>`, [['normal', 'Normal'], ['relaxed', 'Relaxed'], ['', 'Back']]);
+  const how = await dialog(`<h2>New shop</h2>${state ? `<p class="bad">This replaces your shop on day ${state.day}.</p>` : ''}<p><b>Normal:</b> the shop is open from 9:00 to 18:00, about eight minutes. Rush jobs pay extra.</p><p><b>Relaxed:</b> no clock. You go home when you feel like it.</p>`, [['normal', 'Normal'], ['relaxed', 'Relaxed'], ...(state ? [['file', 'Save the old one to a file first']] : []), ['', 'Back']]);
   if (!how) return;
+  if (how === 'file') { saveFile(); return newShop(); }
+  claim();
   state = R.newGame(Math.random, how === 'relaxed');
   saved = state;
   scene.setView('door', true); // start by the door
@@ -513,7 +553,42 @@ async function newShop() {
   dialog(`<p>The shop is yours now. The kettle works. The rest you will have to find out.</p><p>I left notes. I never was much good at explaining.</p><p class="sign">R.</p>
     <table class="controls"><tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Walk</td></tr><tr><td>Mouse</td><td>Look</td></tr><tr><td><kbd>E</kbd> or click</td><td>Use, and step away again</td></tr><tr><td><kbd>N</kbd></td><td>Notebook</td></tr><tr><td><kbd>Esc</kbd></td><td>Pause</td></tr></table>`, [['ok', 'Go in']], 'letter');
 }
+// ---------- Shop files ----------
+function freeBuild() {
+  claim();
+  const kept = read(FREE); let next = null;
+  try { next = kept?.free ? R.upgradeSave(kept) : null; } catch { /* damaged: set aside below */ }
+  if (kept && !next) write(`${FREE}-damaged`, kept);
+  state = next || R.newFree();
+  scene.setView('door', true); openShop(); toBench(state.bench); go('bench');
+}
+async function takePhoto() {
+  const j = job(); ui.held = null; ui.focus = null;
+  scene.setPc(j.pc, [], j.pc.on ? 'ok' : ''); const picture = scene.picture(); SOUNDS.click(); render();
+  const pick = await dialog(`<img src="${picture}" alt="Your PC on the bench"><p class="soft">${j.pc.on ? 'Turn the view by dragging, then take another if you like.' : 'Tip: the lights only show when the PC is on.'}</p>`, [['save', 'Save the picture'], ['', 'Back']], 'photo');
+  if (pick === 'save') { const a = document.createElement('a'); a.href = picture; a.download = `First Boot, ${j.name || 'my PC'}.jpg`; a.click(); toast('Your picture is on its way to your downloads.'); }
+}
+function saveFile() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([R.toFile(state)], { type: 'application/json' }));
+  a.download = state.free ? 'First Boot, free build.json' : `First Boot, day ${state.day}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast('Your shop is on its way to your downloads.');
+}
+async function openFile(file) {
+  const next = R.fromFile(await file.text().catch(() => ''));
+  if (!next) return dialog('<h2>That file will not open</h2><p>It is not a First Boot shop, or it has been damaged or changed. Your own shop has not been touched.</p>');
+  const old = next.free ? read(FREE) : state;
+  const sure = await dialog(next.free ? `<h2>Open this free build?</h2><p>${many(next.jobs.length + next.display.length, 'PC')}. Your shop stays as it is.</p>${old ? '<p class="bad">It replaces the free build you have now.</p>' : ''}` : `<h2>Open this shop?</h2><p>Day ${next.day}, ${money(next.cash)}, level ${R.levelOf(next)}.</p>${state ? `<p class="bad">It replaces your shop on day ${state.day}.</p>` : ''}`, [['yes', 'Open it'], ...(state && !next.free ? [['file', 'Save mine to a file first']] : []), ['', 'Back']]);
+  if (sure === 'file') { saveFile(); return openFile(file); }
+  if (!sure) return;
+  claim(); const before = state; saved = state = next;
+  try { scene.setView('door', true); openShop(); } catch { state = before; if (before && !next.free) write(SAVE, before); toTitle(); dialog('<h2>That file will not open</h2><p>Your own shop has not been touched.</p>'); }
+}
+$('file').addEventListener('change', (e) => { const [file] = e.target.files; e.target.value = ''; if (file) openFile(file); });
+
 function goOn() {
+  load(); if (!state) return toTitle();
+  claim();
   const old = saved?.v === 1;
   saved = state;
   scene.setView('door', true);
@@ -531,9 +606,11 @@ function settings() {
 }
 async function pause() {
   if (!inShop() || $('dialog').open) return;
-  const pick = await dialog(`<h2>Paused</h2><p class="soft">${state.relaxed ? '' : 'The clock has stopped. '}${store() ? 'Your shop is saved.</p>' : `</p><p class="bad">${NOT_SAVED}</p>`}`, [['', 'Carry on'], ['book', 'Notebook'], ['set', 'Settings'], ['quit', 'Quit to title']], 'stack');
+  if (!mine()) return movedAway();
+  const pick = await dialog(`<h2>Paused</h2><p class="soft">${state.relaxed ? '' : 'The clock has stopped. '}${store() ? 'Your shop is saved.</p>' : `</p><p class="bad">${NOT_SAVED}</p>`}`, [['', 'Carry on'], ['book', 'Notebook'], ['set', 'Settings'], ['file', 'Save to a file'], ['quit', 'Quit to title']], 'stack');
   if (pick === 'book') await notebook();
   if (pick === 'set') await settings();
+  if (pick === 'file') saveFile();
   if (pick === 'quit') { store(); toTitle(); } else if (pick) pause();
 }
 function applySound() { sound.apply(); write(PREFS, prefs); }
@@ -543,7 +620,7 @@ function applyPrefs() { applyHands(); scene.setQuality(prefs.high); scene.setMou
 // ---------- Doing things ----------
 function go(view) {
   ui.view = view; ui.cl.open = false;
-  if (view === 'computer' && !ui.sat) { ui.sat = true; openApp(ui, 'mail'); } // the first time each day it starts with the mail
+  if (view === 'computer' && !ui.sat) { ui.sat = true; openApp(ui, state.free ? 'plan' : 'mail'); } // the first time each day it starts with the mail
   scene.setView(view === 'computer' ? 'desk' : view);
   if (view !== 'room') scene.unlock(); else if (mouse) scene.lock();
   showTip(null);
@@ -551,11 +628,12 @@ function go(view) {
 }
 // The PC on the bench is off, or not what it was a moment ago.
 function quiet() { Object.assign(ui, { light: '', screen: '', cl: freshClient() }); }
-function toBench(id) { state.bench = id; quiet(); Object.assign(ui, { mode: 'remove', held: null, focus: null }); }
+function toBench(id) { state.bench = id; quiet(); Object.assign(ui, { mode: state.free && !job()?.pc.panel.on ? 'install' : 'remove', dept: '', held: null, focus: null }); }
 
 async function power() {
   const { pc } = job();
   if (pc.on) { SOUNDS.click(); pc.on = false; quiet(); render(); return; }
+  if (R.powerOut(state)) { SOUNDS.click(); return toast('Click. Nothing. There is no electricity.'); }
   const result = R.boot(pc); // the result is held back until the lights have run
   const { open } = ui.cl; quiet();
   Object.assign(ui, { busy: 'boot', held: null }); ui.cl.open = open;
@@ -622,7 +700,7 @@ function finish() {
 function showResult(d, words = '', look = '') {
   SOUNDS.cash();
   const unlocked = d.level ? [...Object.values(PARTS), ...Object.values(TREE), ...Object.values(FITTINGS)].filter((p) => p.level === d.level).map((p) => p.name) : [];
-  const paid = [`${d.name === 'R.' ? 'He pays' : 'Paid'} ${money(d.pay)}`, d.refund && `${money(d.refund)} for the faulty parts`, d.extra && `${money(d.extra)} for the rush`, d.praise && `${money(d.praise)} because it looks ${d.style >= 90 ? 'incredible' : 'great'}`, d.tip && `a tip of ${money(d.tip)}`].filter(Boolean).join(', plus ');
+  const paid = [`${d.name === 'R.' ? 'He pays' : 'Paid'} ${money(d.pay)}`, d.refund && `${money(d.refund)} for the faulty parts`, d.extra && `${money(d.extra)} for the rush`, d.praise && `${money(d.praise)} because it looks ${d.style >= 90 ? 'incredible' : 'great'}`, d.bonus && `a ${money(d.bonus)} bonus for all five`, d.tip && `a tip of ${money(d.tip)}`].filter(Boolean).join(', plus ');
   return dialog(`${words ? `<p class="speech">“${words}”</p>` : ''}${d.type === 'flip' ? `<h2>Sold for ${money(d.pay)}</h2><p>That is ${d.profit < 0 ? `${money(-d.profit)} less` : `${money(d.profit)} more`} than you paid, before parts.</p>`
     : `<h2>${d.stars === 5 ? `${d.name} is delighted` : d.stars === 4 ? `${d.name} says thanks` : `${d.name} is not impressed`}</h2><p class="stars" aria-label="${d.stars} out of 5 stars">${starsText(d.stars)}</p><p>${paid}.${d.missed ? ' The rush was missed.' : ''}${d.lost ? ` ${d.lost === 1 ? 'One of their files is' : 'Some of their files are'} missing.` : ''}${d.late ? ` It was ${many(d.late, 'day')} late.` : ''}</p>`}
     <p>You earned ${d.xp} experience.</p>${d.level ? `<h3>Level ${d.level}</h3><p>${unlocked.length ? `Now available: ${unlocked.join(', ')}.` : 'Harder jobs are on their way.'}</p><p>You have ${many(R.skillPoints(state), 'skill point')} to spend at the computer.</p>` : ''}`, [['ok', 'Next']], look);
@@ -631,7 +709,12 @@ function showResult(d, words = '', look = '') {
 const ACTIONS = {
   skin(id) { prefs.skin = Number(id); for (const b of document.querySelectorAll('[data-act=skin]')) b.setAttribute('aria-pressed', b.dataset.id === id); applyHands(); write(PREFS, prefs); },
   book: notebook, pause, away: () => go('room'),
-  'go-on': goOn, 'new-shop': newShop, settings,
+  'go-on': goOn, 'new-shop': newShop, 'free-build': freeBuild, photo: takePhoto,
+  take(id) { const { pc } = job(); const why = R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[id].type).map((s) => R.whyNotFit(pc, id, s)); if (why.every(Boolean)) return toast(why.at(-1)); ui.dept = PARTS[id].type; ui.held = ui.held?.id === id ? null : { id, broken: false, used: false }; ui.focus = null; render(); },
+  'new-pc'() { const why = R.addFree(state); if (why) return toast(why); SOUNDS.part(); toBench(state.bench); render(); },
+  surprise() { const j = job(); const pc = R.surprisePc(); if (Object.keys(j.pc.parts).length) R.addFree(state, pc); else j.pc = pc; SOUNDS.slot(); toBench(state.bench); render(); },
+  async scrap() { const j = job(); if (Object.keys(j.pc.parts).length && !await dialog(`<h2>Take ${j.name} apart?</h2><p>Every part goes back in the drawer. This cannot be undone.</p>`, [['yes', 'Take it apart'], ['', 'Keep it']])) return; R.scrapFree(state, j); SOUNDS.part(); toBench(state.bench); render(); },
+  settings, 'open-file': () => $('file').click(),
   app(id) { openApp(ui, id); render(); }, task(id) { toggleApp(ui, id); render(); }, 'all-away': () => { putAllAway(ui); render(); },
   'win-close': (id) => { closeApp(ui, id); render(); }, 'win-min': (id) => { ui.win.find((w) => w.app === id).min = true; render(); },
   folder(id) { ui.folder = id; ui.mailAt = null; render(); },
@@ -677,7 +760,7 @@ const ACTIONS = {
   sell(id) { const item = state.items[id]; if (ui.held === item) ui.held = null; R.sell(state, item); SOUNDS.cable(); render(); },
   fit(id) { const isNew = !R.hasFitting(state, id); const why = R.fitOut(state, id); if (why) return toast(why); SOUNDS[isNew ? 'hammer' : 'click'](); render(); },
   show() { const j = job(); if (!R.putInWindow(state, j)) return; SOUNDS.good(); toBench(state.bench); toast(showText(state.display.at(-1))); if (state.jobs.length) render(); else go('room'); },
-  unshow: (id) => sellShow(Number(id)),
+  unshow: (id) => (state.free ? takeBack(Number(id)) : sellShow(Number(id))),
   upgrade(id) { const why = R.upgrade(state, id); if (why) return toast(why); SOUNDS.good(); render(); },
 };
 document.addEventListener('click', (e) => {
@@ -694,6 +777,8 @@ document.addEventListener('input', (e) => {
   if (act === 'effect') { job().pc.glow.effect = e.target.value; if (byMouse) e.target.blur(); render(); } // so E works again after a click
   if (act === 'find') { Object.assign(ui.shop, { find: e.target.value, at: '', page: '' }); render(); }
   if (act === 'sort') { ui.shop.sort = e.target.value; if (byMouse) e.target.blur(); render(); }
+  if (act === 'dept') { ui.dept = e.target.value; ui.held = null; if (byMouse) e.target.blur(); render(); }
+  if (act === 'name') { job().name = cleanName(e.target.value); render(); }
   if (act === 'pick') { const i = Number(e.target.dataset.id); ui.cl.picks = on ? [...ui.cl.picks, i] : ui.cl.picks.filter((x) => x !== i); render(); }
   if (act === 'fits') { ui.fitsOnly = on; render(); }
   if (act === 'sound') { prefs.sound = on; applySound(); }
@@ -706,7 +791,7 @@ document.addEventListener('input', (e) => {
 // E uses whatever you are looking at, and steps back again from the bench or the computer.
 addEventListener('keydown', (e) => {
   if (e.repeat || ui.busy || !inShop() || $('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.closest?.('select, input[type=search]') && e.key !== 'Escape') return; // letters belong to the list or the search there
+  if (e.target.closest?.('select, input[type=search], input[type=text]') && e.key !== 'Escape') return; // letters belong to the list or the search there
   if (ui.view === 'bench' && ui.cl.open && (e.code === 'KeyE' || e.key === 'Escape')) return ACTIONS.leave();
   if (e.code === 'KeyE') { if (ui.view === 'room') scene.use(); else go('room'); }
   if (e.code === 'KeyN') notebook();

@@ -3,7 +3,7 @@
 import { NOTES, REGULARS, SYMPTOMS } from './people.js';
 
 export const RANKS = [
-  { name: 'New in town', at: 0 }, { name: 'Known on the street', at: 12 }, { name: 'Trusted', at: 30 }, { name: 'Talk of the town', at: 55 }, { name: 'Best in the city', at: 85 },
+  { name: 'New in town', at: 0 }, { name: 'Known on the street', at: 12 }, { name: 'Trusted', at: 40 }, { name: 'Talk of the town', at: 85 }, { name: 'Best in the city', at: 140 },
 ];
 export const REP = [0, -4, -2, 0, 1, 2]; // reputation for one to five stars
 export const GOAL_REP = 3;

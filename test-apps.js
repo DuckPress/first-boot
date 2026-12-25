@@ -38,7 +38,7 @@ const kit = (state, ui, pc, station) => ({
 });
 
 for (let i = 0; i < 24; i++) {
-  const s = { ...R.newGame(rng), xp: [0, 100, 700, 3900][i % 4], cash: 20000, rep: (i % 5) * 25 };
+  const s = { ...R.newGame(rng), xp: [0, 100, R.LEVELS[4], R.LEVELS.at(-1)][i % 4], cash: 20000, rep: (i % 5) * 25 };
   if (i % 2) s.tools = Object.keys(TREE);
   if (i % 3) for (const id of Object.keys(FITTINGS)) R.fitOut(s, id);
   for (let d = 0; d < i; d++) {
@@ -69,6 +69,21 @@ for (let i = 0; i < 24; i++) {
   ui.shelfAt = 'pika60-1-'; look(appHtml.stock(k), 'shelf');
 }
 
+// Free build: a PC put together from nothing, part by part, with both cards drawn at every step.
+{
+  const F = await import('./src/freebuild.js'); const s = R.newFree(rng); const ui = D.freshDesk(); const k = kit(s, ui, undefined, 0); D.setRoom(1100, 650, false);
+  for (const id of ['plan', 'hum']) D.openApp(ui, id); const desk = D.desktopHtml(k); look(desk, 'free desktop'); assert(!desk.includes('app-mail') && !desk.includes('Sell for'), 'free build still has mail or money');
+  const [job] = s.jobs; const { pc } = job; const draw = (type, held) => { look(F.cardHtml({ state: s, job, money: k.money, tick: '', shut: false }), 'free card'); look(F.partsHtml({ pc, type, held, photo: () => 'x' }), `free parts, ${type}`); };
+  for (let step = 0; step < 8; step++) {
+    const type = F.nextType(pc); const fits = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].water && !PARTS[id].loop && R.SLOT_IDS.some((x) => R.SLOTS[x].type === type && !R.whyNotFit(pc, id, x))); const id = fits[Math.floor(rng() * fits.length)]; draw(type, { id });
+    if (type === 'cooler') R.act(s, pc, R.targets(pc, 'install', 'paste').find((t) => t.kind === 'paste'), 'paste');
+    const held = { id, broken: false, used: false }; R.act(s, pc, R.targets(pc, 'install', held).find((t) => t.kind === 'slot'), held); assert.equal(s.items.length, 0);
+  }
+  assert.equal(F.nextType(pc), 'fan', 'the eight parts a PC needs did not all go in'); for (const t of ['fan', 'strip', 'hub', 'sleeve']) draw(t, null);
+  s.jobs[0].pc = R.surprisePc(rng); look(F.cardHtml({ state: s, job: s.jobs[0], money: k.money, tick: '', shut: true }), 'finished card');
+  assert.equal(F.cleanName('<b>"My" & PC: 1/2</b>'), 'bMy  PC 12b');
+}
+
 const { at } = treeMap();
 assert.equal(new Set(Object.values(at).map((p) => `${p.x} ${p.y}`)).size, Object.keys(TREE).length, 'two upgrades sit on top of each other');
 
@@ -76,7 +91,7 @@ assert.equal(new Set(Object.values(at).map((p) => `${p.x} ${p.y}`)).size, Object
 for (const type of R.JOB_TYPES) {
   for (const shows of ['dark', 'nosignal', 'post', 'nodisk', 'logo', 'desk']) {
     for (const app of ['', 'sieve', 'mark', 'system']) {
-      const job = R.makeJob({ ...R.newGame(rng), xp: 3900 }, type, rng);
+      const job = R.makeJob({ ...R.newGame(rng), xp: R.LEVELS.at(-1) }, type, rng);
       if (shows === 'desk' && !R.pressPower(job.pc).ok) continue;
       if (job.pc.virus) R.scanFiles(job.pc, rng);
       if (app === 'mark') job.pc.score = 3000;
@@ -96,5 +111,5 @@ D.visit(ui, 'news'); D.visit(ui, 'loft'); D.goBack(ui); assert.equal(ui.site, 'n
 
 // Every button and field has something behind it.
 const main = readFileSync('src/main.js', 'utf8'); const actions = main.slice(main.indexOf('const ACTIONS'));
-for (const act of acts) assert(actions.includes(`act === '${act}'`) || [`${act}(`, `${act}:`, `'${act}':`, ` ${act},`].some((form) => actions.includes(form)), `nothing happens when you press "${act}"`);
+for (const act of acts) assert(actions.includes(`act === '${act}'`) || [`${act}(`, `${act}:`, `'${act}':`, `'${act}'(`, ` ${act},`].some((form) => actions.includes(form)), `nothing happens when you press "${act}"`);
 console.log(`${pages} pages drawn on the shop computer and customers' PCs, with ${acts.size} kinds of button`);

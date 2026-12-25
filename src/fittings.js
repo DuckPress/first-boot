@@ -11,12 +11,12 @@ export const FITTINGS = {
 
   boards:   { kind: 'floor', name: 'Old floorboards', tex: 'floor', tile: 9, rough: 0.55, appeal: 0 },
   lino:     { kind: 'floor', name: 'Checked lino', tex: 'lino', tile: 6, rough: 0.35, price: 350, level: 2, appeal: 1 },
-  concrete: { kind: 'floor', name: 'Polished concrete', tex: 'concrete', tile: 11, rough: 0.3, price: 600, level: 3, appeal: 2 },
-  oak:      { kind: 'floor', name: 'Oak herringbone', tex: 'herringbone', tile: 7, rough: 0.45, price: 1100, level: 5, appeal: 3 },
+  concrete: { kind: 'floor', name: 'Polished concrete', tex: 'concrete', tile: 11, rough: 0.3, price: 900, level: 3, appeal: 2 },
+  oak:      { kind: 'floor', name: 'Oak herringbone', tex: 'herringbone', tile: 7, rough: 0.45, price: 2600, level: 6, appeal: 3 },
 
   shades:   { kind: 'lamps', name: 'Old tin shades', tone: 0xffe0b0, bright: 1, appeal: 0 },
   globes:   { kind: 'lamps', name: 'Glass globes', tone: 0xffd9a0, bright: 1.25, price: 300, level: 2, appeal: 1 },
-  panels:   { kind: 'lamps', name: 'Studio panels', tone: 0xf2f4ff, bright: 1.6, price: 750, level: 4, appeal: 2 },
+  panels:   { kind: 'lamps', name: 'Studio panels', tone: 0xf2f4ff, bright: 1.6, price: 1800, level: 5, appeal: 2 },
 
   rolled:   { kind: 'sleeves', name: 'Rolled-up shirt', tone: 0xb8532f, short: true, appeal: 0 },
   denim:    { kind: 'sleeves', name: 'Denim shirt', tone: 0x47678c, price: 40, level: 1, appeal: 0 },
@@ -24,7 +24,8 @@ export const FITTINGS = {
   coat:     { kind: 'sleeves', name: 'White lab coat', tone: 0xe9ebea, price: 80, level: 2, appeal: 0 },
   black:    { kind: 'sleeves', name: 'Smart black shirt', tone: 0x25282c, price: 80, level: 3, appeal: 0 },
 
-  bench2:   { kind: 'extra', name: 'Second bench', text: 'Room for one more PC, by the back wall.', price: 900, level: 3, appeal: 0 },
-  window:   { kind: 'extra', name: 'Display window', text: 'Show off two PCs of your own. The better they look, the more people notice.', price: 1200, level: 3, appeal: 1 },
+  bench2:   { kind: 'extra', name: 'Second bench', text: 'Room for one more PC, by the back wall.', price: 1200, level: 3, appeal: 0 },
+  window:   { kind: 'extra', name: 'Display window', text: 'Show off two PCs of your own. The better they look, the more people notice.', price: 1800, level: 4, appeal: 1 },
+  annex:    { kind: 'extra', name: 'The shop next door', text: 'It has stood empty for years. Knock through the back wall for a showroom with four more of your own PCs, and room for two more jobs. It adds $400 a week to the rent.', price: 12000, level: 7, appeal: 2, needs: 'window' },
 };
-export const PLACES = 2; // PCs the window holds
+export const PLACES = { window: 2, annex: 4 }; // PCs of your own that each can show

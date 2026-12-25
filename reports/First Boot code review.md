@@ -2,7 +2,7 @@
 
 Reviewed on 25 December 2026, after the detailed-parts update. Nothing in the code was changed by this review.
 
-**Update, same day:** version control is started, and findings 1 to 10 and 12 are fixed, each marked below. Findings 11 and 13 to 18 are still open. Line numbers point to the code as reviewed, which is the first commit.
+**Update, same day:** version control is started, and findings 1 to 10, 12 and 13 are fixed, each marked below. Findings 11 and 14 to 18 are still open. Line numbers point to the code as reviewed, which is the first commit.
 
 **What this repo does:** First Boot is a first-person PC repair game that runs in a web browser. The rules, the 3D view and the screens are plain JavaScript. The only library shipped with the game is three.js, which draws the 3D. The game saves in the player's own browser, and there is no server.
 
@@ -108,6 +108,7 @@ Every problem below was proven with a real case, by running the game's own rules
     - **If we skip it:** A small annoyance on a busy day.
 
 13. **Two open windows overwrite each other** (`src/main.js:25`)
+    - **Status:** Fixed. Only the window that opened the shop last can save it, and the other one says so. A shop can also be saved to a file and opened again.
     - **What this is:** The game saves every five seconds under one name.
     - **Problem:** With the game open in two tabs, whichever saves last wins, and progress in the other tab is lost. I found this by reading the code and did not stage it.
     - **Fix:** Listen for the browser's `storage` event and pause the older tab with a message.
@@ -162,7 +163,7 @@ Every problem below was proven with a real case, by running the game's own rules
 | 5 | 9 | A design choice, so decide how strict customers should be |
 | 6 | 12 to 18 | When you are next working in those files |
 
-**Verdict:** healthy for its size. Everything urgent is fixed. Of what is left, number 13, two open windows overwriting each other, is the only one that can lose a player's progress.
+**Verdict:** healthy for its size. Everything that could lose progress is fixed. What is left is tidying.
 
 **Lean:** about -15 lines, -0 dependencies possible.
 

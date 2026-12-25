@@ -61,6 +61,15 @@ function reachable(t) {
   people.set({ key: 'a', name: 'Kofi', box: 'gust', bringing: true }); wait(1); people.set({ key: 'b', name: 'Mei', box: 'crate', bringing: false }, true); wait(6); assert(people.ready()); people.set(null, true); assert.equal(people.group.children.length, 0);
 }
 
+{ // The softer shadows are spliced into three.js, so an update of three.js must not quietly drop them.
+  const { softenShadows } = await import('./src/effects.js'); const { Surface } = await import('./src/surfaces.js');
+  softenShadows(); const { shadowmap_pars_fragment: shadows, lights_fragment_begin: lights } = THREE.ShaderChunk;
+  assert(shadows.includes('shadow = softShadow('), 'shadows are back to one softness'); assert.equal(lights.split('lightFacing = ').length - 1, 2, 'the sun and the lamp should both check which way a surface faces');
+  // Parts that are lit up to be clicked are copies, and must keep the same worn surface.
+  const copy = new Surface({ roughness: 0.3 }).clone(); assert(copy instanceof Surface); const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; copy.onBeforeCompile(shader);
+  assert(shader.vertexShader.includes('vSpot = position') && shader.fragmentShader.includes('float smear'), 'surfaces are evenly shiny again');
+}
+
 const seen = new Set(); const kinds = new Set();
 // Draws the PC once for every new thing there is to do, and looks for each click spot.
 function check(pc, mode, held, about) {
@@ -106,8 +115,8 @@ function rebuild(pc, items, about) {
 const round = (pc, about) => pc.parts.case && rebuild(pc, strip(pc, about), about);
 
 for (let i = 0; i < 30; i++) round(R.randomPc(1 + (i % 10), rng), `random PC ${i}`);
-for (const type of R.JOB_TYPES) for (let i = 0; i < 3; i++) round(R.makeJob({ ...state, xp: 3900 }, type, rng).pc, type);
-for (let i = 0, n = 0; n < 1 && i < 200; i++) { const { pc } = R.makeJob({ ...state, xp: 3900 }, 'loopfix', rng); if (pc.coolant.murky) { round(pc, 'murky loop'); n++; } }
+for (const type of R.JOB_TYPES) for (let i = 0; i < 3; i++) round(R.makeJob({ ...state, xp: R.LEVELS.at(-1) }, type, rng).pc, type);
+for (let i = 0, n = 0; n < 1 && i < 200; i++) { const { pc } = R.makeJob({ ...state, xp: R.LEVELS.at(-1) }, 'loopfix', rng); if (pc.coolant.murky) { round(pc, 'murky loop'); n++; } }
 // Anything still untested gets a PC built round it.
 const base = { case: 'gust', board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: null, gpu: 'lynx70', psu: 'brick1000', cooler: 'tower', fan1: null, fan2: null, fan3: null, hub: 'hub', strip1: null, strip2: null, strip3: null };
 const SLOT_OF = { ram: 'ram1', fan: 'fan1', sleeve: 'sleeves', strip: 'strip1' };

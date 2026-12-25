@@ -175,6 +175,7 @@ const MAKERS = {
     g.fillStyle = '#f7f3e8'; g.fillRect(0, 0, w, w); g.translate(w / 2, w / 2); g.fillStyle = '#20282d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 54px sans-serif';
     for (let i = 0; i < 60; i++) { const a = (i * Math.PI) / 30; g.save(); g.rotate(a); g.fillRect(-(i % 5 ? 1.5 : 5), -232, i % 5 ? 3 : 10, i % 5 ? 12 : 26); g.restore(); if (i % 5 === 0) g.fillText(String(i / 5 || 12), Math.sin(a) * 172, -Math.cos(a) * 172); }
   }),
+  sign: () => paint(1024, 200, (g, w, h) => { g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 148px system-ui, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.strokeText('First Boot.', w / 2, h / 2 + 6); }),
   note: () => paint(256, 256, (g, w, h) => {
     const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#f5dc6a'); s.addColorStop(1, '#ffeb8c'); g.fillStyle = s; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#3a4660'; g.lineWidth = 5; g.lineCap = 'round';

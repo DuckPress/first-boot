@@ -2,8 +2,9 @@
 import { PARTS } from './parts.js';
 import { TREE } from './tree.js';
 import { FITTINGS, LOOKS, PLACES } from './fittings.js';
+import { DAYS, SCHOOL } from './days.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
-import { NAMES, REGULARS, EMAILS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS } from './people.js';
+import { NOTES, SYMPTOMS, NAMES, REGULARS, EMAILS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS } from './people.js';
 import { COLOURS, THEMES, WISHES, STRIPS, styleScore, lighting, ledSlots, ledKey, whyNoPlug } from './style.js';
 
 export const SLOTS = {
@@ -41,9 +42,9 @@ export const CABLES = {
 export const COOLANTS = { clear: 'Clear', cyan: 'Cyan', red: 'Red', violet: 'Violet', white: 'Pastel white', pink: 'Pastel pink' };
 export const FULL = 3; // squeezes of the bottle that fill a loop
 const DUST_SPOTS = 6;
-const LEVELS = [0, 80, 220, 420, 700, 1050, 1500, 2100, 2900, 3900];
+export const LEVELS = [0, 80, 260, 560, 1000, 1600, 2400, 3500, 5000, 7000]; // checked with pacing.js
 export const COLLECT_AFTER = 5; // days late before a customer comes to take their PC away
-export const BILL = 100;
+const BILLS = [100, 100, 150, 220, 320, 450, 600, 750, 900, 1100]; // rent and power for a week, at each level: a busier shop costs more to run
 export const BILL_EVERY = 7;
 export const OVERDRAFT = -500;
 export const OPEN = 9 * 60;
@@ -417,7 +418,7 @@ function addFaults(pc, count, level, rng) {
   }
   return cost;
 }
-const partsCost = (pc) => SLOT_IDS.reduce((sum, s) => sum + (part(pc, s)?.price || 0), 0);
+export const partsCost = (pc) => SLOT_IDS.reduce((sum, s) => sum + (part(pc, s)?.price || 0), 0);
 const planCost = (plan) => Object.values(plan).reduce((sum, id) => sum + (PARTS[id]?.price || 0), 0);
 const round5 = (n) => Math.ceil(n / 5) * 5;
 const specsGb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
@@ -588,7 +589,7 @@ function chooseCustomer(state, type, rng) {
 
 const brokenSlots = (pc) => SLOT_IDS.filter((s) => pc.parts[s]?.broken);
 
-export function makeJob(state, type, rng = Math.random, canRush = false, inPerson = false) {
+export function makeJob(state, type, rng = Math.random, canRush = false, inPerson = false, from = '') {
   const level = levelOf(state);
   for (;;) {
     const pc = randomPc(level, rng);
@@ -597,12 +598,14 @@ export function makeJob(state, type, rng = Math.random, canRush = false, inPerso
     const { fresh, words = {}, mail = type, ...rest } = made;
     const work = fresh ? emptyPc() : pc;
     const before = Object.fromEntries(SLOT_IDS.filter((s) => work.parts[s]).map((s) => [s, work.parts[s].id]));
-    const name = chooseCustomer(state, type, rng);
+    const name = from || chooseCustomer(state, type, rng);
     const fill = (text) => text.replace(/\{(\w+)\}/g, (_, w) => words[w]);
     let [subject, text] = pick(EMAILS[mail], rng).map(fill);
     const job = { id: state.nextId++, type, name, subject, goals: {}, refund: 0, plan: {}, ...rest, days: JOBS[type].days, xp: JOBS[type].xp, arrived: state.day, pc: work, before, brokenBefore: brokenSlots(work) };
     job.deposit = planCost(job.plan);
     job.pay = round5(job.pay + Math.max(0, job.pay - job.deposit) * appeal(state) * APPEAL_PAY);
+    const today = DAYS[state.event?.id];
+    if (today?.types.includes(type)) job.pay = round5(job.pay + (job.pay - job.deposit) * today.extra);
     if (canRush && level >= 2 && CAN_RUSH.includes(type) && rng() < 0.35) {
       job.rush = { by: pick([12, 13, 14, 15, 16], rng) * 60, extra: round5((job.pay - job.deposit) * 0.4) };
       job.days = 0;
@@ -663,14 +666,15 @@ export function checklist(job) {
 
 // ---------- The shop ----------
 
+export const rentOf = (state) => BILLS[levelOf(state) - 1] + (hasFitting(state, 'annex') ? 400 : 0);
 export function levelOf(state) { return LEVELS.filter((xp) => state.xp >= xp).length; }
 export const nextLevelXp = (state) => LEVELS[levelOf(state)] ?? null;
-export const maxJobs = (state) => (owns(state, 'shelf') ? 5 : 3) + (hasFitting(state, 'bench2') ? 1 : 0);
+export const maxJobs = (state) => (owns(state, 'shelf') ? 5 : 3) + (hasFitting(state, 'bench2') ? 1 : 0) + (hasFitting(state, 'annex') ? 2 : 0);
 export const jobDays = (state, job) => job.days + (owns(state, 'patience') && !job.rush ? 1 : 0);
 export const daysLeft = (state, job) => job.due - state.day;
 export const rushMissed = (state, job) => !!job.rush && (state.day > job.arrived || state.time > job.rush.by);
 export const sellPrice = (state, item) => Math.round(PARTS[item.id].price * (!item.used ? 0.8 : owns(state, 'salvage') ? 0.4 : 0.25));
-export const partPrice = (state, id) => Math.round(PARTS[id].price * (owns(state, 'bulk') ? 0.95 : 1));
+export const partPrice = (state, id) => Math.round(PARTS[id].price * (owns(state, 'bulk') ? 0.95 : 1) * (1 - (DAYS[state.event?.id]?.off || 0)));
 export const deliveryPrice = (state, speed) => (!owns(state, 'trade') ? DELIVERY[speed].price : speed === 'slow' ? 0 : DELIVERY[speed].price / 2);
 
 export function newGame(rng = Math.random, relaxed = false) {
@@ -691,6 +695,8 @@ function dropUnknown(state) {
   state.display = (state.display || []).filter(whole);
   state.fit.owned = state.fit.owned.filter((id) => FITTINGS[id]);
   for (const kind of Object.keys(LOOKS)) if (FITTINGS[state.fit[kind]]?.kind !== kind) state.fit[kind] = newFit()[kind];
+  if (!DAYS[state.event?.id]) state.event = null;
+  if (!(state.school?.by > 0)) state.school = null;
   if (!state.jobs.some((j) => j.id === state.bench)) state.bench = state.jobs[0]?.id ?? null;
   return state;
 }
@@ -704,7 +710,7 @@ export function upgradeSave(old, rng = Math.random) {
     for (const j of [...old.inbox, ...old.jobs, ...old.market]) {
       const blank = emptyPc();
       for (const key of ['tidy', 'glow', 'coolant']) j.pc[key] ??= blank[key];
-      j.brokenBefore ??= brokenSlots(j.pc);
+      if (j.type && !['flip', 'free'].includes(j.type)) j.brokenBefore ??= brokenSlots(j.pc);
     }
     return dropUnknown(old);
   }
@@ -716,6 +722,67 @@ export function upgradeSave(old, rng = Math.random) {
   for (const type of ['virus', 'dust', 'ram']) state.inbox.push(makeJob(state, type, rng));
   planCallers(state, rng);
   return state;
+}
+
+// ---------- Free build ----------
+
+export const FREE_PCS = 8; // one on each bench and six on the shelf
+// A workshop with everything in it and nobody waiting. It is a shop like any other, so the bench, the room and the files all work the same.
+export function newFree(rng = Math.random) {
+  const state = { ...newGame(rng, true), free: true, xp: LEVELS.at(-1), cash: 0, inbox: [], callers: [], tools: Object.keys(TREE), notes: [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((s) => `fault:${s}`)] };
+  state.fit = { ...newFit(), owned: Object.keys(FITTINGS).filter((id) => FITTINGS[id].price) };
+  addFree(state);
+  return state;
+}
+// Puts another PC on the bench: an empty one, unless it is given one. Says why when there is no room.
+export function addFree(state, pc = emptyPc(), name = '') {
+  if (state.jobs.length >= FREE_PCS) return 'There is no room for another PC. Take one apart first.';
+  const id = state.nextId++;
+  let n = 1; while (state.jobs.some((j) => j.name === `Build ${n}`)) n++;
+  state.jobs.push({ id, type: 'free', name: name || `Build ${n}`, subject: '', text: '', goals: {}, before: {}, plan: {}, pay: 0, refund: 0, deposit: 0, xp: 0, due: null, pc });
+  state.bench = id;
+  return '';
+}
+export function scrapFree(state, job) { dropJob(state, job); if (!state.jobs.length) addFree(state); }
+export function takeFromWindow(state, i) {
+  const { pc, subject } = state.display[i];
+  const why = addFree(state, pc, subject);
+  if (!why) state.display.splice(i, 1);
+  return why;
+}
+// A finished PC in one of the themes, to start from or just to look at.
+export function surprisePc(rng = Math.random) {
+  for (;;) {
+    const look = restyle(randomPc(LEVELS.length, rng, false), pick(Object.keys(THEMES), rng), LEVELS.length, rng);
+    if (look && look.score >= 70) return Object.assign(look.next, { on: false, verified: true, panel: { on: true, screws: [true, true] } });
+  }
+}
+
+// ---------- Shop files ----------
+
+export const toFile = (state) => JSON.stringify({ firstBoot: 1, shop: state });
+// Opens a shop file, or returns null. Files get passed around, so nothing in one is trusted: the game writes its text straight
+// into the page, and no real shop holds a character that could turn text into something else there.
+export function fromFile(text, rng = Math.random) {
+  const plain = (v, deep = 0) => {
+    if (typeof v === 'string') return v.length < 3000 && !/[<>"`]/.test(v);
+    if (v === null || typeof v !== 'object') return true;
+    return deep < 14 && Object.entries(v).every(([key, x]) => key !== '__proto__' && plain(key) && plain(x, deep + 1));
+  };
+  const kind = (v) => (Array.isArray(v) ? 'list' : v === null ? 'none' : typeof v);
+  try {
+    if (text.length > 3e6) return null;
+    const { firstBoot, shop } = JSON.parse(text);
+    if (firstBoot !== 1 || shop?.v !== 2 || !plain(shop)) return null;
+    const model = newGame(rng);
+    for (const key of Object.keys(model)) if (!['bench', 'event', 'school'].includes(key) && kind(shop[key]) !== kind(model[key])) return null;
+    for (const key of ['tally', 'today']) for (const part of Object.keys(model[key])) if (typeof shop[key][part] !== 'number') return null;
+    const state = upgradeSave(shop, rng);
+    // Every PC has to be one the game can work with.
+    for (const job of [...state.inbox, ...state.jobs, ...state.callers.map((c) => c.job)]) { checklist(job); boot(job.pc); if (typeof job.id !== 'number' || typeof job.pay !== 'number' || typeof job.text !== 'string') return null; }
+    for (const { pc } of [...state.market, ...state.display]) { boot(pc); partsCost(pc); showing(pc); }
+    return state;
+  } catch { return null; }
 }
 
 // ---------- Money, mail and what people say ----------
@@ -745,6 +812,35 @@ function nightMail(state, rng) {
   if (rng() < 0.35) { const [from, subject, text] = pick(SPAM, rng); post(state, 'junk', from, subject, text); }
 }
 
+// ---------- Days that are not like the others ----------
+
+// From day 4, about one day in three is special, never two in a row, and never one of the last three again.
+function planDay(state, rng) {
+  const quiet = state.event !== null; state.event = null;
+  if (quiet || rng() > 0.5) return;
+  const level = levelOf(state);
+  const could = Object.keys(DAYS).filter((id) => state.day >= DAYS[id].from && level >= DAYS[id].level && !state.pastDays.includes(id) && !(id === 'cut' && state.relaxed) && !(id === 'school' && state.school));
+  if (!could.length) return;
+  const id = pick(could, rng);
+  state.event = { id }; state.pastDays = [...state.pastDays, id].slice(-3);
+  if (id === 'cut') { const from = OPEN + 120 + Math.floor(rng() * 180); Object.assign(state.event, { from, to: from + 75 + Math.floor(rng() * 45) }); }
+}
+// Special days bring their own kind of trouble, most of the time.
+function likely(state, open, rng) {
+  const types = (DAYS[state.event?.id]?.types || []).filter((t) => open.includes(t));
+  return types.length && rng() < 0.7 ? pick(types, rng) : pick(open, rng);
+}
+export const powerOut = (state) => state.event?.id === 'cut' && state.time >= state.event.from && state.time < state.event.to;
+// Five small jobs from one customer, and a bonus when all of them are back in time.
+function schoolJobs(state, rng) {
+  const types = SCHOOL.types.filter((t) => JOBS[t].level <= levelOf(state));
+  state.school = { done: 0, by: state.day + SCHOOL.days, bonus: 200 + 60 * levelOf(state) };
+  for (let i = 1; i <= SCHOOL.pcs; i++) {
+    const job = makeJob(state, pick(types, rng), rng, false, false, `${SCHOOL.name} ${i}`);
+    state.inbox.push(Object.assign(job, { school: true, days: SCHOOL.days, text: `PC ${i} of ${SCHOOL.pcs}. ${job.text} There is $${state.school.bonus} extra if all ${SCHOOL.pcs} are back by the end of day ${state.school.by}.` }));
+  }
+}
+
 // ---------- The scanner ----------
 
 // An infected PC holds a handful of nasty programs, and the scanner is just as suspicious of a few files that matter to somebody.
@@ -769,7 +865,7 @@ export function cleanUp(job, chosen) {
 
 // Everything a shop is known for. An older shop starts from the stars it already has.
 const newName = (ratings = []) => ({
-  ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
+  event: null, pastDays: [], school: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
   tally: { served: ratings.length, streak: 0, best: 0, counter: 0, rush: 0, flips: 0, style: 0, loops: 0 },
 });
 export const rankOf = (state) => RANKS.filter((r) => state.rep >= r.at).length - 1;
@@ -782,18 +878,20 @@ export function award(state) {
 
 // ---------- The counter ----------
 
-export const PATIENCE = 90; // minutes somebody will stand at the counter
+export const PATIENCE = 150; // minutes somebody will stand at the counter
+const patience = (state) => (state.day <= 4 ? 200 : PATIENCE); // word has it that you are new
 const COLLECT_IN = 4; // minutes until the customer comes for a finished PC
 
 // One to three people a day bring a PC in themselves. More come to a shop with a name.
 function planCallers(state, rng) {
   const rank = rankOf(state); const level = levelOf(state);
-  const count = 1 + (rng() < 0.3 + rank * 0.15 ? 1 : 0) + (rank >= 3 && rng() < 0.5 ? 1 : 0);
+  // The first days bring one visitor each, and never before you have had time to look round.
+  const count = state.day <= 4 ? 1 : 1 + (rng() < 0.3 + rank * 0.15 ? 1 : 0) + (rank >= 3 && rng() < 0.5 ? 1 : 0) + (DAYS[state.event?.id]?.visitors || 0);
   const open = JOB_TYPES.filter((t) => JOBS[t].level <= level && t !== 'build'); // nobody carries in a PC that does not exist yet
   state.callers = [];
   for (let i = 0; i < count; i++) {
-    const at = Math.round(OPEN + 30 + ((i + rng()) * 390) / count);
-    state.callers.push({ at, came: false, job: makeJob(state, pick(open, rng), rng, !state.relaxed && at < OPEN + 90, true) });
+    const at = Math.round((state.day <= 2 ? OPEN + 120 : OPEN + 30) + ((i + rng()) * (state.day <= 2 ? 240 : 390)) / count);
+    state.callers.push({ at, came: false, job: makeJob(state, likely(state, open, rng), rng, !state.relaxed && at < OPEN + 90, true) });
   }
   const ready = state.finale > 0 || (rankOf(state) === RANKS.length - 1 && level >= FINALE_LEVEL);
   if (ready && state.finale < FINALE.length && !state.jobs.some((j) => j.finale)) {
@@ -818,14 +916,15 @@ function finaleJob(state, n, rng) {
 export function atCounter(state) {
   const { callers, pickups, time } = state; const news = {};
   if (callers[0]?.came && time >= callers[0].until && !state.relaxed && !callers[0].job.finale) {
-    news.left = callers.shift().job.name;
-    state.rep = Math.max(0, state.rep - 1);
+    // With no room in the shop it is nobody's fault, so they write instead. Being ignored is another matter.
+    if (state.jobs.length >= maxJobs(state)) news.wrote = leaveNote(state);
+    else { news.left = callers.shift().job.name; state.rep = Math.max(0, state.rep - 1); }
   }
   const first = callers[0];
   if (first?.came) return { ...news, caller: first };
   const pickup = pickups.find((p) => p.came) || pickups.find((p) => p.at <= time);
   if (pickup) { news.came = !pickup.came; pickup.came = true; return { ...news, pickup }; }
-  if (first && first.at <= time) { first.came = true; first.until = time + PATIENCE; return { ...news, came: true, caller: first }; }
+  if (first && first.at <= time) { first.came = true; first.until = time + patience(state); return { ...news, came: true, caller: first }; }
   return news;
 }
 export function takeCaller(state) {
@@ -834,6 +933,12 @@ export function takeCaller(state) {
   const why = accept(state, job.id);
   if (why) state.inbox.pop(); else state.callers.shift();
   return why;
+}
+// They take the PC home and send an email about it. A rush job cannot wait that long.
+export function leaveNote(state) {
+  const { job } = state.callers.shift();
+  if (!job.rush && !job.finale) state.inbox.push(job);
+  return job.name;
 }
 export const refuseCaller = (state) => state.callers.shift();
 export function handOver(state, pickup) {
@@ -908,11 +1013,16 @@ export function appeal(state) {
   return rankOf(state) + Object.values(best).reduce((a, b) => a + b, 0) + state.display.reduce((n, d) => n + showing(d.pc), 0);
 }
 export const appealPay = (state) => Math.round(appeal(state) * APPEAL_PAY * 100);
+// Money customers have already paid for parts. Spending it on something big would leave no way to finish their PCs.
+const promised = (state) => state.jobs.reduce((sum, j) => sum + j.deposit, 0);
 export function whyNotFitting(state, id) {
   const { price, level } = FITTINGS[id];
   if (hasFitting(state, id)) return '';
+  if (FITTINGS[id].needs && !hasFitting(state, FITTINGS[id].needs)) return `Needs ${FITTINGS[FITTINGS[id].needs].name}`;
   if (levelOf(state) < level) return `Needs level ${level}`;
-  return state.cash < price ? 'You cannot afford that yet' : '';
+  if (state.cash < price) return 'You cannot afford that yet';
+  const kept = price > 5000 ? promised(state) : 0;
+  return state.cash - kept < price ? `$${kept.toLocaleString('en-US')} of your money is for customers' parts` : '';
 }
 // Buys it if need be, and puts it up.
 export function fitOut(state, id) {
@@ -923,12 +1033,13 @@ export function fitOut(state, id) {
   if (LOOKS[kind]) state.fit[kind] = id;
   return '';
 }
-export const canDisplay = (state) => hasFitting(state, 'window') && state.display.length < PLACES;
+export const showPlaces = (state) => (hasFitting(state, 'window') ? PLACES.window : 0) + (hasFitting(state, 'annex') ? PLACES.annex : 0);
+export const canDisplay = (state) => state.display.length < showPlaces(state);
 // A finished PC of your own goes in the window. It can be sold from there on any later day.
 export function putInWindow(state, job) {
-  if (job.type !== 'flip' || !canDisplay(state) || checklist(job).some((c) => c.must && !c.ok)) return false;
-  state.display.push({ pc: job.pc, subject: job.subject, paid: job.paid, xp: job.xp });
-  dropJob(state, job);
+  if (!['flip', 'free'].includes(job.type) || !canDisplay(state) || checklist(job).some((c) => c.must && !c.ok)) return false;
+  state.display.push({ pc: job.pc, subject: job.subject || job.name, paid: job.paid || 0, xp: job.xp });
+  if (state.free) scrapFree(state, job); else dropJob(state, job);
   return true;
 }
 export function sellFromWindow(state, i) {
@@ -941,8 +1052,9 @@ function sellPc(state, pc, paid, xp) {
   return { type: 'flip', pay: price, profit: price - paid, xp, level: levelOf(state) > levelBefore ? levelOf(state) : 0 };
 }
 
-// About one day in four is wet. The same day always has the same weather.
-export const raining = (day) => day > 1 && Math.abs(Math.sin(day * 78.233) * 43758.5453) % 1 < 0.26;
+// About one day in four is wet. The same day always has the same weather, unless something special is going on.
+export const raining = (state, day = state.day) => (day !== state.day || !state.event ? wetDay(day) : state.event.id === 'storm' ? true : ['heat', 'market'].includes(state.event.id) ? false : wetDay(day));
+const wetDay = (day) => day > 1 && Math.abs(Math.sin(day * 78.233) * 43758.5453) % 1 < 0.26;
 
 // ---------- Used PCs: buy broken, fix, sell ----------
 
@@ -995,13 +1107,13 @@ export function finish(state, job) {
   const missed = rushMissed(state, job);
   const stars = Math.max(1, (list.every((c) => c.ok) ? 5 : 4) - late - (missed ? 1 : 0) - (job.lost ? 1 : 0));
   const fond = REGULARS[job.name] && (state.regulars[job.name]?.last || 0) >= 4;
-  const tip = stars === 5 ? Math.round((job.pay - job.deposit) * (fond ? 0.3 : 0.15) * (owns(state, 'charm') ? 1.5 : 1)) : 0;
+  const tip = stars === 5 ? Math.round((job.pay - job.deposit) * (fond ? 0.3 : 0.15) * (owns(state, 'charm') ? 1.5 : 1) * (job.inPerson && DAYS[state.event?.id]?.tips || 1)) : 0;
   const extra = job.rush && !missed ? job.rush.extra : 0;
   const style = job.goals.style ? styleOf(job.pc, job.goals.style).total : 0;
   const xp = Math.round((job.xp * stars * (style >= 90 ? 1.5 : 1)) / 5);
   const praise = style >= 75 ? Math.round((job.pay - job.deposit) * (style >= 90 ? 0.5 : 0.25) * (owns(state, 'stylist') ? 1.5 : 1)) : 0;
   dropJob(state, job);
-  const done = { type: job.type, name: job.name, stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0 };
+  const done = { type: job.type, name: job.name, stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0, school: !!job.school };
   if (!job.inPerson) return settle(state, done);
   state.pickups.push({ ...done, at: state.time + COLLECT_IN, came: false, inPerson: true, box: job.pc.parts.case.id });
   return { waiting: true, name: job.name };
@@ -1019,6 +1131,9 @@ function settle(state, done) {
   if (done.extra) tally.rush += 1;
   if (done.loop) tally.loops += 1;
   tally.style = Math.max(tally.style, done.style);
+  if (done.school && state.school && (state.school.done += 1) === SCHOOL.pcs) {
+    done.bonus = state.school.bonus; pay(state, done.bonus, `Bonus from ${SCHOOL.name}`, 'jobs'); state.school = null;
+  }
   if (done.finale) state.finale = Math.max(state.finale, done.finale);
   if (done.finale === FINALE.length) state.keepsake = done.box;
   return { ...done, level: levelOf(state) > levelBefore ? levelOf(state) : 0 };
@@ -1060,9 +1175,11 @@ export function endDay(state, rng = Math.random) {
   }
   state.items.push(...state.orders.map((id) => ({ id, broken: false, used: false })));
   state.orders = [];
-  if (state.day % BILL_EVERY === 0) { news.bill = BILL; pay(state, -BILL, 'Rent and power', 'rent'); post(state, 'bank', 'Piggybank', 'Rent and power paid', `$${BILL} has left your account for rent and power. The next one is due on day ${state.day + BILL_EVERY}.`); }
-  state.inbox = state.inbox.filter((j) => !j.rush && state.day - j.arrived < 3);
+  if (state.day % BILL_EVERY === 0) { news.bill = rentOf(state); pay(state, -news.bill, 'Rent and power', 'rent'); post(state, 'bank', 'Piggybank', 'Rent and power paid', `$${news.bill} has left your account for rent and power. The next one is due on day ${state.day + BILL_EVERY}.`); }
+  if (state.school && state.day > state.school.by) state.school = null;
+  state.inbox = state.inbox.filter((j) => !j.rush && (j.school ? !!state.school : state.day - j.arrived < 3));
   const level = levelOf(state);
+  planDay(state, rng);
   const open = JOB_TYPES.filter((t) => JOBS[t].level <= level);
   // Newer job types are listed twice, so a growing shop sees fewer chores.
   const pool = [...open, ...open.filter((t) => JOBS[t].level >= 2), ...open.filter((t) => JOBS[t].level >= 3)];
@@ -1071,7 +1188,8 @@ export function endDay(state, rng = Math.random) {
   if (!state.inbox.some((j) => j.type === 'virus' || j.type === 'dust')) add(pick(['virus', 'dust'], rng), false);
   const more = owns(state, 'word') ? 1 : 0;
   const wanted = 1 + Math.floor(rng() * 2) + (level >= 4 ? 1 : 0) + more;
-  for (let n = 0; n < wanted && state.inbox.length < 7 + more; n++) add(pick(pool, rng), !state.relaxed);
+  for (let n = 0; n < wanted && state.inbox.length < 7 + more; n++) add(likely(state, pool, rng), !state.relaxed);
+  if (state.event?.id === 'school') schoolJobs(state, rng);
   state.market = state.market.filter((l) => state.day - l.arrived < 2);
   if (level >= 2 && state.market.length < 2) state.market.push(makeListing(state, rng));
   if (level >= 4 && state.market.length < 2 && rng() < 0.5) state.market.push(makeListing(state, rng));

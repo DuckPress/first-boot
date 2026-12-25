@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PARTS } from './parts.js';
 import { texture, scaleUv } from './textures.js';
+import { Surface, relief, EVEN } from './surfaces.js';
 
 const mm = (n) => n / 90;
 export const BOARD_Z = -0.95;
@@ -17,7 +18,8 @@ const on = (x, y) => [LEFT + mm(x), TOP - mm(y)]; // millimetres on the motherbo
 // rough, metal, round, and anything else a three.js material understands.
 export function mat(color, { tex, tone, rough = 0.62, metal = 0, bump = 0.6, tile, fit, round, keep, ...rest } = {}) {
   const map = tex ? texture(tex, tone) : null;
-  return new THREE.MeshStandardMaterial({ color: tone === undefined ? color : 0xffffff, map, bumpMap: map, bumpScale: bump, roughness: rough, metalness: metal, ...rest });
+  const marks = tex ? relief(tex, tone) : {};
+  return new Surface({ color: tone === undefined ? color : 0xffffff, map, ...marks, normalScale: new THREE.Vector2(bump, bump), roughness: marks.roughnessMap ? Math.min(1, rough / EVEN) : rough, metalness: metal, ...rest });
 }
 function finish(m, color, look) {
   const { tex, tone, rough = 0.62, metal = 0, bump = 0.6, tile, fit, round, keep, ...rest } = look;

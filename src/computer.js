@@ -30,12 +30,13 @@ export const putAllAway = (ui) => { const any = ui.win.some((w) => !w.min); for 
 
 export function desktopHtml(k) {
   const { ui, state } = k; const first = front(ui); const mail = unread(k);
+  const only = (id) => !state.free || ['plan', 'hum'].includes(id); // nobody writes, sells or pays in free build
   const title = (w) => (w.app === 'web' ? `${SITES[ui.site].name} - Lookabout` : APPS[w.app].name);
-  return `<div class="os ${room.small ? 'small' : ''}"><div class="icons">${DESK.map((id) => `<button data-act="app" data-id="${id}" data-key="app-${id}">${ICONS[id]}<span>${SITES[id]?.short || (APPS[id] || SITES[id]).name}</span>${id === 'mail' && mail ? `<em>${mail}</em>` : ''}</button>`).join('')}</div>
+  return `<div class="os ${room.small ? 'small' : ''}"><div class="icons">${DESK.filter(only).map((id) => `<button data-act="app" data-id="${id}" data-key="app-${id}">${ICONS[id]}<span>${SITES[id]?.short || (APPS[id] || SITES[id]).name}</span>${id === 'mail' && mail ? `<em>${mail}</em>` : ''}</button>`).join('')}</div>
     ${ui.win.filter((w) => !w.min).map((w) => { const a = APPS[w.app]; const width = Math.min(a.w, room.w - 12); const height = Math.min(a.h, room.h - 10); return `<section class="win ${w === first ? 'front' : ''}" data-win="${w.app}" aria-label="${title(w)}" style="z-index:${w.z};${room.small ? '' : `left:${Math.min(w.x, room.w - 80)}px;top:${Math.min(w.y, room.h - 40)}px;width:${width}px;height:${height}px`}">
       <header data-drag="${w.app}"><span>${ICONS[w.app]}${title(w)}</span><button data-act="win-min" data-id="${w.app}" data-key="min-${w.app}" aria-label="Minimise ${a.name}">–</button><button data-act="win-close" data-id="${w.app}" data-key="close-${w.app}" aria-label="Close ${a.name}">✕</button></header><div class="inner">${appHtml[w.app](k)}</div></section>`; }).join('')}
-    <footer class="task"><button data-act="all-away" data-key="all-away" aria-label="Show the desktop">${ICONS.flame}</button>${Object.keys(APPS).map((id) => { const w = ui.win.find((x) => x.app === id); return `<button data-act="task" data-id="${id}" data-key="task-${id}" class="${w ? 'open' : ''}" aria-pressed="${w === first && !!w}" aria-label="${APPS[id].name}" title="${APPS[id].name}">${ICONS[id]}${id === 'mail' && mail ? `<em>${mail}</em>` : ''}</button>`; }).join('')}
-    <span class="gap"></span><b>${k.money(state.cash)}</b><b class="osclock"></b><button class="stand" data-act="away" data-key="stand">Stand up <kbd>E</kbd></button></footer></div>`;
+    <footer class="task"><button data-act="all-away" data-key="all-away" aria-label="Show the desktop">${ICONS.flame}</button>${Object.keys(APPS).filter(only).map((id) => { const w = ui.win.find((x) => x.app === id); return `<button data-act="task" data-id="${id}" data-key="task-${id}" class="${w ? 'open' : ''}" aria-pressed="${w === first && !!w}" aria-label="${APPS[id].name}" title="${APPS[id].name}">${ICONS[id]}${id === 'mail' && mail ? `<em>${mail}</em>` : ''}</button>`; }).join('')}
+    <span class="gap"></span>${state.free ? '' : `<b>${k.money(state.cash)}</b>`}<b class="osclock"></b><button class="stand" data-act="away" data-key="stand">Stand up <kbd>E</kbd></button></footer></div>`;
 }
 
 // Moving a window touches only its own box, so nothing is drawn again until something changes.
