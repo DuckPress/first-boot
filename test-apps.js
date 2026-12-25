@@ -6,7 +6,10 @@ import { PARTS } from './src/parts.js';
 import { TREE } from './src/tree.js';
 import { FITTINGS } from './src/fittings.js';
 import * as R from './src/rules.js';
-import { appHtml, DESK, treeMap } from './src/apps.js';
+import { appHtml, DESK, treeMap, achievements } from './src/apps.js';
+import { solderHtml } from './src/solder.js';
+import { keymatHtml } from './src/keymat.js';
+import * as KB from './src/keyboards.js';
 import * as D from './src/computer.js';
 import { clientHtml, freshClient, deskOf } from './src/client.js';
 
@@ -66,7 +69,8 @@ for (let i = 0; i < 24; i++) {
   Object.assign(ui.shop, { find: '', page: 'basket' }); look(appHtml.web(k), 'basket');
   ui.site = 'school'; for (const id of Object.keys(TREE)) { ui.node = id; look(appHtml.web(k), id); }
   for (const id of Object.keys(FITTINGS)) { ui.planAt = id; look(appHtml.plan(k), id); }
-  ui.shelfAt = 'pika60-1-'; look(appHtml.stock(k), 'shelf');
+  ui.shelfAt = 'pika60-1-'; look(appHtml.stock(k), 'shelf'); look(achievements(k), 'achievements');
+  s.items.push({ id: 'pika60', used: true, broken: true, keep: 7 }); ui.shelfAt = i % 2 ? 'pika60-1-1-7' : 'pika60-1--7'; const theirs = appHtml.stock(k); look(theirs, "a customer's part"); assert(theirs.includes('Not yours to sell') && !theirs.includes('data-act="sell"'));
 }
 
 // Free build: a PC put together from nothing, part by part, with both cards drawn at every step.
@@ -87,15 +91,26 @@ for (let i = 0; i < 24; i++) {
 const { at } = treeMap();
 assert.equal(new Set(Object.values(at).map((p) => `${p.x} ${p.y}`)).size, Object.keys(TREE).length, 'two upgrades sit on top of each other');
 
+// The keyboard mat: every tab, for every size and with everything chosen once, with and without an order.
+for (const tab of ['size', 'case', 'mount', 'plate', 'switch', 'caps', 'colour', 'mods']) for (const id of Object.keys(tab === 'mods' ? KB.MODS : KB.PARTS_OF[tab])) {
+  const kb = { ...KB.plainBoard(), ...(tab === 'mods' ? { mods: [id] } : { [tab]: id }) }; const html = keymatHtml({ mat: { kb, tab, note: '' }, want: id.length % 2 ? { sizes: ['k65'], sound: 'deep', feel: 'smooth', colour: 'milk' } : null, money: (n) => `$${n}`, free: id.length % 3 === 0 }); look(html, `keyboard mat, ${tab} ${id}`);
+  assert.equal(html.split('class="cap"').length - 1, KB.keysOf(kb.size).keys.length); if (id !== 'dome') assert(html.includes(`data-id="${id}"`)); else assert(!html.includes('data-id="dome"'), 'office rubber is for sale');
+}
+{ // The soldering mat, with every kind of capacitor on it, before and after.
+  const item = { id: 'pika60', broken: true, caps: ['plain', 'dusty', 'scuffed', 'new', ...R.BAD_CAPS] }; const s = R.newGame(rng); const html = solderHtml(item); look(html, 'mat'); assert.equal(new Set(html.match(/aria-label="[^"]*"/g).map((l) => l.replace(/\d+/, ''))).size, 7, 'two kinds sound the same');
+  assert(!/\b(bad|broken|faulty|fine)\b/i.test(html), 'the mat gives the answer away'); for (const i of [4, 5, 6]) R.solder(s, item, i); look(solderHtml(item, 'Done.'), 'mended mat');
+}
+
 // The customers' PCs, for every kind of job and everything their screens can show.
+const filesBack = Array.from({ length: 80 }, (_, i) => i % 2 === 0);
 for (const type of R.JOB_TYPES) {
   for (const shows of ['dark', 'nosignal', 'post', 'nodisk', 'logo', 'desk']) {
-    for (const app of ['', 'sieve', 'mark', 'system']) {
-      const job = R.makeJob({ ...R.newGame(rng), xp: R.LEVELS.at(-1) }, type, rng);
+    for (const app of ['', 'sieve', 'mark', 'system', 'rescue', 'tuner']) {
+      const state = { ...R.newGame(rng), xp: R.LEVELS.at(-1) }; state.fit.owned.push('tuner'); const job = R.makeJob(state, type, rng); if (type === 'rescue') job.pc.parts.ssd = { id: 'dash500', used: false, broken: false, screws: [true], files: filesBack.pop() };
       if (shows === 'desk' && !R.pressPower(job.pc).ok) continue;
       if (job.pc.virus) R.scanFiles(job.pc, rng);
       if (app === 'mark') job.pc.score = 3000;
-      for (const stage of ['idle', 'run', 'found', 'done']) look(clientHtml({ job, seconds: 2, busy: false, cl: { ...freshClient(), shows, app, stage, ads: [0, 1, 4], picks: [1] } }), `${type} ${shows} ${app}`);
+      for (const stage of ['idle', 'run', 'found', 'done']) look(clientHtml({ state, job, seconds: 2, busy: false, cl: { ...freshClient(), shows, app, stage, ads: [0, 1, 4], picks: [1] } }), `${type} ${shows} ${app}`);
     }
   }
 }

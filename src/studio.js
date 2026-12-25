@@ -9,8 +9,8 @@ export function createStudio(renderer, reflections) {
   const key = new THREE.DirectionalLight(0xfff4e4, 1.25); key.position.set(-3, 5, 6); scene.add(key);
   const rim = new THREE.DirectionalLight(0xd8ecff, 0.7); rim.position.set(5, 2, -2); scene.add(rim);
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 200);
-  const pcView = createPcView(scene, { still: true });
-  const album = new Map();
+  const pcView = createPcView(scene, { still: true, desk: false });
+  const album = new Map(); const pcs = new WeakMap(); // PCs are remembered by the advert or stand they belong to, because names repeat
 
   // Draws on the game's own canvas and copies the corner it used. The next frame paints over it before anyone sees.
   function snap(what, cam, w, h, paper = 0) {
@@ -43,11 +43,11 @@ export function createStudio(renderer, reflections) {
     }
     return album.get(id);
   }
-  function photoPc(name, pc, w = 260, h = 220) {
-    if (!album.has(name)) {
-      pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); album.set(name, snap(scene, camera, w, h, 0xcfc4b2)); pcView.set(null);
+  function photoPc(owner, pc, w = 260, h = 220) {
+    if (!pcs.has(owner)) {
+      pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); pcs.set(owner, snap(scene, camera, w, h, 0xcfc4b2)); pcView.set(null);
     }
-    return album.get(name);
+    return pcs.get(owner);
   }
   return { photo, photoPc, snap };
 }

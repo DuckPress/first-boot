@@ -14,7 +14,7 @@ const PLAYERS = {
   average: { slow: 1.6, think: 35, slip: 0.22, wrong: 0.12, spare: 250 },
   new: { slow: 2.6, think: 85, slip: 0.4, wrong: 0.28, spare: 350 },
 };
-const SECONDS = { screw: 1.7, part: 2.4, slot: 2.6, cable: 1.9, tie: 2, dust: 1.1, paste: 2.4, fill: 2, drain: 2 };
+const SECONDS = { screw: 1.7, part: 2.4, slot: 2.6, cable: 1.9, tie: 2, dust: 1.1, paste: 2.4, fill: 2, drain: 2, solder: 4, tune: 45, keys: 60, pick: 1.8, route: 1.8, untie: 1.8 }; // the rescue rig moves the clock by itself
 const SKILLS = ['ear', 'charm', 'word', 'trade', 'eye', 'neat', 'patience', 'salvage', 'bulk', 'prep', 'restorer', 'stylist'];
 
 function game(kind, seed) {
@@ -76,7 +76,7 @@ function game(kind, seed) {
   function improve() {
     for (const id of SKILLS) if (R.skillPoints(s) > 0) R.upgrade(s, id);
     for (const id of Object.keys(TREE)) if (TREE[id].price && s.cash > TREE[id].price + who.spare) R.upgrade(s, id);
-    for (const id of ['bench2', 'window', 'cream', 'lino', 'globes', 'concrete', 'panels', 'oak', 'slate', 'annex']) if (!R.hasFitting(s, id) && s.cash > FITTINGS[id].price + who.spare * 2) { R.fitOut(s, id); break; }
+    for (const id of ['keymat', 'bench2', 'solder', 'window', 'rig', 'tuner', 'cream', 'lino', 'globes', 'concrete', 'panels', 'oak', 'slate', 'annex']) if (!R.hasFitting(s, id) && s.cash > FITTINGS[id].price + who.spare * 2) { R.fitOut(s, id); break; }
   }
   const mark = () => { R.award(s); for (let l = 1; l <= R.levelOf(s); l++) log.level[l] ??= s.day; for (let r = 0; r <= R.rankOf(s); r++) log.rank[r] ??= s.day; };
 

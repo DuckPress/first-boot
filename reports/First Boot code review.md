@@ -2,7 +2,7 @@
 
 Reviewed on 25 December 2026, after the detailed-parts update. Nothing in the code was changed by this review.
 
-**Update, same day:** version control is started, and findings 1 to 10, 12 and 13 are fixed, each marked below. Findings 11 and 14 to 18 are still open. Line numbers point to the code as reviewed, which is the first commit.
+**Update, same day:** version control is started, and findings 1 to 13 are fixed, each marked below. Findings 14 to 18 are still open. Line numbers point to the code as reviewed, which is the first commit.
 
 **What this repo does:** First Boot is a first-person PC repair game that runs in a web browser. The rules, the 3D view and the screens are plain JavaScript. The only library shipped with the game is three.js, which draws the 3D. The game saves in the player's own browser, and there is no server.
 
@@ -15,7 +15,7 @@ Every problem below was proven with a real case, by running the game's own rules
 | Group | Findings | Meaning |
 |---|---|---|
 | Must fix (all fixed) | 1 to 3 | Players can cheat, or you or a player can lose work |
-| Should fix (4 to 10 fixed) | 4 to 11 | Wrong or confusing in normal play, or risky without a test |
+| Should fix (all fixed) | 4 to 11 | Wrong or confusing in normal play, or risky without a test |
 | Nice to have | 12 to 18 | Small gains and tidying |
 
 ## Must fix
@@ -93,6 +93,7 @@ Every problem below was proven with a real case, by running the game's own rules
     - **If we skip it:** A few players will meet a repair that looks right and is wrong.
 
 11. **Two used PCs have the same name on the bench** (`src/rules.js:727`)
+   - **Status:** Fixed. The button shows whose PC it was, for example "PC from Jin".
     - **What this is:** Buttons at the top of the job card switch between the PCs in the shop.
     - **Problem:** Every PC you buy is called "Your own". With two of them, both buttons read the same.
     - **Fix:** Use the seller's name, for example "Jin's old PC".

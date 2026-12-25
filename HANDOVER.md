@@ -24,7 +24,7 @@ The folder is `Desktop\PC Workshop` (the old name). It is a local git repository
 |---|---|
 | `npm run build` | Bundles `src/` into `game.js`. **Do this after every change to `src/`**, because the page loads `game.js` |
 | `npm test` | All the tests, one after another, about 25 seconds |
-| `node test.js 1/4` to `4/4`, `node test-view.js`, `node test-apps.js` | The same tests in parts. Run all six at once: about 5 seconds |
+| `node test.js 1/4` to `4/4`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js` | The same tests in parts. Run all seven at once |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
@@ -44,13 +44,18 @@ Browser testing tips:
 | `src/parts.js`, `style.js`, `tree.js`, `fittings.js`, `goals.js`, `days.js`, `people.js` | Data: parts, themes and lights, upgrades, shop fittings, ranks and the ending, special days, and every word the game says |
 | `src/main.js` | Ties it together: saves, clock, buttons (`ACTIONS`), the bench panels, dialogs, the end of the day |
 | `src/computer.js`, `apps.js`, `icons.js` | The shop computer: windows, every app and site, icons |
-| `src/client.js`, `framemark.js` | The customers' PCs: start-up, desktops, virus scan, benchmark flight |
+| `src/client.js`, `framemark.js` | The customers' PCs: start-up, desktops, virus scan, benchmark flight, copying files back, the tuner |
+| `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
+| `src/cables.js` | Which way each power cable runs, and how neat that is |
+| `src/keyboards.js`, `keymat.js` | What keyboards are made of, where the keys are and how they sound; the mat where they are built |
+| `src/deskware.js` | Keyboards, mice and headphones in 3D |
+| `src/solder.js` | The soldering mat with its capacitors |
 | `src/freebuild.js` | The two cards used in free build mode |
 | `src/scene.js` | Camera, walking, mouse, the drawing loop, photos |
 | `src/room.js` | The workshop, the shop next door, daylight and lamps |
 | `src/pcview.js`, `models.js` | Draws one PC with its click spots; the shape of every part |
 | `src/hands.js`, `handshape.js`, `visitor.js` | The player's hands; the people |
-| `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading and soft shadows; wear and relief; painted textures; part photos |
+| `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading, sunbeams and soft shadows; wear and relief; painted textures; part photos |
 | `src/sound.js` | Every sound and the music |
 | `index.html`, `desktop.css` | The page and its styles |
 | `robot.js`, `pacing.js` | A robot that can finish any job; whole-game pacing |
@@ -58,6 +63,14 @@ Browser testing tips:
 ### How it fits together
 - `R.targets(pc, mode, held)` lists what can be done now, and `R.act(...)` does it. The 3D view, the keyboard and the robot all use the same two functions.
 - The screen is redrawn from `state` by `render()`. App pages are functions that return HTML text, so tests can draw them without a browser.
+- A job type with `gear` in `JOBS` only comes to shops that own that piece of gear (`FITTINGS`, kind `gear`), and the first one arrives when it is bought. `openJobs()` is the one place that decides. `keep` marks a part that stays the customer's: it cannot be sold, even while it lies in the stock.
+- Sizes: a part without a `size` is ATX. A smaller case has a `room` (top, bottom and front), and `layoutOf(pc)` works out every position from it. Never write a position in a PC straight into the drawing code. `test-view.js sizes` fails when a part sticks out of any case.
+- Sunbeams are worked out in `effects.js` from the sun's shadow map, in high quality only, and skipped at night and in rain.
+- Things for the desk are parts like any other, in the slots of `DESK_SLOTS`, which need no PC. The `desk` and `keys` jobs have no PC at all, so never assume that a job has a case, a processor or a board.
+- A keyboard is a `kb` object of choices. `voice(kb)` turns it into numbers, and `sound.key()` plays them, so the ticket, the words and the sound always agree. `state.desk` is the shop's own keyboard, heard whenever something is typed.
+- Sockets are E1, V2, K1 and F3 (workstations, which need a `wide` cooler). A processor with `graphics` runs without a card: ask `canDraw(pc)`, never `pc.parts.gpu`.
+- `pc.routes` holds the way of each power cable, and `pc.tidy` whether they are tied. A tied PC without routes counts as perfect, so older saves still work. `neatness()` feeds the temperature, the style score and a small extra when a job goes back.
+- Achievements are `GOALS` in `goals.js`. The pause menu and the newspaper both draw them with `achievements()` in `apps.js`.
 - All money goes through `pay()` in `rules.js`, so the bank app always adds up. Never change `state.cash` directly.
 - `upgradeSave()` opens older saves. A new field in `state` needs a default in `newGame()` or `newName()`. Fields that can be `null` must also be listed in `fromFile()`.
 - Text goes straight into the page. `fromFile()` refuses any shop file containing `<`, `>`, `"` or a backtick, so game text must never contain them.
@@ -77,9 +90,9 @@ Browser testing tips:
 
 ## Where things stand
 
-Everything described here is built and all tests pass: 91 parts, 20 kinds of job, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
+Everything described here is built and all tests pass: 158 parts in three sizes (ATX, mATX and ITX) and four sockets, custom keyboards, 27 kinds of job (four of them need gear: soldering, file rescue, tuning and keyboards), 24 achievements, cable management, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
 
-**Pacing, from simulated players:** the ending comes after about 2.4 hours for a quick player, 4.3 for an average one and 7.5 for a new one. Those hours rest on guessed move times. See `reports/Pacing report.md`.
+**Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.4 for an average one and 7.0 for a new one. Those hours rest on guessed move times. `reports/Pacing report.md` has the details from before the gear was added.
 
 **Never checked:**
 - A real person playing from day 1 to the ending. This is the biggest gap
@@ -90,17 +103,24 @@ Everything described here is built and all tests pass: 91 parts, 20 kinds of job
 - In a browser: the heatwave, storm, sale and school days. Their rules are tested. The power cut was played, and market day was only seen as a label
 - Trademark checks. Only quick web searches were done
 
+## Agreed with the user, not built yet
+
+The user asked for more parts, in stages they can play one by one. Stage 1 (sizes) is done. The research is in `reports/Small PC builds and water loops.md`.
+
+- **Stage 2, new kinds of parts:** expansion cards (wireless, sound, capture; ITX boards have no slot to spare), a second drive with its own bay and cable, and a small screen inside the case.
+- **Stage 3, water loops from separate parts:** pump, tank, radiators, blocks, fittings and tube. The Tidepool kit stays as the simple way in, and older saves need it. Only the strict real rules should block a player: the tank feeds the pump, fittings match the tube, and copper never meets aluminium.
+- **Stage 4, bending hard tube:** a minigame, optional because soft tube just plugs in. Hard tube looks better and pays more. No random failures, graded results, and one button to repeat a good bend.
+
 ## Ideas not started
 
 1. Small stories for the eight regulars, told over several visits
 2. Comfort settings: larger text, changeable keys, help for colour-blind players on light jobs
-3. Overclocking
-4. More detailed people and furniture
-5. An itch.io page. The user would have to create the account
+3. More detailed people and furniture
+4. An itch.io page. The user would have to create the account
 
-`reports/First Boot code review.md` still has findings 11 and 14 to 18 open. All are small tidying jobs.
+`reports/First Boot code review.md` still has findings 14 to 18 open. All are small tidying jobs.
 
-Avoid adding more parts, more apps or multiplayer: the first two are ahead of the rest of the game, and the third does not suit it.
+Avoid more apps and multiplayer: the first are ahead of the rest of the game, and the second does not suit it.
 
 ## Other files
 

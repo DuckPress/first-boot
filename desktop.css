@@ -76,3 +76,17 @@ dialog.photo { max-width: min(900px, 94vw); } dialog.photo img { display: block;
 
 /* ---------- Special days ---------- */
 .event { background: var(--sun); color: #1d2529; font-weight: 700; border-radius: 5px; padding: 1px 9px; }
+
+/* ---------- Gear and achievements ---------- */
+.tray .gear { width: 100%; margin: -2px 0 10px; background: #fff8e2; border-color: #c9951a; font-weight: 600; }
+dialog.solder { width: 470px; } .mat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px; border-radius: 8px; background: #1f5a3c repeating-linear-gradient(90deg, #0000 0 26px, #ffffff0d 26px 28px); }
+.mat button { padding: 4px; border: 2px solid #0000; background: none; opacity: 1; } .mat button:hover:not(:disabled) { background: #fff2; border-color: #ffc83d; } .mat svg { display: block; width: 100%; }
+.cbody.tuner > div { display: flex; align-items: center; gap: 22px; } .cbody.tuner b { font-size: 60px; min-width: 170px; font-variant-numeric: tabular-nums; } .cbody.tuner button { width: 64px; height: 64px; font-size: 32px; }
+dialog.awards { max-width: min(760px, 94vw); width: 760px; }
+
+/* ---------- The keyboard mat ---------- */
+dialog.keymat { width: min(980px, 96vw); max-width: none; max-height: 94vh; padding: 16px 22px; } .kmat header { display: flex; align-items: baseline; gap: 18px; } .kmat p { margin: 4px 0; } .board { display: block; width: 100%; max-height: 32vh; margin: 6px 0; padding: 10px; box-sizing: border-box; border-radius: 8px; background: #2f6b5c repeating-linear-gradient(0deg, #0000 0 23px, #ffffff0a 23px 24px); user-select: none; }
+.cap { cursor: pointer; } .cap text { font-family: system-ui, sans-serif; font-weight: 600; pointer-events: none; } .cap > g { transition: transform .05s; } .cap.down > g { transform: translateY(3px) scale(.96); }
+.ear { min-height: 24px; } .kmat nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; } .kmat nav button { min-height: 34px; padding: 3px 12px; } .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; min-height: 150px; align-content: start; } .picks button { position: relative; text-align: left; padding: 7px 10px; line-height: 1.25; } .picks b, .picks small { display: block; } .picks small { color: inherit; opacity: .8; } .picks em { position: absolute; right: 9px; top: 7px; font-style: normal; font-size: 12.5px; opacity: .85; } .picks i { display: flex; margin-bottom: 4px; } .picks s { flex: 1; height: 12px; }
+.wants { display: flex; flex-wrap: wrap; gap: 0 22px; } .wants i { font-style: normal; line-height: 15px; text-align: center; color: #1f4fa8; } .kmat footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; } .kmat footer span { color: var(--soft); }
+@media (prefers-reduced-motion: reduce) { .cap > g { transition: none; } }

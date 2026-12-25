@@ -7,6 +7,8 @@ import { FITTINGS, LOOKS } from './src/fittings.js';
 import { DAYS, SCHOOL } from './src/days.js';
 import * as R from './src/rules.js';
 import { robot as play } from './robot.js';
+import { ROUTED, HOLES, holesOf, routeOf, bestRoute, neatness } from './src/cables.js';
+import * as KB from './src/keyboards.js';
 import { THEMES, styleScore, lighting } from './src/style.js';
 import { RANKS, GOALS, FINALE } from './src/goals.js';
 
@@ -29,7 +31,7 @@ for (const xp of R.LEVELS.filter((_, i) => i % shares === share - 1)) {
       if (job.type === type) same++;
       const start = R.boot(job.pc);
       if (job.type === 'diagnose') lights.add(start.light);
-      if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix'].includes(job.type), job.type);
+      if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys'].includes(job.type), job.type);
       assert(!/[{}]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
       if (start.ok) R.pressPower(job.pc);
       assert(R.checklist(job).some((c) => c.must && !c.ok), `${job.type} arrives already finished`);
@@ -104,6 +106,20 @@ for (const type of ['virus', 'replace', 'diagnose', 'double']) {
   parts.gpu = { ...parts.gpu, id: 'tiger95' }; parts.ram2 = parts.ram1; delete parts.ram1; job.before = { ...job.before, ram2: undefined };
   assert.equal(R.missingParts(job), 0);
   parts.gpu.broken = true; assert.equal(R.missingParts(job), PARTS[job.before.gpu].price, 'a dead card passed for a good one');
+}
+
+// Giving up a build hands back every part you bought. In a customer's PC, new parts are lost, and the game can say which.
+for (const type of ['build', 'replace']) {
+  const state = stateAt(TOP); const job = R.makeJob(state, type, rng); state.inbox.push(job); assert.deepEqual(R.leftInside(job), [], 'an untouched PC holds something of yours'); R.accept(state, job.id); robot(state, job);
+  const parts = Object.values(job.pc.parts).map((p) => p.id).sort(); state.items = []; assert.equal(R.leftInside(job).length, type === 'build' ? 0 : 1);
+  R.giveUp(state, job); assert.deepEqual(state.items.map((i) => i.id).sort(), type === 'build' ? parts : []); assert(state.items.every((i) => !i.screws && !i.used));
+}
+
+// Lights and cable sets belong to the customer too, and taking a dark strip out does not mend it.
+{
+  const state = stateAt(TOP); let job; do job = R.makeJob(state, 'lights', rng); while (job.type !== 'lights' || job.pc.cables['led-strip2']);
+  robot(state, job); assert(R.checklist(job).every((c) => c.ok)); const strip = job.pc.parts.strip2; delete job.pc.parts.strip2;
+  assert(R.checklist(job).some((c) => c.must && !c.ok), 'a light strip was stolen'); job.pc.parts.strip3 = strip; job.pc.cables['led-strip3'] = true; assert(R.checklist(job).every((c) => c.ok), 'a strip may be moved');
 }
 
 // The shop filter only offers strips the board has a plug for.
@@ -232,6 +248,11 @@ for (let i = 0, low = 0; i < 6000; i++) {
     s.rep = 5; const [x] = s.callers; x.job.rush = undefined; s.time = x.at; R.atCounter(s); s.time = x.until; const mail = s.inbox.length; const seen = R.atCounter(s);
     assert.deepEqual([seen.wrote, seen.left, s.rep, s.inbox.length, s.inbox.at(-1)], [x.job.name, undefined, 5, mail + 1, x.job]);
   }
+  { // Somebody in a hurry does not promise an email that never comes.
+    const s = stateAt(100); while (s.jobs.length < R.maxJobs(s)) { const j = R.makeJob(s, 'dust', rng); s.inbox.push(j); R.accept(s, j.id); }
+    let j; do j = R.makeJob(s, 'virus', rng, true, true); while (!j.rush); s.callers = [{ at: 560, came: false, job: j }]; s.time = 560; R.atCounter(s); s.time = s.callers[0].until;
+    const seen = R.atCounter(s); assert.deepEqual([seen.gone, seen.wrote, s.inbox.length], [j.name, undefined, 0]);
+  }
   const calm = R.newGame(rng, true); calm.time = calm.callers[0].at; R.atCounter(calm); calm.time += 5000; assert(R.atCounter(calm).caller);
   while (calm.jobs.length < R.maxJobs(calm)) { const j = R.makeJob(calm, 'dust', rng); calm.inbox.push(j); R.accept(calm, j.id); }
   const n = calm.inbox.length; assert.notEqual(R.takeCaller(calm), ''); assert.deepEqual([calm.inbox.length, !!R.atCounter(calm).caller], [n, true]);
@@ -245,6 +266,9 @@ for (let i = 0, low = 0; i < 6000; i++) {
   state.tally.served = 1; assert.deepEqual(R.award(state), ['first']); assert.deepEqual([state.cash, state.rep], [50, 3]); assert.deepEqual(R.award(state), [], 'paid twice');
   state.rep = RANKS.at(-1).at; assert.equal(R.rankOf(state), RANKS.length - 1); assert.equal(R.appeal(state), dull + RANKS.length - 1);
   const old = JSON.parse(JSON.stringify(stateAt(R.LEVELS[4], { ratings: [5, 5, 4, 1, 5] }))); for (const k of ['callers', 'pickups', 'goals', 'finale', 'rep', 'tally']) delete old[k];
+  { // Shops and shop files from before there was gear have fewer things counted.
+    const s = JSON.parse(R.toFile(stateAt(100))); for (const k of ['mend', 'rescue', 'tune']) delete s.shop.tally[k]; s.shop.tally.served = 7; const { tally } = R.fromFile(JSON.stringify(s)); assert.deepEqual([tally.served, tally.mend, tally.rescue, tally.tune], [7, 0, 0, 0]);
+  }
   const open = R.upgradeSave(old); assert.deepEqual([open.rep, open.tally.served, open.callers, open.finale], [3, 5, [], 0]);
   const job = R.makeJob(open, 'virus', rng); open.inbox.push(job); R.accept(open, job.id); R.giveUp(open, job); assert.equal(open.rep, 0);
 }
@@ -257,7 +281,10 @@ for (let run = 0; run < 25; run++) {
     R.endDay(state, rng); assert.equal(his()?.job.finale, n); R.endDay(state, rng); assert.equal(his().job.finale, n, 'R. gave up');
     state.time = his().at; const { caller } = R.atCounter(state); assert.equal(caller.job.name, 'R.'); state.time += 400; assert.equal(R.atCounter(state).caller, caller, 'R. left');
     assert.equal(R.takeCaller(state), ''); if (n > 1) state.rep = 0; R.endDay(state, rng); assert(!his(), 'R. came twice at once');
-    robot(state, caller.job); R.finish(state, caller.job); state.callers = []; state.time += 5; const d = R.handOver(state, R.atCounter(state).pickup); assert.deepEqual([d.finale, state.finale], [n, n]);
+    robot(state, caller.job); R.finish(state, caller.job);
+    // Going home before he is back must not skip what he has to say.
+    R.endDay(state, rng); assert.equal(state.finale, n - 1, 'the ending happened behind a locked door'); assert(!his(), 'R. is here twice');
+    state.callers = []; state.time += 5; const d = R.handOver(state, R.atCounter(state).pickup); assert.deepEqual([d.finale, state.finale], [n, n]);
   }
   assert(PARTS[state.keepsake].type === 'case'); R.endDay(state, rng); assert(!his(), 'R. came back after the end');
 }
@@ -353,6 +380,90 @@ for (const late of [false, true]) {
   assert.equal(R.showPlaces(s), 2); assert.equal(R.fitOut(s, 'annex'), ''); assert.deepEqual([R.maxJobs(s) - jobs, R.rentOf(s) - rent, R.showPlaces(s)], [2, 400, 6]);
 }
 
+// Cables: each can run through any hole the case has, the nearest hides it, and neat work is cooler, prettier and paid for.
+{
+  const state = stateAt(TOP); const base = (box) => { const pc = R.withParts(R.randomPc(1, rng), { case: box, board: 'slate', cpu: 'ember3', ram1: 'swift16', ram2: null, gpu: 'pika60', psu: 'brick750', cooler: 'tower' }); return Object.assign(pc, { tidy: false, routes: undefined, panel: { on: false, screws: [false, false] } }); };
+  const find = (pc, held, want) => R.targets(pc, 'cable', held).find(want); const run = (pc, c, hole) => R.act(state, pc, find(pc, { cable: c }, (t) => t.kind === 'route' && (Object.keys(HOLES)[t.i] || 'loose') === hole));
+  const tie = (pc) => R.act(state, pc, find(pc, null, (t) => t.kind === 'tie'));
+  for (const box of ['crate', 'gust']) {
+    const pc = base(box); const loose = { heat: R.temperature(pc), style: styleScore(pc, { theme: 'snow' }, true).tidy }; assert.equal(neatness(pc), 0); assert.equal(holesOf(pc).length, box === 'crate' ? 2 : 3);
+    tie(pc); const tied = neatness(pc); assert(tied > 0 && tied < 0.5, 'tying a mess makes it neat'); assert.deepEqual(R.targets(pc, 'cable').map((t) => t.kind), ['untie']); R.act(state, pc, R.targets(pc, 'cable')[0]); assert.equal(neatness(pc), 0);
+    let last = 0; for (const c of ROUTED) { run(pc, c, bestRoute(pc, c)); assert(neatness(pc) > last && neatness(pc) < 1); last = neatness(pc); }
+    const { gpu } = pc.routes; run(pc, 'gpu', 'upper'); assert(neatness(pc) < last, 'the long way round is as good'); run(pc, 'gpu', 'loose'); assert.equal(routeOf(pc, 'gpu'), 'loose'); run(pc, 'gpu', gpu);
+    tie(pc); assert.equal(neatness(pc), 1); assert.deepEqual(R.targets(pc, 'cable'), []); assert(R.temperature(pc) < loose.heat); assert.equal(styleScore(pc, { theme: 'snow' }, true).tidy, loose.style + 5);
+    // Taking the graphics card out disturbs its own cable, and no other.
+    for (let t; pc.parts.gpu && (t = R.targets(pc, 'remove').find((x) => x.slot === 'gpu'));) R.act(state, pc, t); assert.deepEqual([pc.tidy, pc.cables.gpu, routeOf(pc, 'main'), routeOf(pc, 'cpu')], [false, undefined, bestRoute(pc, 'main'), bestRoute(pc, 'cpu')]);
+  }
+  const old = base('gust'); old.tidy = true; assert.equal(neatness(old), 1, 'a PC from before cables could be moved is a mess');
+  const extra = (messy) => { let j; do j = R.makeJob(state, 'virus', rng); while (j.messy !== messy); state.inbox.push(j); R.accept(state, j.id); robot(state, j); const { neat, due, pay, tip } = R.finish(state, j); assert.equal(due, pay + tip + neat); return neat; };
+  const before = state.tally.neat; assert(extra(true) > 0); assert.equal(extra(false), 0, 'paid for cables that were neat already'); assert.equal(state.tally.neat, before + 1);
+}
+
+// Sockets and kinds of processor: chips only go where they belong, the largest need a cooler that covers them, and some need no graphics card.
+{
+  const make = (plan) => { for (let i = 0; i < 60; i++) { const pc = R.withParts(R.randomPc(1, rng), { case: 'gust', psu: 'brick1200', ram1: 'flux16', ram2: null, gpu: 'lynx70', fan1: 'gale', fan2: 'gale', fan3: null, strip1: null, ...plan }); if (pc) return pc; } return null; };
+  const sockets = [...new Set(Object.values(PARTS).filter((p) => p.type === 'cpu').map((p) => p.socket))]; assert.deepEqual(sockets.sort(), ['E1', 'F3', 'K1', 'V2']); for (const s of sockets) assert(Object.values(PARTS).some((p) => p.type === 'board' && p.socket === s), `no board for ${s}`);
+  assert(Object.values(PARTS).every((p) => p.type !== 'cpu' || p.cores > 0));
+  assert(make({ board: 'perch', cpu: 'kestrel7c', cooler: 'tower' })); assert.equal(make({ board: 'perch', cpu: 'volt5', cooler: 'tower' }), null, 'a chip in the wrong socket');
+  assert(make({ board: 'bastion', cpu: 'forge16', cooler: 'glacier' })); assert.equal(make({ board: 'bastion', cpu: 'forge16', cooler: 'tower' }), null, 'a small cooler on a huge chip');
+  const office = make({ board: 'perchm', cpu: 'kestrel5g', cooler: 'tower', gpu: null }); assert(office && R.pressPower(office).ok && R.faultCount(office) === 0); assert(R.benchmark(office) > 0 && Number.isFinite(R.noise(office)) && R.temperature(office) > 24 && R.benchmark(office) < R.benchmark(make({ board: 'perchm', cpu: 'kestrel5g', cooler: 'tower' })));
+  assert.equal(make({ board: 'perchm', cpu: 'kestrel5', cooler: 'tower', gpu: null }), null, 'a picture from nowhere');
+}
+
+// Keyboards: every choice changes something you can hear, every order can be built, and what you build is worth what it cost.
+{
+  const base = { size: 'k65', case: 'aluminium', mount: 'tray', plate: 'steel', switch: 'custard', caps: 'thin', colour: 'milk', mods: [] }; const v = KB.voice(base);
+  for (const [key, list] of Object.entries(KB.PARTS_OF)) for (const id of Object.keys(list)) { const kb = { ...base, [key]: id }; const x = KB.voice(kb); for (const n of [x.pitch, x.loud, x.clean]) assert(n >= 0 && n <= 100); assert(KB.costOf(kb) > 20 && KB.heard(kb)); if (!['size', 'colour'].includes(key) && id !== base[key]) assert.notDeepEqual(x, v, `${key} ${id} cannot be heard`); }
+  for (const m of Object.keys(KB.MODS)) assert.notDeepEqual(KB.voice({ ...base, mods: [m] }), v, `${m} does nothing`);
+  assert.deepEqual(Object.fromEntries(['full', 'tkl', 'k75', 'k65', 'k60'].map((s) => [s, KB.keysOf(s).keys.length])), { full: 104, tkl: 87, k75: 84, k65: 68, k60: 61 });
+  for (const s of Object.keys(KB.SIZES)) { const { keys } = KB.keysOf(s); const codes = keys.map((k) => k.code).filter((c) => c !== 'Space'); assert.equal(new Set(codes).size, codes.length, `${s} has a key twice`); for (const l of 'QWERTYUIOPASDFGHJKLZXCVBNM') assert(codes.includes(`Key${l}`), `${s} has no ${l}`); }
+  const state = stateAt(TOP, { cash: 1000 }); state.fit.owned.push('keymat'); const job = R.makeJob(state, 'keys', rng); state.inbox.push(job); R.accept(state, job.id); const { cash } = state;
+  assert(R.checklist(job).every((c) => !c.ok)); assert.equal(R.buildKeyboard(state, KB.plainBoard()), ''); assert.equal(state.cash, cash - KB.costOf(KB.plainBoard())); assert(R.sellPrice(state, state.items[0]) < KB.costOf(KB.plainBoard()), 'building and selling makes money');
+  robot(state, job); assert.equal(R.finish(state, job).stars, 5); assert.equal(state.tally.keys, 1); state.cash = -480; assert.notEqual(R.buildKeyboard(state, KB.plainBoard()), '');
+  const again = R.fromFile(R.toFile({ ...state, cash: 0 })); assert.deepEqual(again.items, JSON.parse(JSON.stringify(state.items)));
+  for (let i = 0; i < 60; i++) { const j = R.makeJob(stateAt(R.LEVELS[1 + (i % 9)]), i % 2 ? 'desk' : 'keys', rng); if (['desk', 'keys'].includes(j.type)) assert(!j.inPerson && !j.messy); }
+}
+
+// Gear: nobody brings a job the shop has no gear for, and buying it brings the first one at once.
+{
+  const kinds = { solder: 'mend', rig: 'rescue', tuner: 'tune', keymat: 'keys' }; const s = stateAt(TOP, { cash: 50000 }); const met = () => { const seen = new Set(); for (let d = 0; d < 80; d++) { R.endDay(s, rng); s.jobs = []; for (const j of [...s.inbox, ...s.callers.map((c) => c.job)]) seen.add(j.type); } return seen; };
+  const before = met(); for (const type of Object.values(kinds)) assert(!before.has(type), `${type} came to a shop without the gear`);
+  for (const [id, type] of Object.entries(kinds)) { s.cash = 50000; const appeal = R.appeal(s); assert.equal(R.fitOut(s, id, rng), ''); assert.equal(s.inbox.at(-1).type, type); assert.equal(R.appeal(s), appeal); }
+  const after = met(); for (const type of Object.values(kinds)) assert(after.has(type), `${type} never comes`);
+  const free = R.newFree(rng); assert.equal(free.inbox.length, 0); assert(R.canTune(free, free.jobs[0]));
+}
+
+// Mending: the customer's own part has to come back, a healthy capacitor costs money, and none of it can be sold or bought round.
+{
+  const start = () => { const s = stateAt(TOP); let j; do j = R.makeJob(s, 'mend', rng); while (j.goals.mend !== 'gpu'); s.inbox.push(j); R.accept(s, j.id); j.pc.panel = { on: false, screws: [false, false] }; for (let t; !s.items.length && (t = R.targets(j.pc, 'remove').find((x) => x.slot === 'gpu'));) R.act(s, j.pc, t); return [s, j, s.items[0]]; };
+  const [s, job, card] = start(); assert(card.broken && card.keep === job.id && R.isBurnt(card) && card.caps.length === 12);
+  const { cash } = s; const fine = card.caps.findIndex((c) => !R.BAD_CAPS.includes(c)); assert.equal(R.solder(s, card, fine), false); assert.equal(s.cash, cash - R.CAP_PRICE); assert(card.broken);
+  R.sell(s, card); assert.deepEqual([s.items.length, s.cash], [1, cash - R.CAP_PRICE], "a customer's part was sold");
+  const mended = () => R.checklist(job).find((c) => c.text.startsWith('Their own')).ok; const place = (item) => R.act(s, job.pc, R.targets(job.pc, 'install', item).find((t) => t.slot === 'gpu'), item);
+  assert.equal(R.buy(s, [card.id], 'fast'), ''); place(s.items[1]); assert.equal(mended(), false, 'a new card passed for their own'); R.act(s, job.pc, R.targets(job.pc, 'remove').find((t) => t.slot === 'gpu'));
+  card.caps.forEach((c, i) => { if (R.BAD_CAPS.includes(c)) assert.equal(R.solder(s, card, i), true); }); assert.equal(card.broken, false); assert.equal(s.cash < cash, true);
+  place(card); assert.equal(mended(), true); assert.equal(R.missingParts(job), 0);
+  const [s2, job2, card2] = start(); R.giveUp(s2, job2); assert.equal(card2.keep, undefined, 'a part still belongs to somebody who has been paid for it');
+}
+
+// Rescuing: one drive at a time, an hour each, and the files only count on the drive that is in the PC.
+{
+  const s = stateAt(TOP); const [a, b] = [0, 1].map(() => { const j = R.makeJob(s, 'rescue', rng); s.inbox.push(j); R.accept(s, j.id); const old = { ...j.pc.parts.ssd }; delete old.screws; s.items.push(old); j.pc.parts.ssd = { id: old.id, broken: false, used: false, screws: [true] }; return { j, old }; });
+  assert(R.isDeadDrive(a.old)); assert.notEqual(R.restore(s, a.j), ''); assert.equal(R.startRescue(s, a.old), ''); assert.notEqual(R.startRescue(s, b.old), '', 'the rig read two drives at once'); assert.match(R.whyNotRestore(s, a.j), /still reading/);
+  s.time += R.RESCUE_TIME; assert.equal(R.restore(s, a.j), ''); assert(a.j.pc.parts.ssd.files); assert.equal(R.startRescue(s, b.old), ''); R.endDay(s, rng); assert.equal(R.restore(s, b.j), '', 'the rig stopped at closing time');
+  const ok = () => R.checklist(a.j).find((c) => c.text.startsWith('All their files')).ok; assert(ok()); a.j.pc.parts.ssd = { id: a.old.id, broken: false, used: false, screws: [true] }; assert(!ok(), 'the files followed the wrong drive');
+}
+
+// Tuning: faster is hotter, too far crashes the benchmark, and a PC that will not start forgets it, so nobody can get stuck.
+{
+  const s = stateAt(TOP); const job = R.makeJob(s, 'tune', rng); const { pc } = job; s.inbox.push(job); R.accept(s, job.id); robot(s, job); const limit = R.limitOf(pc); assert.equal(pc.tune, limit - 2);
+  const [score, heat, eats] = [R.benchmark(pc), R.temperature(pc), R.load(pc)]; assert(R.setTune(pc, limit)); assert.equal(pc.score, 0, 'an old score counts for a new speed'); assert(R.benchmark(pc) > score && R.temperature(pc) >= heat && R.load(pc) > eats); assert(R.measure(pc)); assert(pc.score > score);
+  R.setTune(pc, limit + 1); assert.equal(R.measure(pc), false); assert.deepEqual([pc.on, pc.verified, pc.score], [false, false, 0]); assert(R.pressPower(pc).ok, 'a crash broke the PC');
+  R.setTune(pc, 99); assert(pc.tune <= R.TUNE_MOST); R.setTune(pc, -5); assert.equal(pc.tune, 0);
+  pc.tune = 5; pc.cables = {}; assert.equal(R.pressPower(pc).ok, false); assert.equal(pc.tune, 0);
+  assert.equal(R.canTune(stateAt(TOP, { fit: { ...s.fit, owned: ['tuner'] } }), { goals: { score: 5000 } }), false, 'tuning would replace a card the customer has paid for');
+}
+
 // Rush jobs: in time pays extra, late loses the extra and a star, too late to accept is refused.
 {
   const rushed = (time) => {
@@ -432,7 +543,7 @@ for (const theme of Object.keys(THEMES)) {
 
 // A loop with a loose ring does not survive the night.
 {
-  const state = stateAt(R.LEVELS[8]); const job = R.makeJob(state, 'loop', rng);
+  const state = stateAt(R.LEVELS[8]); let job; do job = R.makeJob(state, 'loop', rng); while (job.type !== 'loop');
   assert.equal(job.type, 'loop');
   state.inbox.push(job); R.accept(state, job.id); robot(state, job);
   assert.equal(job.pc.coolant.tested, true);
@@ -444,7 +555,7 @@ for (const theme of Object.keys(THEMES)) {
 
 // A part that has left the game takes its PC with it, and nothing else.
 {
-  const state = stateAt(R.LEVELS[4]); R.endDay(state, rng); R.endDay(state, rng);
+  const state = stateAt(R.LEVELS[4]); for (const t of ['dust', 'virus', 'ram']) state.inbox.push(R.makeJob(state, t, rng)); R.endDay(state, rng); state.inbox = state.inbox.filter((j) => j.pc.parts.cpu);
   const [first] = state.inbox; R.accept(state, state.inbox[1].id); const safe = state.inbox.length - 1;
   first.pc.parts.gpu = { id: 'gone', screws: [] }; state.jobs[0].pc.parts.cpu.id = 'gone';
   state.items.push({ id: 'gone' }, { id: 'pika60', used: true }); state.orders.push('gone', 'puck');

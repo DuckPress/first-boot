@@ -1,4 +1,5 @@
-// Run with: npm test. Checks the 3D bench without a screen: everything the rules let a player click has a spot, and the mouse can reach it.
+// Run with: npm test. To save time, run node test-view.js parts and node test-view.js sizes side by side: together they check everything.
+// Checks the 3D bench without a screen: everything the rules let a player click has a spot, and the mouse can reach it.
 import assert from 'node:assert';
 import * as THREE from 'three';
 // Textures are painted on a canvas. Here the brush does nothing.
@@ -7,6 +8,7 @@ globalThis.document = { createElement: () => ({ getContext: () => brush }) };
 const { PARTS } = await import('./src/parts.js');
 const R = await import('./src/rules.js');
 const { createPcView } = await import('./src/pcview.js');
+const { cablePath } = await import('./src/models.js');
 const { handGeometry } = await import('./src/handshape.js');
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
@@ -74,7 +76,7 @@ const seen = new Set(); const kinds = new Set();
 // Draws the PC once for every new thing there is to do, and looks for each click spot.
 function check(pc, mode, held, about) {
   const targets = R.targets(pc, mode, held);
-  const key = (t) => [t.kind, t.slot, t.i, held?.id ?? held?.coolant ?? held, pc.parts[t.slot]?.id, pc.parts.case?.id, pc.parts.cooler?.at].join();
+  const key = (t) => [t.kind, t.slot, t.i, held?.id ?? held?.coolant ?? held?.cable ?? held, JSON.stringify(pc.routes), pc.parts[t.slot]?.id, pc.parts.case?.id, pc.parts.cooler?.at].join();
   if (targets.every((t) => seen.has(key(t)))) return targets;
   view.set(pc, targets);
   world.updateMatrixWorld(true);
@@ -107,13 +109,21 @@ function rebuild(pc, items, about) {
     if (!t) { if (!later.includes(item)) { later.push(item); items.push(item); } else assert(type === 'fan' || type === 'gpu' || type === 'ram' || PARTS[item.id].rad, `${about}: ${item.id} will not go back`); continue; }
     R.act(state, pc, t, item); fitted.add(item.id);
   }
-  for (const [mode, kind] of [['install', 'screw'], ['cable', 'cable'], ['cable', 'tie']]) for (let t; (t = check(pc, mode, null, about).find((x) => x.kind === kind));) R.act(state, pc, t);
+  for (const [mode, kind] of [['install', 'screw'], ['cable', 'cable']]) for (let t; (t = check(pc, mode, null, about).find((x) => x.kind === kind));) R.act(state, pc, t);
+  // Every cable, run every way it can go.
+  for (const c of ['main', 'cpu', 'gpu']) if (pc.cables[c]) for (const i of [0, 1, 2, -1]) { const held = { cable: c }; assert(check(pc, 'cable', null, about).some((x) => x.kind === 'pick' && x.slot === c)); const t = check(pc, 'cable', held, about).find((x) => x.i === i); if (t) R.act(state, pc, t, held); }
+  // Wherever a cable can be seen, a click takes that cable and not whatever is near it.
+  for (const c of ['main', 'cpu', 'gpu']) if (pc.cables[c]) { const targets = R.targets(pc, 'cable'); view.set(pc, targets); world.updateMatrixWorld(true); const path = new THREE.CatmullRomCurve3(cablePath(pc, c)); let hit = 0;
+    for (let k = 0.05; k < 1; k += 0.05) { const p = view.group.localToWorld(path.getPointAt(k)).project(cameras[0]); ray.setFromCamera(new THREE.Vector2(p.x, p.y), cameras[0]); if (view.pick(ray)?.kind === 'pick') hit++; } assert(hit >= 18, `${about}: the ${c} cable can only be taken in ${hit} of 19 places`); }
+  for (const kind of ['tie', 'untie', 'tie']) { const t = check(pc, 'cable', null, about).find((x) => x.kind === kind); if (t) R.act(state, pc, t); }
   while (R.canFill(pc)) { const held = { coolant: 'cyan' }; R.act(state, pc, check(pc, 'install', held, about).find((t) => t.kind === 'fill'), held); }
   const t = check(pc, 'install', 'panel', about).find((x) => x.slot === 'panel');
   assert(t, `${about}: the side panel will not go back`);
 }
 const round = (pc, about) => pc.parts.case && rebuild(pc, strip(pc, about), about);
 
+const only = process.argv[2];
+if (only !== 'sizes') {
 for (let i = 0; i < 30; i++) round(R.randomPc(1 + (i % 10), rng), `random PC ${i}`);
 for (const type of R.JOB_TYPES) for (let i = 0; i < 3; i++) round(R.makeJob({ ...state, xp: R.LEVELS.at(-1) }, type, rng).pc, type);
 for (let i = 0, n = 0; n < 1 && i < 200; i++) { const { pc } = R.makeJob({ ...state, xp: R.LEVELS.at(-1) }, 'loopfix', rng); if (pc.coolant.murky) { round(pc, 'murky loop'); n++; } }
@@ -123,11 +133,33 @@ const SLOT_OF = { ram: 'ram1', fan: 'fan1', sleeve: 'sleeves', strip: 'strip1' }
 for (const [id, p] of Object.entries(PARTS)) {
   if (fitted.has(id)) continue;
   let pc = null;
-  for (let i = 0; i < 400 && !pc; i++) pc = R.withParts(i ? R.randomPc(1 + (i % 10), rng) : R.randomPc(9, rng), { ...(i % 2 ? {} : base), ...(p.water ? { cooler: 'tidepool' } : {}), [SLOT_OF[p.type] || p.type]: id });
+  for (let i = 0; i < 400 && !pc; i++) pc = R.withParts(i ? R.randomPc(1 + (i % 10), rng) : R.randomPc(9, rng), { ...(i % 2 ? {} : base), ...(p.water ? { cooler: 'tidepool' } : {}), ...(p.type === 'cpu' ? { board: { E1: 'slatepro', V2: 'basalt', K1: 'perch', F3: 'bastion' }[p.socket], ram1: p.socket === 'E1' ? 'swift16' : 'flux16', ram2: null } : {}), ...(p.socket === 'F3' ? { cpu: 'forge16', cooler: 'frostmax', psu: 'brick1000', fan1: 'gale', fan2: 'gale' } : {}), ...(p.type === 'board' && p.socket === 'K1' ? { cpu: 'kestrel5' } : {}), [SLOT_OF[p.type] || p.type]: id });
   assert(pc, `no PC can hold ${id}`);
   round(pc, id);
 }
+}
+// Smaller cases: PCs of every kind are taken apart and rebuilt in each, and nothing sticks out through a wall or into the power supply.
+if (only !== 'parts') {
+  const { layoutOf } = await import('./src/layout.js'); const sticks = {}; let looked = 0;
+  for (const box of Object.keys(PARTS).filter((id) => PARTS[id].type === 'case')) for (let i = 0, made = 0; i < 4000 && made < 14; i++) {
+    const pc = R.randomPc(1 + (i % 10), rng); const small = PARTS[box].small || i % 2; const next = pc.parts.case.id === box ? pc : R.withParts(pc, { case: box, ...(small && PARTS[box].size === 'ITX' ? { psu: ['brick450s', 'hush650s', 'brick850s'][i % 3] } : {}), ...(PARTS[box].size === 'ITX' ? { board: PARTS[pc.parts.cpu.id].socket === 'E1' ? 'slatei' : ['flinti', 'veili'][i % 2], fan1: i % 3 ? 'whiff' : null, fan2: null, fan3: i % 3 || !PARTS[box].places.includes('fan3') ? null : 'whiff', strip1: 'glowline', strip2: 'glowline', strip3: 'glowline', hub: 'hub' } : {}) });
+    if (!next) continue; made++; if (made < 5) round(JSON.parse(JSON.stringify(next)), `${box} ${i}`);
+    next.panel = { on: true, screws: [true, true] }; view.set(next); world.updateMatrixWorld(true); const L = layoutOf(next); const lift = view.group.position;
+    const psu = new THREE.Box3().setFromObject(view.part('psu')).translate(lift.clone().negate());
+    for (const slot of R.SLOT_IDS) { const g = view.part(slot); if (!g || slot === 'case' || R.DESK_SLOTS.includes(slot)) continue; looked++; const b = new THREE.Box3().setFromObject(g).translate(lift.clone().negate()); const p = PARTS[next.parts[slot].id];
+      const out = Math.max(-2.62 - b.min.x, b.max.x - L.front - 0.02, L.bottom - 0.02 - b.min.y, b.max.y - L.top - 0.02, b.max.z - L.depth - 0.02); if (out > 0) sticks[`${p.name} out of ${PARTS[box].name}`] = out.toFixed(2);
+      if (slot === 'gpu' && !p.shape.startsWith('flag')) { const meet = psu.max.y - b.min.y; if (meet > 0.02 && b.min.x < psu.max.x) sticks[`${p.name} in the ${PARTS[next.parts.psu.id].name}, ${PARTS[box].name}`] = meet.toFixed(2); } }
+  }
+  assert.deepEqual(sticks, {}, 'parts stick out'); assert(looked > 1500, `only ${looked} parts looked at`);
+}
+// What lies in front of the PC can be put down and taken away, with a case of any size behind it or none at all.
+if (only !== 'sizes') for (const pc of [R.emptyPc(), R.withParts(R.randomPc(1, rng), { case: 'crate' }), ...Array.from({ length: 200 }, (_, i) => R.randomPc(1 + (i % 10), rng)).filter((x) => PARTS[x.parts.case.id].size === 'ITX').slice(0, 2)].filter(Boolean)) {
+  pc.panel = { on: false, screws: [false, false] };
+  for (const id of Object.keys(PARTS).filter((x) => R.DESK_SLOTS.includes(PARTS[x].type))) { const item = { id, broken: false, used: false, ...(PARTS[id].made ? { kb: { ...PARTS[id].kb, size: 'split' } } : {}) }; state.items.push(item); const t = check(pc, 'install', item, id).find((x) => x.slot === PARTS[id].type); assert(t, id); R.act(state, pc, t, item); fitted.add(id); const out = R.act(state, pc, check(pc, 'remove', null, id).find((x) => x.slot === PARTS[id].type)); assert.deepEqual(out, item, 'something was lost on the way'); }
+}
+if (only !== 'sizes') {
 const missed = Object.keys(PARTS).filter((id) => !fitted.has(id));
 assert.deepEqual(missed, [], 'parts never fitted in the 3D view');
-assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'fill', 'part', 'paste', 'screw', 'slot', 'tie'].sort());
+assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'fill', 'part', 'paste', 'pick', 'route', 'screw', 'slot', 'tie', 'untie'].sort());
+}
 console.log(`${seen.size} click spots checked in the 3D view, over ${fitted.size} parts. All can be reached`);

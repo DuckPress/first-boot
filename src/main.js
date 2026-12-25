@@ -12,6 +12,11 @@ import { DAYS, SCHOOL } from './days.js';
 import { openApp, visit as browse, goBack, closeApp, toggleApp, closeFront, putAllAway, desktopHtml, handleDrags, freshDesk, setRoom } from './computer.js';
 import { clientHtml, freshClient, framesOf } from './client.js';
 import { createFrameMark } from './framemark.js';
+import { solderHtml } from './solder.js';
+import * as KB from './keyboards.js';
+import { keymatHtml } from './keymat.js';
+import { ROUTED, routeOf, bestRoute } from './cables.js';
+import { achievements } from './apps.js';
 import { cardHtml, partsHtml, nextType, cleanName } from './freebuild.js';
 
 const $ = (id) => document.getElementById(id);
@@ -92,6 +97,7 @@ const scene = createScene($('view'), {
     else if (place === 'computer') { if (R.powerOut(state)) toast('The screen is black. So is everything else.'); else go('computer'); }
     else if (place === 'door') { if (state.free) { store(); toTitle(); } else closeShop(); }
     else if (place === 'counter') { if (ui.guest && scene.guestReady()) talk(); else toast(ui.guest ? 'Give them a second.' : 'Nobody here at the moment.'); }
+    else if (place === 'keys') keymat();
     else if (place.startsWith('note:')) readNote(place.slice(5));
     else if (place.startsWith('job:')) { toBench(Number(place.slice(4))); SOUNDS.part(); toast(`${owner(job())} is on the bench.`); render(); }
     else if (place.startsWith('show:')) lookAtShow(Number(place.slice(5)));
@@ -121,14 +127,14 @@ function placeName(seen) {
   if (place.startsWith('job:')) { const j = state.jobs.find((x) => x.id === Number(place.slice(4))); return j ? `Put ${owner(j).replace('The ', 'the ')} on the bench` : ''; }
   if (place.startsWith('show:')) return `Look at the ${state.display[place.slice(5)]?.subject}`;
   if (place === 'counter' && ui.guest && scene.guestReady()) return ui.guest.pickup ? `Give ${ui.guest.pickup.name} the PC` : `Talk to ${ui.guest.caller.job.name}`;
-  return { counter: 'Counter', bench2: 'Second bench', window: 'Display window', annex: 'Showroom', computer: 'Use the computer', door: state.free ? 'Leave' : 'Close up and go home', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
+  return { keys: 'Build a keyboard', counter: 'Counter', bench2: 'Second bench', window: 'Display window', annex: 'Showroom', computer: 'Use the computer', door: state.free ? 'Leave' : 'Close up and go home', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
 }
 
 function doTarget(t) {
   const { pc } = job();
   const { held } = ui;
   const at = scene.where(t);
-  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', tie: 'grab', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
+  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', tie: 'grab', pick: 'grab', route: 'push', untie: 'twist', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
   if (t.kind === 'part') scene.slide(t.slot, true);
   const out = R.act(state, pc, t, held);
   SOUNDS[t.kind]();
@@ -138,6 +144,8 @@ function doTarget(t) {
     // Memory and fans usually go in several at a time, so pick up the next matching one.
     if (held.id && !PARTS[held.id].rad) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && R.SLOT_IDS.some((s) => !R.whyNotFit(pc, i.id, s))) || null;
   }
+  if (t.kind === 'pick') ui.held = { cable: t.slot };
+  if (t.kind === 'route') { ui.held = null; if (t.i >= 0) toast(routeOf(pc, t.slot) === bestRoute(pc, t.slot) ? 'It slips out of sight, right behind its plug.' : 'It comes out on the wrong side, and has to cross everything.'); }
   if (t.kind === 'paste' || (t.kind === 'fill' && !R.canFill(pc))) ui.held = null;
   if (state.free) {
     state.items = []; // parts come from nowhere and go back there
@@ -190,7 +198,8 @@ function draw() {
   const j = job();
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
   scene.setPc(j?.pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus);
-  applyHands();
+  scene.lookAtMat(!!(j?.goals.desk || j?.goals.keys));
+  applyHands(); scene.setDeskKeys(state.desk || KB.OFFICE);
   scene.setHoldTime(R.owns(state, 'quick') ? 0.2 : 0.55);
   const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id });
   scene.dress(state.fit); scene.setRank(R.rankOf(state));
@@ -200,6 +209,7 @@ function draw() {
   if (ui.view !== 'bench') scene.setTool('none');
   else if (held === 'paste') scene.setTool('paste');
   else if (held?.coolant) scene.setTool('bottle');
+  else if (held?.cable) scene.setTool('plug');
   else if (held) scene.setTool('item', held.id || 'panel');
   else scene.setTool({ cable: 'plug', clean: 'can' }[ui.mode] || 'driver');
 }
@@ -221,7 +231,7 @@ function dialog(html, buttons = [['ok', 'OK']], look = '') {
   d.className = look;
   d.innerHTML = `${html}<form method="dialog">${buttons.map(([value, text], i) => `<button value="${value}" class="${i ? '' : 'main'}" ${i ? '' : 'autofocus'}>${text}</button>`).join('')}</form>`;
   d.returnValue = '';
-  d.showModal();
+  d.showModal(); d.scrollTop = 0; // the button that takes the focus is at the bottom
   return new Promise((done) => {
     d.addEventListener('close', () => { if (ui.view === 'room' && mouse) scene.lock(); done(d.returnValue); }, { once: true });
   });
@@ -234,6 +244,34 @@ function readNote(id) {
   SOUNDS.page();
   dialog(`<p>${NOTES[id].text}</p>${isNew ? `<small>Copied into your notebook. ${Object.keys(NOTES).filter((n) => state.notes.includes(n)).length} of ${Object.keys(NOTES).length} found.</small>` : ''}`, [['ok', 'Put it back']], 'sticky');
 }
+// ---------- The keyboard mat ----------
+const VOICES = new Map(); // working out a voice for every key press would be a waste
+const voiceOf = (kb) => { const key = JSON.stringify(kb); if (!VOICES.has(key)) { if (VOICES.size > 60) VOICES.clear(); VOICES.set(key, KB.voice(kb)); } return VOICES.get(key); };
+const ownKeys = () => state?.desk || KB.OFFICE;
+const strike = (kb, code, up) => SOUNDS.key(voiceOf(kb), /^(Space|Enter|Shift|Backspace|NumpadEnter|Numpad0)/.test(code), up);
+const order = () => state.jobs.find((j) => j.goals.keys && !j.pc.parts.keyboard)?.goals.keys;
+function drawMat() { const at = document.activeElement?.dataset?.key; $('mat').innerHTML = keymatHtml({ mat: ui.mat, want: order(), money, free: state.free }); $('mat').querySelector(`[data-key="${at}"]`)?.focus({ preventScroll: true }); }
+async function keymat() {
+  ui.mat = { kb: ui.lastKb || { ...KB.plainBoard(), ...(order() ? { size: order().sizes[0] } : {}) }, tab: 'size', note: '' };
+  const closed = dialog('<div id="mat"></div>', [['ok', 'Leave the mat']], 'keymat'); drawMat(); await closed; ui.lastKb = ui.mat.kb; ui.mat = null; render();
+}
+// A few words typed at an even pace, for those who would rather listen.
+async function listen(kb) {
+  if (ui.typing) return; ui.typing = true;
+  for (const c of 'the quick brown fox ') { const code = c === ' ' ? 'Space' : `Key${c.toUpperCase()}`; strike(kb, code); await wait(45 + Math.random() * 25); strike(kb, code, true); await wait(35 + Math.random() * 70); }
+  ui.typing = false;
+}
+const capOf = (code) => document.querySelector(`#mat .cap[data-code="${code}"]`);
+function matKey(e, up) {
+  if (!ui.mat?.kb || !$('dialog').open || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape' || e.key === 'Tab') return;
+  if (e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ')) return; // those two still press the button that has the focus
+  e.preventDefault(); if (e.repeat) return;
+  const cap = capOf(e.code); cap?.classList.toggle('down', !up); if (cap) strike(ui.mat.kb, e.code, up);
+}
+addEventListener('keydown', (e) => matKey(e, false)); addEventListener('keyup', (e) => matKey(e, true));
+addEventListener('pointerdown', (e) => { const cap = e.target.closest?.('#mat .cap'); if (!cap || !ui.mat?.kb) return; const { code } = cap.dataset; cap.classList.add('down'); strike(ui.mat.kb, code); addEventListener('pointerup', () => { cap.classList.remove('down'); if (ui.mat?.kb) strike(ui.mat.kb, code, true); }, { once: true }); });
+// Whatever is typed into a box in the shop sounds like the keyboard on the desk.
+for (const [type, up] of [['keydown', false], ['keyup', true]]) addEventListener(type, (e) => { if (!e.repeat && e.target.matches?.('input[type=search], input[type=text]') && state && (e.key.length === 1 || e.key === 'Backspace')) strike(ownKeys(), e.code, up); });
 function notebook() {
   const page = (p) => `<article><h3>${p.title}</h3><p>${p.text}</p></article>`;
   const notes = Object.keys(NOTES).filter((n) => state.notes.includes(n)).map((n) => page(NOTES[n]));
@@ -278,7 +316,7 @@ function renderJob() {
   if ($('job').hidden) return;
   if (j.type === 'free') { $('job').innerHTML = cardHtml({ state, job: j, money, tick: TICK, shut: ui.jobShut }); return; }
   const list = R.checklist(j); const flip = j.type === 'flip';
-  $('job').innerHTML = `<div class="clip" aria-hidden="true"></div>${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === j}">${x.name}</button>`).join('')}</div>` : ''}
+  $('job').innerHTML = `<div class="clip" aria-hidden="true"></div>${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === j}">${x.type === 'flip' ? x.subject : x.name}</button>`).join('')}</div>` : ''}
     <details ${ui.jobShut ? '' : 'open'}><summary><small>Repair ticket ${j.id}</small>${j.subject}</summary>
     <p class="soft">${flip ? '' : `From ${j.name}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p>${j.text}</p>
     ${j.goals.style ? styleHtml(j) : ''}<ul class="check">${list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? TICK : ''}</i>${c.text}<span class="sr">${c.ok ? ' (done)' : ' (not done)'}</span></li>`).join('')}</ul>
@@ -291,7 +329,8 @@ function styleHtml(j) {
   return `<div class="style"><b>${t.name}: ${s.total} of 100</b>${row('Colours', s.colours, 40)}${row('Lights', s.lights, 25)}${row('Tidiness', s.tidy, 20)}${row('Finish', s.finish, 15)}</div>`;
 }
 const wrongText = (n) => (n ? `You notice ${many(n, 'thing')} wrong.` : 'Nothing seems broken or unplugged.');
-const condition = (i) => (!i.used ? 'New' : R.owns(state, 'tester') ? (i.broken ? 'Used, faulty' : 'Used, works') : 'Used, untested');
+const condition = (i) => (i.keep ? `Belongs to ${state.jobs.find((j) => j.id === i.keep)?.name}` : !i.used ? 'New' : R.owns(state, 'tester') ? (i.broken ? 'Used, faulty' : 'Used, works') : 'Used, untested');
+const inRig = (i) => (R.reading(state, i) ? `In the rescue rig until ${R.clockText(i.until)}` : '');
 function trayHtml(pc) {
   if (pc.panel.on) return '<p class="soft">The side panel is on.</p>';
   const row = (key, title, note, on, why) => `<button class="item" data-act="hold" data-id="${key}" data-key="hold-${key}" aria-pressed="${on}" ${why ? 'aria-disabled="true"' : ''}><b>${title}</b><small>${why || note}</small></button>`;
@@ -299,20 +338,30 @@ function trayHtml(pc) {
   if (pc.parts.case) html += row('panel', 'Side panel', 'Leaning on the bench', ui.held === 'panel', '');
   if (pc.parts.cpu && !pc.parts.cooler && !pc.paste) html += row('paste', 'Grey tube', 'Thermal paste', ui.held === 'paste', '');
   if (R.canFill(pc)) for (const [k, name] of Object.entries(R.COOLANTS)) html += row(`coolant-${k}`, `${name} coolant`, `Squeeze ${pc.coolant.level} of ${R.FULL}`, ui.held?.coolant === k, '');
+  if (R.hasFitting(state, 'keymat') && !pc.parts.keyboard && (state.free || job().goals.keys)) html += '<button class="gear" data-act="keymat" data-key="keymat">Open the keyboard mat</button>';
   if (state.free) return html + partsHtml({ pc, type: ui.dept || nextType(pc), held: ui.held, photo: scene.photo });
   const open = (i) => R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[i.id].type).map((s) => R.whyNotFit(pc, i.id, s));
-  const rows = state.items.map((i, n) => ({ i, n, why: open(i).every(Boolean) ? open(i).at(-1) : '' })).sort((a, b) => !!a.why - !!b.why);
-  html += rows.map(({ i, n, why }) => row(n, PARTS[i.id].name, `${condition(i)}. ${specs(PARTS[i.id])}`, ui.held === i, why)).join('');
+  const rows = state.items.map((i, n) => ({ i, n, why: inRig(i) || (open(i).every(Boolean) ? open(i).at(-1) : '') })).sort((a, b) => !!a.why - !!b.why);
+  const use = (act, n, text) => `<button class="gear" data-act="${act}" data-id="${n}" data-key="${act}-${n}">${text}</button>`;
+  html += rows.map(({ i, n, why }) => row(n, PARTS[i.id].name, `${condition(i)}. ${specs(PARTS[i.id])}`, ui.held === i, why)
+    + (R.isBurnt(i) && R.hasFitting(state, 'solder') ? use('solder', n, 'Lay it on the soldering mat') : '') + (R.isDeadDrive(i) && i.until === undefined && R.hasFitting(state, 'rig') ? use('rig', n, 'Put it in the rescue rig') : '')).join('');
   return html + (state.items.length ? '' : '<p class="soft">No parts in stock.</p>');
 }
 
+function cablesText(pc) {
+  if (ui.held?.cable) return `You have the ${R.CABLES[ui.held.cable].name}. Which way should it run?`;
+  const [first] = targets(); if (!first) return R.neatness(pc) === 1 ? 'Not a wire in sight. The air goes straight through.' : 'There are no cables yet.';
+  if (first.kind === 'cable') return 'Something is unplugged.';
+  const all = ROUTED.filter((c) => pc.cables[c]).length; const seen = R.hidden(pc);
+  return `${seen} of ${many(all, 'cable')} out of sight. ${first.kind === 'untie' ? 'Tied down as it is.' : seen === all ? 'Now to keep them there.' : 'What hangs in front stands in the wind.'}`;
+}
 function renderPanel() {
   const j = job();
   $('panel').hidden = ui.view !== 'bench' || !j;
   if ($('panel').hidden) return;
   const { pc } = j;
   const n = targets().length;
-  const about = pc.panel.on && ui.mode !== 'remove' ? 'The side panel is on.' : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: n ? (targets()[0].kind === 'tie' ? 'All plugged in, and all over the place.' : 'Something is unplugged.') : 'Every cable is plugged in and tied back.', clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
+  const about = pc.panel.on && ui.mode !== 'remove' ? 'The side panel is on.' : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
   $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>
     <div class="tray">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
     <div class="test"><div class="screen"><div class="pcs" inert>${clientHtml(client()).replace(/ data-(act|key)="[^"]*"/g, '')}</div>${ui.cl.shows === 'dark' ? '<span>Test screen</span>' : '<button data-act="sit" data-key="sit" aria-label="Look closer at its screen"></button>'}</div>
@@ -329,7 +378,7 @@ function lightsHtml(pc) {
     <small>${l.leds} of ${l.budget} lights on the 5 V plugs${l.over ? '. That is too many: the last one flickers' : ''}${l.dark ? `. ${many(l.dark, 'light')} not plugged in` : ''}</small>
     <div class="row"><button data-act="sync" data-key="sync">Sync all</button><button data-act="count" data-key="count">Count lights</button></div></fieldset>`;
 }
-const client = () => ({ job: job(), cl: ui.cl, busy: !!ui.busy, seconds: appSeconds() });
+const client = () => ({ state, job: job(), cl: ui.cl, busy: !!ui.busy, seconds: appSeconds() });
 // The same screen up close, where it can be used.
 function renderClient() {
   const el = $('client'); el.hidden = ui.view !== 'bench' || !ui.cl.open || !job();
@@ -345,7 +394,7 @@ async function lookAtShow(i) {
   const d = state.display[i];
   if (!d) return;
   const name = (slot) => PARTS[d.pc.parts[slot].id].name;
-  const sell = await dialog(`<h2>${d.subject}</h2><p>${name('cpu')}, ${name('gpu')}, ${R.ramGb(d.pc)} GB.</p><p>${showText(d)} ${state.free ? '' : `<span class="soft">Appeal ${R.showing(d.pc)}.</span>`}</p>`, [['', 'Leave it there'], ['yes', state.free ? 'Take it back' : `Sell for ${money(R.resale(state, d.pc))}`]]);
+  const sell = await dialog(`<h2>${d.subject}</h2><p>${[name('cpu'), d.pc.parts.gpu && name('gpu')].filter(Boolean).join(', ')}, ${R.ramGb(d.pc)} GB.</p><p>${showText(d)} ${state.free ? '' : `<span class="soft">Appeal ${R.showing(d.pc)}.</span>`}</p>`, [['', 'Leave it there'], ['yes', state.free ? 'Take it back' : `Sell for ${money(R.resale(state, d.pc))}`]]);
   if (sell) { if (state.free) takeBack(i); else sellShow(i); }
 }
 function takeBack(i) { const why = R.takeFromWindow(state, i); if (why) return toast(why); SOUNDS.part(); toBench(state.bench); render(); toast(`${job().name} is on the bench.`); }
@@ -355,7 +404,7 @@ function sellShow(i) { const d = R.sellFromWindow(state, i); render(); showResul
 // Notices anything that has just been reached. The news waits its turn, so no message hides another.
 function celebrate() {
   const rank = R.rankOf(state);
-  for (const id of R.award(state)) ui.cheers.push(`Goal reached: ${GOALS[id].name}. ${money(GOALS[id].cash)} richer.`);
+  for (const id of R.award(state)) ui.cheers.push(`Achievement: ${GOALS[id].name}. ${money(GOALS[id].cash)} richer.`);
   const after = R.rankOf(state);
   if (after > (ui.rank ?? rank)) ui.cheers.push(`Your shop is now “${RANKS[after].name}”. There is a new frame on the wall.`);
   ui.rank = after;
@@ -364,14 +413,15 @@ function celebrate() {
 // ---------- The counter ----------
 // Lets people in and out as the day goes on.
 function visit() {
-  const { came, left, wrote, caller, pickup } = R.atCounter(state);
+  const { came, left, wrote, gone, caller, pickup } = R.atCounter(state);
   if (wrote) { scene.guestTakes(true); toast(`${wrote} could not wait any longer, and will send you an email.`); }
+  if (gone) { scene.guestTakes(true); toast(`${gone} was in a hurry, and has taken the PC somewhere else.`); }
   if (left) { scene.guestTakes(true); scene.guestReact('cross'); toast(`${left} got tired of waiting and left.`); }
   if (came) { SOUNDS.bell(); toast(caller ? `${caller.job.name} comes in, carrying a PC.` : `${pickup.name} is here for the PC.`); }
   ui.guest = caller ? { caller } : pickup ? { pickup } : null;
   const who = caller?.job || pickup;
   scene.setGuest(who ? { key: caller ? `in${who.id}` : `out${who.name}${who.at}`, name: who.name, box: caller ? who.pc.parts.case.id : who.box, bringing: !!caller } : null);
-  if (came || left || wrote) renderTop();
+  if (came || left || wrote || gone) renderTop();
 }
 async function talk() {
   scene.faceGuest();
@@ -401,7 +451,7 @@ async function handOver(pickup) {
 async function ending() {
   for (const [i, text] of ENDING.entries()) await dialog(i ? `<p>${text}</p>` : `<p class="soft">${text}</p>`, [['ok', i < ENDING.length - 1 ? '…' : 'Thank you']], 'letter');
   const { tally } = state;
-  await dialog(`<h1>First Boot</h1><p>It took you ${many(state.day, 'day')}.</p><p>${many(tally.served, 'PC')} sent home, ${tally.counter} of them over the counter.</p><p>${many(tally.flips, 'wreck')} brought back to life. ${many(state.goals.length, 'goal')} reached.</p><p class="sign">The shop stays open for as long as you like.</p>`, [['ok', 'Carry on']], 'credits');
+  await dialog(`<h1>First Boot</h1><p>It took you ${many(state.day, 'day')}.</p><p>${many(tally.served, 'PC')} sent home, ${tally.counter} of them over the counter.</p><p>${many(tally.flips, 'wreck')} brought back to life. ${many(state.goals.length, 'achievement')}.</p><p class="sign">The shop stays open for as long as you like.</p>`, [['ok', 'Carry on']], 'credits');
 }
 
 const roomShots = new Map();
@@ -456,6 +506,7 @@ function tick(dt) {
   shownMinute = minute;
   electricity();
   visit();
+  for (const i of state.items) if (i.until && !R.reading(state, i)) { i.until = 0; SOUNDS.bell(); toast('The rescue rig beeps. It has read the whole drive.'); render(); }
   // Without a clock, the day never moves on and the wall shows the real time.
   if (state.relaxed) { const real = new Date(); scene.setClock(11.5, real.getHours() + real.getMinutes() / 60); return; }
   scene.setClock(state.time / 60);
@@ -494,7 +545,7 @@ async function closeShop() {
   store();
   skip = false;
   quiet();
-  Object.assign(ui, { view: 'night', held: null, focus: null, warned: new Set() });
+  Object.assign(ui, { view: 'night', held: null, focus: null, warned: new Set(), out: false });
   scene.unlock(); showTip(null); $('toast').hidden = true;
   scene.setView('door');
   render();
@@ -607,8 +658,9 @@ function settings() {
 async function pause() {
   if (!inShop() || $('dialog').open) return;
   if (!mine()) return movedAway();
-  const pick = await dialog(`<h2>Paused</h2><p class="soft">${state.relaxed ? '' : 'The clock has stopped. '}${store() ? 'Your shop is saved.</p>' : `</p><p class="bad">${NOT_SAVED}</p>`}`, [['', 'Carry on'], ['book', 'Notebook'], ['set', 'Settings'], ['file', 'Save to a file'], ['quit', 'Quit to title']], 'stack');
+  const pick = await dialog(`<h2>Paused</h2><p class="soft">${state.relaxed ? '' : 'The clock has stopped. '}${store() ? 'Your shop is saved.</p>' : `</p><p class="bad">${NOT_SAVED}</p>`}`, [['', 'Carry on'], ['book', 'Notebook'], ...(state.free ? [] : [['won', 'Achievements']]), ['set', 'Settings'], ['file', 'Save to a file'], ['quit', 'Quit to title']], 'stack');
   if (pick === 'book') await notebook();
+  if (pick === 'won') await dialog(`<h2>Achievements</h2>${achievements({ state, money })}`, [['ok', 'Close']], 'awards');
   if (pick === 'set') await settings();
   if (pick === 'file') saveFile();
   if (pick === 'quit') { store(); toTitle(); } else if (pick) pause();
@@ -650,8 +702,9 @@ async function power() {
     }
   } else { render(); await wait(700); }
   if (alive) { ui.light = 'ok'; await shows('logo', 900); if (!result.ok) await shows('desk', 900); } // some only die once they are up
+  const forgot = pc.tune && !result.ok ? '<br>It has forgotten its tuning.' : '';
   R.pressPower(pc);
-  Object.assign(ui, { busy: '', light: result.light, screen: result.text + (!result.ok && R.owns(state, 'ear') ? `<br>${wrongText(R.faultCount(pc))}` : '') });
+  Object.assign(ui, { busy: '', light: result.light, screen: result.text + forgot + (!result.ok && R.owns(state, 'ear') ? `<br>${wrongText(R.faultCount(pc))}` : '') });
   ui.cl.shows = result.ok ? 'desk' : result.light === 'boot' ? 'nodisk' : ['cpu', 'dram', 'vga', 'all'].includes(result.light) ? 'nosignal' : 'dark';
   if (result.ok && pc.virus) ui.cl.ads = [0, 1, 2].map((n) => (state.bench + n * 2) % ADVERTS.length);
   if (ui.cl.shows === 'dark') ui.cl.open = false;
@@ -675,19 +728,28 @@ function sweep() {
   if (left) cl.note = `Removed ${gone}.${oops} Something is still busy in here.`; else Object.assign(cl, { stage: 'done', ads: [], note: `Removed ${gone}. This PC is clean.${oops}` });
   SOUNDS[lost.length ? 'bad' : left ? 'cable' : 'good'](); render();
 }
+// A tuned PC that gives up goes dark, and says why in the only way it can.
+function cutOut(text) { quiet(); ui.screen = text; SOUNDS.bad(); }
+async function restore() {
+  const j = job(); const { cl } = ui;
+  Object.assign(cl, { stage: 'run' }); ui.busy = 'restore'; render();
+  await wait(appSeconds() * 1000);
+  ui.busy = ''; R.restore(state, j); cl.stage = 'done'; SOUNDS.good(); render();
+}
 // The flight is drawn once and copied to the small screen and the large one.
 async function mark() {
   const { pc } = job(); const { cl } = ui; const score = R.benchmark(pc);
   Object.assign(cl, { app: 'mark', stage: 'run', skip: false }); ui.busy = 'mark'; render();
   let film = null; try { film = createFrameMark(framesOf(score)); } catch { /* no second 3D view on this device: go straight to the score */ }
-  const start = performance.now(); const length = appSeconds() * 2.5;
+  const start = performance.now(); const length = appSeconds() * ((pc.tune || 0) > R.limitOf(pc) ? 1.3 : 2.5);
   for (let t = 0; film && t < length && !cl.skip; t = (performance.now() - start) / 1000) {
     if (film.draw(t)) for (const c of document.querySelectorAll('canvas.fm')) { const g = c.getContext('2d'); g.drawImage(film.canvas, 0, 0, c.width, c.height); g.font = '700 22px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(`${Math.max(1, Math.round(framesOf(score) * (0.93 + Math.random() * 0.14)))} fps`, 16, 32); }
     await new Promise((done) => { setTimeout(done, 100); requestAnimationFrame(done); }); // a hidden window draws no frames, but still finishes
   }
   film?.dispose();
-  pc.score = score; ui.busy = ''; cl.stage = 'done';
-  SOUNDS.good(); render();
+  ui.busy = '';
+  if (R.measure(pc)) { cl.stage = 'done'; SOUNDS.good(); } else cutOut('Halfway through the city, the picture freezes. Then everything switches off.');
+  render();
 }
 
 function finish() {
@@ -700,7 +762,7 @@ function finish() {
 function showResult(d, words = '', look = '') {
   SOUNDS.cash();
   const unlocked = d.level ? [...Object.values(PARTS), ...Object.values(TREE), ...Object.values(FITTINGS)].filter((p) => p.level === d.level).map((p) => p.name) : [];
-  const paid = [`${d.name === 'R.' ? 'He pays' : 'Paid'} ${money(d.pay)}`, d.refund && `${money(d.refund)} for the faulty parts`, d.extra && `${money(d.extra)} for the rush`, d.praise && `${money(d.praise)} because it looks ${d.style >= 90 ? 'incredible' : 'great'}`, d.bonus && `a ${money(d.bonus)} bonus for all five`, d.tip && `a tip of ${money(d.tip)}`].filter(Boolean).join(', plus ');
+  const paid = [`${d.name === 'R.' ? 'He pays' : 'Paid'} ${money(d.pay)}`, d.refund && `${money(d.refund)} for the faulty parts`, d.extra && `${money(d.extra)} for the rush`, d.praise && `${money(d.praise)} because it looks ${d.style >= 90 ? 'incredible' : 'great'}`, d.neat && `${money(d.neat)} for the neat cables`, d.bonus && `a ${money(d.bonus)} bonus for all five`, d.tip && `a tip of ${money(d.tip)}`].filter(Boolean).join(', plus ');
   return dialog(`${words ? `<p class="speech">“${words}”</p>` : ''}${d.type === 'flip' ? `<h2>Sold for ${money(d.pay)}</h2><p>That is ${d.profit < 0 ? `${money(-d.profit)} less` : `${money(d.profit)} more`} than you paid, before parts.</p>`
     : `<h2>${d.stars === 5 ? `${d.name} is delighted` : d.stars === 4 ? `${d.name} says thanks` : `${d.name} is not impressed`}</h2><p class="stars" aria-label="${d.stars} out of 5 stars">${starsText(d.stars)}</p><p>${paid}.${d.missed ? ' The rush was missed.' : ''}${d.lost ? ` ${d.lost === 1 ? 'One of their files is' : 'Some of their files are'} missing.` : ''}${d.late ? ` It was ${many(d.late, 'day')} late.` : ''}</p>`}
     <p>You earned ${d.xp} experience.</p>${d.level ? `<h3>Level ${d.level}</h3><p>${unlocked.length ? `Now available: ${unlocked.join(', ')}.` : 'Harder jobs are on their way.'}</p><p>You have ${many(R.skillPoints(state), 'skill point')} to spend at the computer.</p>` : ''}`, [['ok', 'Next']], look);
@@ -728,12 +790,36 @@ const ACTIONS = {
   run(id) { Object.assign(ui.cl, { app: id, stage: id === 'sieve' && job().pc.found ? 'found' : 'idle', note: '' }); render(); },
   ad(i) { ui.cl.ads.splice(i, 1); render(); }, bait() { if (ui.cl.ads.length < 7) ui.cl.ads.push(Math.floor(Math.random() * ADVERTS.length)); SOUNDS.bad(); render(); },
   snoop: () => toast('Best not. It is not your folder.'),
-  sweep, skip() { ui.cl.skip = true; },
+  sweep, skip() { ui.cl.skip = true; }, restore, keymat, listen: (id) => listen(PARTS[id].kb),
+  kbtab(id) { ui.mat.tab = id; drawMat(); },
+  kbpick(id) { const { mat } = ui; const { kb, tab } = mat; mat.kb = tab === 'mods' ? { ...kb, mods: kb.mods.includes(id) ? kb.mods.filter((m) => m !== id) : [...kb.mods, id] } : { ...kb, [tab]: id }; mat.note = ''; drawMat(); if (tab !== 'colour') { strike(mat.kb, 'KeyA'); setTimeout(() => ui.mat && strike(ui.mat.kb, 'KeyA', true), 90); } },
+  kbbuild() {
+    const why = R.buildKeyboard(state, ui.mat.kb); if (why) { ui.mat.note = why; return drawMat(); }
+    if (state.free) { const item = state.items.pop(); job().pc.parts.keyboard = { ...item, screws: [] }; } SOUNDS.good(); listen(ui.mat.kb); ui.mat.note = state.free ? 'It is on the bench.' : 'Built. It is in your stock.'; store(); drawMat();
+  },
+  kbmine() { const { kb } = ui.mat; const why = R.buildKeyboard(state, kb); if (why) { ui.mat.note = why; return drawMat(); } state.items.pop(); state.desk = { ...kb }; SOUNDS.good(); listen(kb); ui.mat.note = 'It is on your desk. Type something at the computer.'; store(); drawMat(); },
+  faster(by) { const { pc } = job(); if (!R.setTune(pc, (pc.tune || 0) + Number(by))) cutOut('Too much. Everything switches off, and it has forgotten its tuning.'); else SOUNDS.tap(); render(); },
+  // The clock stops while the part is on the mat, like it does for any other pop-up.
+  async solder(id) {
+    if (R.powerOut(state)) return toast('The iron is stone cold. So is the kettle.');
+    ui.held = null; ui.mat = state.items[id]; render(); await dialog(`<div id="mat">${solderHtml(ui.mat)}</div>`, [['ok', 'Put it down']], 'solder'); render();
+  },
+  cap(i) {
+    const bad = R.solder(state, ui.mat, Number(i)); const done = !R.isBurnt(ui.mat); SOUNDS[done ? 'good' : bad ? 'dust' : 'bad']();
+    $('mat').innerHTML = solderHtml(ui.mat, bad ? '' : `There was nothing wrong with that one. ${money(R.CAP_PRICE)} for the new one.`);
+    ($('mat').querySelector('button:not(:disabled)') || $('dialog').querySelector('form button')).focus();
+  },
+  rig(id) {
+    if (R.powerOut(state)) return toast('The rig needs electricity.');
+    const item = state.items[id]; const why = R.startRescue(state, item); if (why) return toast(why);
+    if (ui.held === item) ui.held = null; SOUNDS.slot(); toast(`The rig starts to read. It should be done by ${R.clockText(item.until)}.`); render();
+  },
   mode(id) { ui.mode = id; ui.held = null; ui.focus = null; if (job().pc.on) { job().pc.on = false; quiet(); } render(); },
   hold(id) {
     if (id.startsWith('coolant-')) { const coolant = id.slice(8); ui.held = ui.held?.coolant === coolant ? null : { coolant }; ui.focus = null; return render(); }
     const item = id === 'panel' || id === 'paste' ? id : state.items[id];
     const { pc } = job();
+    if (item.id && inRig(item)) return toast(`${inRig(item)}.`);
     if (item.id) { const why = R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[item.id].type).map((s) => R.whyNotFit(pc, item.id, s)); if (why.every(Boolean)) return toast(why.at(-1)); }
     ui.held = ui.held === item ? null : item; ui.focus = null;
     render();
@@ -745,8 +831,8 @@ const ACTIONS = {
   power, scan, mark, finish,
   async giveup() {
     const j = job(); const flip = j.type === 'flip';
-    const owed = R.missingParts(j);
-    const sure = await dialog(flip ? '<h2>Break it for parts?</h2><p>Every part goes into your stock, working or not.</p>' : `<h2>Send it back unfinished?</h2><p>${j.name} gives you one star${j.deposit ? ` and gets the ${money(j.deposit)} deposit back` : ''}.</p>${owed ? `<p class="bad">Parts are missing from the PC. You will be charged ${money(owed)} for them.</p>` : ''}`, [['yes', flip ? 'Break it up' : 'Give up'], ['', 'Keep working']]);
+    const owed = R.missingParts(j); const inside = R.leftInside(j);
+    const sure = await dialog(flip ? '<h2>Break it for parts?</h2><p>Every part goes into your stock, working or not.</p>' : `<h2>Send it back unfinished?</h2><p>${j.name} gives you one star${j.deposit ? ` and gets the ${money(j.deposit)} deposit back` : ''}.</p>${owed ? `<p class="bad">Parts are missing from the PC. You will be charged ${money(owed)} for them.</p>` : ''}${inside.length ? `<p class="bad">New parts still in the PC go with it: ${inside.map((p) => PARTS[p.id].name).join(', ')}.</p>` : j.before && !Object.keys(j.before).length ? '<p>The parts you put in go back to your stock.</p>' : ''}`, [['yes', flip ? 'Break it up' : 'Give up'], ['', 'Keep working']]);
     if (!sure) return;
     R.giveUp(state, j); toBench(state.bench);
     if (state.jobs.length) render(); else go('room');
@@ -758,7 +844,7 @@ const ACTIONS = {
   drop: (id) => { ui.basket.splice(ui.basket.indexOf(id), 1); render(); },
   buy(speed) { const why = R.buy(state, ui.basket, speed); if (why) return toast(why); ui.basket = []; SOUNDS[speed === 'fast' ? 'bell' : 'cable'](); toast(speed === 'fast' ? 'A courier drops the parts in your stock.' : 'Ordered for tomorrow.'); render(); },
   sell(id) { const item = state.items[id]; if (ui.held === item) ui.held = null; R.sell(state, item); SOUNDS.cable(); render(); },
-  fit(id) { const isNew = !R.hasFitting(state, id); const why = R.fitOut(state, id); if (why) return toast(why); SOUNDS[isNew ? 'hammer' : 'click'](); render(); },
+  fit(id) { const isNew = !R.hasFitting(state, id); const why = R.fitOut(state, id); if (why) return toast(why); SOUNDS[isNew ? 'hammer' : 'click'](); if (isNew && FITTINGS[id].kind === 'gear' && !state.free) toast('Word gets out fast. Somebody has written to you about it.'); render(); },
   show() { const j = job(); if (!R.putInWindow(state, j)) return; SOUNDS.good(); toBench(state.bench); toast(showText(state.display.at(-1))); if (state.jobs.length) render(); else go('room'); },
   unshow: (id) => (state.free ? takeBack(Number(id)) : sellShow(Number(id))),
   upgrade(id) { const why = R.upgrade(state, id); if (why) return toast(why); SOUNDS.good(); render(); },

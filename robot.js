@@ -2,6 +2,7 @@
 import assert from 'node:assert';
 import { PARTS } from './src/parts.js';
 import * as R from './src/rules.js';
+import { HOLES, ROUTED, routeOf, bestRoute } from './src/cables.js';
 
 // `did` hears about every move, so a caller can count the work. `overnight` stands in for the night a water loop has to wait.
 export function robot(state, job, { did = () => {}, overnight = () => R.endDay(state) } = {}) {
@@ -13,6 +14,11 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
     did(t.kind);
     return R.act(state, pc, t, held);
   };
+  if (job.goals.desk || job.goals.keys) { // nothing to open, only things to put on the mat
+    if (job.goals.keys) { assert.equal(R.buildKeyboard(state, job.best), ''); did('keys'); go('install', state.items.at(-1), (t) => t.slot === 'keyboard'); }
+    else { did('order', 1); assert.equal(R.buy(state, Object.values(job.plan), 'fast'), ''); for (const [slot, id] of Object.entries(job.plan)) go('install', state.items.find((i) => i.id === id && !i.used), (t) => t.slot === slot); }
+    const undone = R.checklist(job).filter((c) => !c.ok); assert(!undone.length, `${job.type}: ${undone.map((c) => c.text)}`); return;
+  }
   const all = (mode, kind) => { while (R.targets(pc, mode).some((t) => t.kind === kind)) go(mode, null, (t) => t.kind === kind); };
   const take = (slot) => {
     const above = R.SLOT_IDS.filter((s) => R.SLOTS[s].needs === slot && pc.parts[s]).flatMap(take);
@@ -31,6 +37,12 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   all('clean', 'drain');
   all('clean', 'dust');
   for (const s of R.SLOT_IDS) if (job.plan[s] === null && pc.parts[s]) take(s);
+  if (job.goals.mend) {
+    const taken = take(job.goals.mend); const [{ item }] = taken;
+    for (const i of item.caps.keys()) if (R.BAD_CAPS.includes(item.caps[i])) { did('solder'); assert(R.solder(state, item, i)); }
+    for (const t of taken) out[t.slot] = t.item;
+    for (const s of R.SLOT_IDS) if (out[s]) { fit(s, out[s]); delete out[s]; }
+  }
   // Follow the plan stored with the job, in one order with one delivery fee.
   const wanted = R.SLOT_IDS.filter((s) => job.plan[s] && (pc.parts[s]?.id !== job.plan[s] || pc.parts[s].broken));
   for (const s of R.SLOT_IDS) if (pc.parts[s]?.broken && !wanted.includes(s)) wanted.push(s);
@@ -44,8 +56,14 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
       else if (out[s]) fit(s, out[s]);
     }
   }
+  if (job.goals.files) { assert.equal(R.startRescue(state, state.items.find((i) => i.keep === job.id)), ''); did('rescue'); state.time += R.RESCUE_TIME; }
   if (!pc.paste || pc.parts.cooler.at === 'low') { const [c] = take('cooler'); fit('cooler', c.item); }
   all('cable', 'cable');
+  all('cable', 'untie');
+  for (const c of ROUTED) if (!pc.tidy && pc.cables[c] && routeOf(pc, c) !== bestRoute(pc, c)) {
+    go('cable', null, (t) => t.kind === 'pick' && t.slot === c);
+    go('cable', { cable: c }, (t) => t.kind === 'route' && Object.keys(HOLES)[t.i] === bestRoute(pc, c));
+  }
   while (R.targets(pc, 'cable').some((t) => t.kind === 'tie')) go('cable', null, (t) => t.kind === 'tie');
   all('install', 'screw');
   while (R.canFill(pc)) go('install', { coolant: 'cyan' }, (t) => t.kind === 'fill');
@@ -53,7 +71,9 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   pc.virus = false; // the scan on the test screen
   const result = R.pressPower(pc);
   assert(result.ok, `${job.type}: ${result.text}`);
-  pc.score = R.benchmark(pc);
+  if (job.goals.files) assert.equal(R.restore(state, job), '');
+  if (job.goals.same) { did('tune'); assert(R.setTune(pc, R.limitOf(pc) - 2), 'it will not run any faster'); }
+  assert(R.measure(pc), 'the benchmark crashed');
   go('install', 'panel', (t) => t.slot === 'panel');
   all('install', 'screw');
   if (job.goals.loop) overnight();

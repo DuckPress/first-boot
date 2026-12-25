@@ -10,12 +10,12 @@ Sam Sanjay Sanna Selam Siti Sofia Stefan Tala Tara Tariq Tomas Tuan Uma Valentin
 // Regulars remember how their last visit went.
 export const REGULARS = {
   'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup'], hello: 'Dear young person,', warm: 'You did such a lovely job last time. I have told my whole choir.', cold: 'I am giving you one more chance. My nephew says I should not.', bye: 'Kind regards, Mrs Okafor', joy: 'Oh, you clever thing. I shall sing about this on Sunday.', cross: 'I see. I shall have to ring my nephew.' },
-  'Big Dave': { likes: ['score', 'loud', 'hot'], hello: 'ALRIGHT MATE', warm: 'LAST ONE WAS SPOT ON. TOP WORK', cold: 'NOT BEING FUNNY BUT LAST TIME WAS ROUGH', bye: 'CHEERS, DAVE', joy: 'GET IN! LOOK AT THAT! COME HERE, YOU!', cross: 'NAH MATE. NAH.' },
+  'Big Dave': { likes: ['score', 'loud', 'hot', 'tune'], hello: 'ALRIGHT MATE', warm: 'LAST ONE WAS SPOT ON. TOP WORK', cold: 'NOT BEING FUNNY BUT LAST TIME WAS ROUGH', bye: 'CHEERS, DAVE', joy: 'GET IN! LOOK AT THAT! COME HERE, YOU!', cross: 'NAH MATE. NAH.' },
   'Professor Lindqvist': { likes: ['cpu', 'ram', 'storage'], hello: 'To the technician.', warm: 'Your previous work was, statistically, excellent.', cold: 'I have documented the shortcomings of your previous work. Please improve upon them.', bye: 'Prof. E. Lindqvist', joy: 'Remarkable. I have no corrections.', cross: 'I shall be writing this down.' },
-  Pixelpanda: { likes: ['score', 'case', 'style', 'lights'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda', joy: 'omg. OMG. clip that', cross: 'oh. ok. that is a choice' },
+  Pixelpanda: { likes: ['score', 'case', 'style', 'lights', 'shrink'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda', joy: 'omg. OMG. clip that', cross: 'oh. ok. that is a choice' },
   'Mr Tan': { likes: ['replace', 'diagnose', 'storage'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.', joy: 'Good.', cross: 'Not good.' },
-  'Aunt Marisol': { likes: ['dust', 'case', 'virus'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol', joy: 'Ay, precious! You are too thin. I will bring food.', cross: 'It is fine. No, no. It is fine.' },
-  Vesper: { likes: ['double', 'diagnose', 'hot'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.', joy: 'It is quiet now. Do you hear that? No. Exactly.', cross: 'It is still in there. I can tell.' },
+  'Aunt Marisol': { likes: ['dust', 'case', 'virus', 'rescue'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol', joy: 'Ay, precious! You are too thin. I will bring food.', cross: 'It is fine. No, no. It is fine.' },
+  Vesper: { likes: ['double', 'diagnose', 'hot', 'mend'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.', joy: 'It is quiet now. Do you hear that? No. Exactly.', cross: 'It is still in there. I can tell.' },
   'Coach Bruno': { likes: ['ram', 'cpu', 'build'], hello: "Let's go, champ!", warm: 'You brought the A game last time!', cold: 'We lost that last one. Shake it off. Do better.', bye: 'Hustle, Coach Bruno', joy: 'THAT is what I am talking about! Bring it in!', cross: 'Walk it off. Both of us. Walk it off.' },
 };
 
@@ -104,6 +104,39 @@ export const EMAILS = {
   ],
   'loop-murky': [['Pond water', 'My loop used to be clear pink. Now something is living in it, and the PC runs hot.']],
   'loop-leak': [['There is a stain on my desk', 'It is pink and it was not there on Monday. The PC keeps switching itself off.']],
+  keys: [
+    ['I want to hear it', 'I have listened to four hours of people typing, and now mine sounds wrong. I want one that sounds {sound}, with {feel}. {size}.{colour}'],
+    ['A keyboard, but a proper one', 'I write all day. Build me one that sounds {sound}. Under my fingers I want {feel}. {size}.{colour}'],
+    ['My flatmate has opinions about my typing', 'So I need a new one: {sound}, with {feel}. {size}. And nothing in it should rattle.{colour}'],
+  ],
+  desk: [
+    ['Everything in front of the PC', 'The PC is fine. What I touch is not. I need {list}.'],
+    ['First day at the new job', 'They gave me a desk with nothing on it. Please find me {list}.'],
+    ['A present', 'It is for somebody who has everything except {list}.'],
+  ],
+  cores: [
+    ['It takes all night', 'I make films, and the PC needs a whole night for one minute. The {name} is flat out. I need at least {goal} cores.'],
+    ['One hundred things at once', 'My {name} was fine until I started doing this for a living. Somebody told me to ask for {goal} cores, so I am asking.'],
+  ],
+  shrink: [
+    ['It has to be smaller', 'I moved. The PC did not get the message: it is bigger than the desk. Put everything in a case that is {size}, and do not make it slower.'],
+    ['On the train with it', 'I carry my PC to a friend\'s house every Friday, and my arms are getting longer. Can it be {size}? Same speed, please.'],
+    ['My flatmate calls it the fridge', 'I want something {size} on the shelf next to my plants. It has to be just as fast as it is now.'],
+  ],
+  mend: [
+    ['There was a pop', 'There was a pop, and a smell, and now nothing. It is the {part}. Please do not sell me another one. I want mine, the {name}, back on its feet.'],
+    ['It was my brother\'s', 'The {part} died last night. Everybody says to throw it away. My brother chose that {name}, and I am not throwing it away.'],
+    ['They do not make it like this', 'I am fond of my {name}. It smells of burnt toast now. Can the {part} be saved? Not swapped. Saved.'],
+  ],
+  rescue: [
+    ['Eleven years of photos', 'The PC says it has no drive. The drive has eleven years of photos on it. I do not care about the PC. All right, I do, but the photos first.'],
+    ['My book was on there', 'It was nearly finished. No, there is no copy. Yes, I know. Please get it back, and put it on a {name} that works.'],
+    ['Do not say the word backup', 'The drive is dead and everybody keeps saying the word. I need what was on it, on a {name} that works.'],
+  ],
+  tune: [
+    ['Faster. Same parts.', 'I am not buying anything new to play on. I want {goal} in FrameMark from what is in there, and no hotter than {temp} °C.'],
+    ['My friend got {goal}', 'He has the same PC as me and he got {goal} in FrameMark. The same PC! Do whatever he did, and keep it under {temp} °C.'],
+  ],
   none: [['Completely dead', 'I press the button and nothing happens at all.'], ['It has gone quiet', 'Yesterday it worked. Today it is furniture.']],
   all: [['Blinks and dies', 'The lights blink once and then it gives up. My cousin says it is haunted.']],
   cpuLight: [['Fans but no picture', 'The fans spin and nothing else happens. I need it for work.'], ['Pretending to work', 'It makes all the right noises. The screen disagrees.']],

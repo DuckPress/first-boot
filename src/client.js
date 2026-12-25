@@ -14,11 +14,13 @@ export function deskOf(job) {
   const roll = dice(job.name); const files = [...DESKTOP].map((f) => [roll(), f]).sort((a, b) => a[0] - b[0]).slice(0, 3 + Math.floor(roll() * 7)).map(([, f]) => f);
   return { wall: WALLS[Math.floor(roll() * WALLS.length)], files };
 }
-const PROGRAMS = { sieve: 'Sieve', mark: 'FrameMark', system: 'About this PC' };
+const PROGRAMS = { sieve: 'Sieve', mark: 'FrameMark', system: 'About this PC', rescue: 'Bring back', tuner: 'Tuner' };
+// Two of them come with the shop's gear, and only for the jobs that need it.
+const programsFor = (state, job) => Object.entries(PROGRAMS).filter(([id]) => (id === 'rescue' ? job.goals.files : id !== 'tuner' || R.canTune(state, job)));
 export const freshClient = () => ({ open: false, shows: 'dark', app: '', ads: [], picks: [], stage: 'idle', note: '' });
 
 // `cl` is what is happening on the screen: see freshClient. `score` is what this kind of job wants, when it wants one.
-export function clientHtml({ job, cl, seconds, busy }) {
+export function clientHtml({ state, job, cl, seconds, busy }) {
   const { pc } = job; const name = (slot) => PARTS[pc.parts[slot]?.id]?.name;
   if (cl.shows === 'dark') return '';
   if (cl.shows === 'nosignal') return '<div class="nosignal"><b>No signal</b><span>Check the cable. It is never the cable.</span></div>';
@@ -26,8 +28,8 @@ export function clientHtml({ job, cl, seconds, busy }) {
   if (cl.shows === 'nodisk') return '<div class="post"><b>No boot device found.</b><p>Insert something to start from, and press any key.</p><p class="blink">_</p></div>';
   if (cl.shows === 'logo') return `<div class="splash">${ICONS.flame}<b>Tealight</b><i></i></div>`;
   const { wall, files } = deskOf(job);
-  return `<div class="cdesk" style="--a:${wall[0]};--b:${wall[1]}"><div class="cicons">${Object.entries(PROGRAMS).map(([id, n]) => `<button data-act="run" data-id="${id}" data-key="run-${id}" ${busy ? 'disabled' : ''}>${ICONS[id]}<span>${n}</span></button>`).join('')}${files.map((f, i) => `<button class="file" data-act="snoop" data-id="${i}" data-key="file-${i}">${ICONS.folder}<span>${esc(f)}</span></button>`).join('')}</div>
-    ${cl.app ? `<section class="cwin ${cl.app}"><header><span>${ICONS[cl.app]}${PROGRAMS[cl.app]}</span><button data-act="run" data-id="" data-key="run-close" aria-label="Close ${PROGRAMS[cl.app]}" ${busy ? 'disabled' : ''}>✕</button></header>${{ sieve, mark, system }[cl.app]({ job, cl, seconds })}</section>` : ''}
+  return `<div class="cdesk" style="--a:${wall[0]};--b:${wall[1]}"><div class="cicons">${programsFor(state, job).map(([id, n]) => `<button data-act="run" data-id="${id}" data-key="run-${id}" ${busy ? 'disabled' : ''}>${ICONS[id]}<span>${n}</span></button>`).join('')}${files.map((f, i) => `<button class="file" data-act="snoop" data-id="${i}" data-key="file-${i}">${ICONS.folder}<span>${esc(f)}</span></button>`).join('')}</div>
+    ${cl.app ? `<section class="cwin ${cl.app}"><header><span>${ICONS[cl.app]}${PROGRAMS[cl.app]}</span><button data-act="run" data-id="" data-key="run-close" aria-label="Close ${PROGRAMS[cl.app]}" ${busy ? 'disabled' : ''}>✕</button></header>${{ sieve, mark, system, rescue, tuner }[cl.app]({ state, job, cl, seconds })}</section>` : ''}
     ${cl.ads.map((a, i) => `<section class="ad${a % ADVERTS.length} advert" style="left:${90 + ((i * 197) % 460)}px;top:${50 + ((i * 113) % 250)}px"><button class="shut" data-act="ad" data-id="${i}" data-key="ad-${i}" aria-label="Close this advert">✕</button><b>${ADVERTS[a % ADVERTS.length][0]}</b><p>${ADVERTS[a % ADVERTS.length][1]}</p><button data-act="bait" data-key="bait-${i}">${ADVERTS[a % ADVERTS.length][2]}</button></section>`).join('')}
     <footer class="cbar"><span>${ICONS.flame}Tealight</span><span>${job.type === 'flip' ? 'Somebody' : esc(job.name)}</span></footer></div>`;
 }
@@ -45,12 +47,24 @@ function mark({ job, cl }) {
   const { pc } = job;
   if (cl.stage === 'run') return '<div class="cbody film"><canvas class="fm" width="640" height="360"></canvas><button data-act="skip" data-key="skip">Skip ▸</button></div>';
   if (!pc.score) return `<div class="cbody mid">${ICONS.mark}<p>A short flight through a city that does not exist. The faster the PC, the smoother the flight.</p><button class="main" data-act="mark" data-key="mark">Start the test</button></div>`;
+  const close = pc.tune && R.limitOf(pc) - pc.tune < 2;
   const want = job.goals.score; const rows = [...RIVALS, ['This PC', pc.score], ...(want ? [['What was asked for', want]] : [])].sort((a, b) => a[1] - b[1]); const top = rows.at(-1)[1];
-  return `<div class="cbody result"><small>FrameMark score</small><b>${pc.score.toLocaleString('en-US')}</b><p>About ${framesOf(pc.score)} frames a second.</p>${rows.map(([n, s]) => `<div class="race ${n === 'This PC' ? 'me' : ''}"><span>${n}</span><i style="--w:${(s / top) * 100}%"></i><em>${s.toLocaleString('en-US')}</em></div>`).join('')}<button data-act="mark" data-key="mark">Run it again</button></div>`;
+  return `<div class="cbody result"><small>FrameMark score</small><b>${pc.score.toLocaleString('en-US')}</b><p>About ${framesOf(pc.score)} frames a second.${close ? ' The picture flickered, once.' : ''}</p>${rows.map(([n, s]) => `<div class="race ${n === 'This PC' ? 'me' : ''}"><span>${n}</span><i style="--w:${(s / top) * 100}%"></i><em>${s.toLocaleString('en-US')}</em></div>`).join('')}<button data-act="mark" data-key="mark">Run it again</button></div>`;
 }
 export const framesOf = (score) => Math.round(score / 60);
+function rescue({ state, job, cl, seconds }) {
+  if (cl.stage === 'run') return `<div class="cbody mid"><p>Putting everything back where it was…</p><div class="load" style="--t:${seconds}s"></div></div>`;
+  if (job.pc.parts.ssd.files) return `<div class="cbody mid">${ICONS.rescue}<p>Everything is back. The first folder is called “do not delete”.</p></div>`;
+  const why = R.whyNotRestore(state, job);
+  return `<div class="cbody mid">${ICONS.rescue}<p>${why || 'The rig has read all it can, and it can read a lot.'}</p><button class="main" data-act="restore" data-key="restore" ${why ? 'disabled' : ''}>Copy the files to this drive</button></div>`;
+}
+function tuner({ job }) {
+  const { pc } = job; const n = pc.tune || 0; const step = (by, label, sign, off) => `<button data-act="faster" data-id="${by}" data-key="faster${by}" aria-label="${label}" ${off ? 'disabled' : ''}>${sign}</button>`;
+  return `<div class="cbody mid tuner"><p>Every chip has a limit. None of them will tell you where.</p><div>${step(-1, 'Slower', '−', !n)}<b role="status">+${n}%</b>${step(1, 'Faster', '+', n >= R.TUNE_MOST)}</div>
+    <p>${R.temperature(pc)} °C and ${Math.round(R.load(pc))} W when it works hard.</p><p class="soft">Starting up proves nothing. A long flight does.</p></div>`;
+}
 function system({ job }) {
   const { pc } = job; const list = [['Processor', 'cpu'], ['Graphics', 'gpu'], ['Motherboard', 'board'], ['Storage', 'ssd'], ['Cooler', 'cooler'], ['Power supply', 'psu']];
   const t = R.temperature(pc); const n = R.noise(pc);
-  return `<div class="cbody"><dl>${list.map(([w, s]) => `<dt>${w}</dt><dd>${PARTS[pc.parts[s].id].name}</dd>`).join('')}<dt>Memory</dt><dd>${R.ramGb(pc)} GB</dd></dl><div class="gauges"><div><small>Processor, working hard</small><b class="${t > 85 ? 'bad' : ''}">${t} °C</b><meter min="24" max="105" high="85" value="${t}"></meter></div><div><small>Noise, working hard</small><b>${n} dB</b><meter min="15" max="50" high="40" value="${n}"></meter></div></div></div>`;
+  return `<div class="cbody"><dl>${list.map(([w, s]) => `<dt>${w}</dt><dd>${PARTS[pc.parts[s]?.id]?.name || 'the processor draws it'}</dd>`).join('')}<dt>Memory</dt><dd>${R.ramGb(pc)} GB</dd></dl><div class="gauges"><div><small>Processor, working hard</small><b class="${t > 85 ? 'bad' : ''}">${t} °C</b><meter min="24" max="105" high="85" value="${t}"></meter></div><div><small>Noise, working hard</small><b>${n} dB</b><meter min="15" max="50" high="40" value="${n}"></meter></div></div></div>`;
 }

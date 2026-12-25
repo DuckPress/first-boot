@@ -1,6 +1,11 @@
 // What there is to work towards: a name for yourself, things worth doing once, and one last big order.
 // Pure data. `now` counts how far a shop has come and `of` is where it ends.
 import { NOTES, REGULARS, SYMPTOMS } from './people.js';
+import { TREE } from './tree.js';
+import { FITTINGS } from './fittings.js';
+
+const GEAR = Object.keys(FITTINGS).filter((id) => FITTINGS[id].kind === 'gear'); const TOOLS = Object.keys(TREE).filter((id) => TREE[id].price);
+const had = (list, from) => from.filter((id) => list.includes(id)).length;
 
 export const RANKS = [
   { name: 'New in town', at: 0 }, { name: 'Known on the street', at: 12 }, { name: 'Trusted', at: 40 }, { name: 'Talk of the town', at: 85 }, { name: 'Best in the city', at: 140 },
@@ -21,6 +26,18 @@ export const GOALS = {
   loop: { name: 'Plumber', text: 'Finish a water loop job.', cash: 300, of: 1, now: (s) => s.tally.loops },
   proper: { name: 'A proper shop', text: 'Own the second bench and the display window.', cash: 300, of: 2, now: (s) => ['bench2', 'window'].filter((id) => s.fit.owned.includes(id)).length },
   fifty: { name: 'Fifty PCs', text: 'Send back fifty PCs.', cash: 500, of: 50, now: (s) => s.tally.served },
+  mend: { name: 'Smell of solder', text: 'Save three burnt parts.', cash: 300, of: 3, now: (s) => s.tally.mend },
+  rescue: { name: 'Never really gone', text: 'Bring back the files of three customers.', cash: 300, of: 3, now: (s) => s.tally.rescue },
+  tune: { name: 'A little faster', text: 'Finish three tuning jobs.', cash: 300, of: 3, now: (s) => s.tally.tune },
+  neat: { name: 'Not a wire in sight', text: 'Put the cables of ten customers right.', cash: 300, of: 10, now: (s) => s.tally.neat },
+  keys: { name: 'Click, clack, thock', text: 'Build keyboards for three customers.', cash: 300, of: 3, now: (s) => s.tally.keys },
+  gear: { name: 'Nothing we cannot do', text: 'Own all the gear for harder jobs.', cash: 500, of: GEAR.length, now: (s) => had(s.fit.owned, GEAR) },
+  tools: { name: 'Full toolbox', text: 'Buy every tool at the Academy.', cash: 300, of: TOOLS.length, now: (s) => had(s.tools, TOOLS) },
+  annex: { name: 'Through the wall', text: 'Take over the shop next door.', cash: 500, of: 1, now: (s) => had(s.fit.owned, ['annex']) },
+  ten: { name: 'Ten in a row', text: 'Ten customers running give you five stars.', cash: 400, of: 10, now: (s) => s.tally.best },
+  month: { name: 'A month of mornings', text: 'Open the shop on day 30.', cash: 300, of: 30, now: (s) => s.day },
+  saved: { name: 'For a rainy day', text: 'Have $10,000 in the bank.', cash: 500, of: 10000, now: (s) => Math.max(0, s.cash) },
+  hundred: { name: 'One hundred PCs', text: 'Send back a hundred PCs.', cash: 1000, of: 100, now: (s) => s.tally.served },
 };
 
 // The last order, in three parts. R. is the old owner, who left the shop and the notes.

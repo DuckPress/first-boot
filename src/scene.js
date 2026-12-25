@@ -43,7 +43,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   room.bench2.add(second);
   // The player's own PCs, running in the window.
   const windows = [...[-2.4, 2.4].map((z) => [room.plinth, 0, z, Math.PI / 2 - Math.sign(z) * 0.3]), ...room.stands.map((x) => [room.annex, x, 23, Math.PI - (x + 6) * 0.045])].map(([home, x, z, turn], i) => {
-    const v = createPcView(home, { still });
+    const v = createPcView(home, { still, desk: false });
     v.group.position.set(x, FLOOR + 5.36, z); v.group.rotation.y = turn; v.group.scale.setScalar(0.78); v.group.userData.go = `show:${i}`;
     return { v, pc: null };
   });
@@ -148,10 +148,10 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
 
   // ---------- Camera ----------
-  const VIEWS = { bench: [[1.9, 1.9, 11.2], [0, 0.42, 0]], desk: [[-8.6, 0.2, 5], [-11, -0.9, -0.8]], door: [[13.4, 2.1, 9.6], [-5, -0.6, 0.6]], title: [[7.8, 2, 11.2], [-2.2, 0.7, 0]] };
+  const VIEWS = { bench: [[1.9, 1.9, 11.2], [0, 0.42, 0]], mat: [[0.7, 3.4, 8.4], [-0.3, -1.75, 1.3]], desk: [[-8.6, 0.2, 5], [-11, -0.9, -0.8]], door: [[13.4, 2.1, 9.6], [-5, -0.6, 0.6]], title: [[7.8, 2, 11.2], [-2.2, 0.7, 0]] };
   const GLASS = { w: 3.5, h: 2.05 }; const HALF_DESK = Math.tan((42 * Math.PI) / 360);
   const deskDistance = () => Math.max(GLASS.h / 0.8, GLASS.w / 0.94 / camera.aspect) / (2 * HALF_DESK);
-  let view = 'room';
+  let view = 'room'; let onMat = false; // whether the job at the bench is something lying on it, and not a PC
   let glide = null;
   function setView(name, now) {
     if (view === name && !now) return;
@@ -159,7 +159,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     let p; let t;
     if (name === 'room') { stride = 0; walking = 0; p = eye(); t = p.clone().add(facing().multiplyScalar(8)); } else {
       Object.assign(player, STAND[name] || { x: 10.4, z: 6.4, yaw: 1.05, pitch: -0.12 }); // the title and the door both start the day just inside, clear of the way in
-      [p, t] = VIEWS[name].map((v) => new THREE.Vector3(...v));
+      [p, t] = VIEWS[name === 'bench' && onMat ? 'mat' : name].map((v) => new THREE.Vector3(...v));
       // Pull back on narrow screens so the whole PC stays in frame.
       p.sub(t).multiplyScalar(Math.min(Math.max(1, 1.05 / camera.aspect), 1.8)).add(t);
       // At the desk, look at the monitor square on, so the page can lie exactly over its glass.
@@ -274,7 +274,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const handsPass = new RenderPass(hands.scene, hands.camera);
   handsPass.clear = false; handsPass.clearDepth = true;
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.5, 1.05);
-  const corners = new CornerPass(camera);
+  const corners = new CornerPass(camera, room.sun, room.windowAt);
   for (const pass of [new RenderPass(scene, camera), corners, handsPass, bloom, new OutputPass()]) composer.addPass(pass);
   let lookTimer = 0;
   let holdTime = 0.6;
@@ -360,6 +360,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     setGuest: visitors.set, guestReady: visitors.ready, guestTakes: visitors.takesPc, guestTalk: visitors.talk, guestReact: visitors.react,
     faceGuest() { gaze = visitors.face(); },
     setRank(n) { room.setRank(n); },
+    lookAtMat(yes) { if (yes === onMat) return; onMat = yes; if (view === 'bench') { view = ''; setView('bench'); } },
+    setDeskKeys(kb) { room.setDeskKeys(kb); },
     dress(fit) { lastFit = fit; if (room.dress(fit)) stale = 2; },
     // How loud the PC on the bench is from here, from 0 to 1.
     // The size of the monitor's glass on screen, once you are sitting down. It is always in the middle.

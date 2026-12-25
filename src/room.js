@@ -5,6 +5,7 @@ import { texture } from './textures.js';
 import { FITTINGS } from './fittings.js';
 import { REACH, SOFT } from './effects.js';
 import { free } from './pcview.js';
+import { keyboardModel } from './deskware.js';
 
 export const FLOOR = -6.2;
 const WOOD = { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 };
@@ -115,8 +116,7 @@ export function createRoom(scene) {
   const monitor = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.05), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: texture('screen'), emissiveIntensity: 0.9, roughness: 0.25 }));
   monitor.position.set(0, -0.9, -0.485); desk.add(monitor);
   box(desk, 0.4, 0.9, 0.3, 0x1c2125, 0, -2.3, -0.7, { rough: 0.4 }); box(desk, 1.5, 0.08, 0.9, 0x1c2125, 0, -2.71, -0.7, { rough: 0.4 });
-  box(desk, 2.6, 0.1, 0.8, 0xd8d3c6, 0, -2.7, 0.8, { rough: 0.6 });
-  for (let r = 0; r < 4; r++) for (let k = 0; k < 13; k++) box(desk, 0.15, 0.05, 0.13, 0xf4f1ea, -1.14 + k * 0.19, -2.63, 0.53 + r * 0.18, { rough: 0.5, round: 0.015 });
+  const deskKeys = new THREE.Group(); deskKeys.name = 'keep'; deskKeys.position.set(-0.25, -2.75, 0.85); deskKeys.scale.setScalar(0.62); desk.add(deskKeys); // the shop's own keyboard: see setDeskKeys
   box(desk, 0.36, 0.14, 0.55, 0xf4f1ea, 1.8, -2.68, 0.8, { rough: 0.4, round: 0.06 });
   // Chair
   const chair = new THREE.Group(); chair.position.set(-6.9, FLOOR, -2.6); chair.rotation.y = -0.6; room.add(chair);
@@ -187,6 +187,27 @@ export function createRoom(scene) {
   box(plinth, 3.3, 0.16, 9.7, 0xffffff, 0, FLOOR + 2.98, 0, WOOD);
   for (const z of [-2.4, 2.4]) disc(plinth, 1.45, 0.12, 0x1c2125, 0, FLOOR + 3.1, z, 40, { rough: 0.35, metal: 0.4 }).rotation.x = 0;
   contact(5.4, 11, 0.3, 0, 0, plinth);
+  // Gear for harder jobs stands on a shelf over the bench.
+  const gearShelf = new THREE.Group(); const gear = Object.fromEntries(['solder', 'rig', 'tuner', 'keymat'].map((id, i) => { const g = new THREE.Group(); g.position.set(-2.65 + i * 1.72, 2.62, -4.25); return [id, g]; }));
+  for (const g of [gearShelf, ...Object.values(gear)]) { g.name = 'keep'; g.visible = false; room.add(g); }
+  box(gearShelf, 7, 0.16, 1.3, 0xffffff, 0, 2.54, -4.25, WOOD); for (const x of [-3, 3]) box(gearShelf, 0.14, 0.7, 1, 0x2a2f33, x, 2.12, -4.4, { rough: 0.5, metal: 0.5 });
+  { // An iron resting in its coil, next to the box that heats it
+    const g = gear.solder; box(g, 0.9, 0.62, 0.8, 0x2f6fb0, -0.4, 0.31, 0, { rough: 0.45 }); box(g, 0.5, 0.2, 0.02, 0x1b2a1f, -0.48, 0.42, 0.41, { emissive: 0xff5a2a, emissiveIntensity: 0.5 }); disc(g, 0.09, 0.08, 0xe9e4d8, -0.1, 0.2, 0.42, 18);
+    box(g, 0.6, 0.1, 0.6, 0x20262b, 0.55, 0.05, 0.1, { rough: 0.6 }); for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 18), mat(0xc9d1d6, { metal: 0.9, rough: 0.3 })); r.position.set(0.55, 0.3 + i * 0.045, 0.22 - i * 0.075); r.rotation.x = 0.5; g.add(r); }
+    const iron = disc(g, 0.06, 0.62, 0xe2683c, 0.55, 0.6, -0.28, 14, { rough: 0.5 }); iron.rotation.x = 2.1;
+  }
+  { // Two docks for drives, and a row of small lights
+    const g = gear.rig; box(g, 1.5, 0.5, 0.95, 0x23282c, 0, 0.25, 0, { rough: 0.4, metal: 0.4 }); for (const x of [-0.35, 0.3]) { box(g, 0.46, 0.04, 0.2, 0x0b0d0e, x, 0.51, 0); box(g, 0.4, 0.55, 0.1, 0x8fa3ae, x, 0.72, 0, { metal: 0.7, rough: 0.35 }); }
+    for (let i = 0; i < 6; i++) box(g, 0.06, 0.06, 0.02, 0x43d17c, -0.55 + i * 0.14, 0.16, 0.48, { emissive: 0x43d17c, emissiveIntensity: 0.6 });
+  }
+  { // A drawer unit full of switches, with a keyboard leaning on it
+    const g = gear.keymat; g.userData.go = 'keys'; box(g, 1.15, 0.8, 0.6, 0x2f6b5c, 0, 0.4, -0.15, { rough: 0.5 }); for (let i = 0; i < 12; i++) { const x = -0.4 + (i % 4) * 0.265; const y = 0.16 + Math.floor(i / 4) * 0.24; box(g, 0.24, 0.2, 0.03, 0xe9e4d8, x, y, 0.16, { rough: 0.6, round: 0.01 }); disc(g, 0.025, 0.03, [0xe2683c, 0x3f9bd8, 0xffc83d, 0x8a5a38][i % 4], x, y, 0.19, 10); }
+    const k = new THREE.Group(); k.position.set(0.02, 0.86, -0.12); k.rotation.x = 0.35; k.scale.setScalar(0.36); g.add(k); k.add(keyboardModel({ size: 'k65', case: 'wood', mount: 'tray', plate: 'fr4', switch: 'custard', caps: 'thick', colour: 'lagoon', mods: [] }));
+  }
+  { // A round dial in a box, with two test leads
+    const g = gear.tuner; box(g, 1.25, 0.95, 0.6, 0xd9a530, 0, 0.48, 0, { rough: 0.5 }); disc(g, 0.36, 0.05, 0xf4f1ea, -0.2, 0.54, 0.31, 32, { rough: 0.4 }); const needle = box(g, 0.03, 0.3, 0.02, 0xc2282d, -0.13, 0.62, 0.35); needle.rotation.z = -0.55;
+    for (const [y, c] of [[0.7, 0xc2282d], [0.42, 0x1b1f23]]) { disc(g, 0.07, 0.08, c, 0.42, y, 0.32, 14); const lead = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.022, 6, 20, 3.1), mat(c, { rough: 0.7 })); lead.position.set(0.68, y - 0.04, 0.33); lead.rotation.z = 3.1; g.add(lead); }
+  }
   bench2.visible = plinth.visible = false;
   // Next door: a long stand under a sign, for four more PCs.
   const annex = group('annex', 0, 0, 0);
@@ -211,7 +232,7 @@ export function createRoom(scene) {
     g.visible = false; return g;
   });
 
-  for (const g of [bench, desk, shelf, door, leaf, counter, bench2, plinth, annex, ...frames, room]) bake(g); // hundreds of little boxes become a handful of meshes
+  for (const g of [bench, desk, shelf, door, leaf, counter, bench2, plinth, annex, gearShelf, ...Object.values(gear), ...frames, room]) bake(g); // hundreds of little boxes become a handful of meshes
 
   // ---------- Light ----------
   const hemi = new THREE.HemisphereLight(0xfff6e6, 0x7a6248, 0.9); scene.add(hemi);
@@ -260,6 +281,8 @@ export function createRoom(scene) {
     shown = key;
     drawLooks(fit);
     bench2.visible = fit.owned.includes('bench2'); plinth.visible = fit.owned.includes('window');
+    for (const [id, g] of Object.entries(gear)) g.visible = fit.owned.includes(id);
+    gearShelf.visible = Object.values(gear).some((g) => g.visible);
     annex.visible = fit.owned.includes('annex'); poster.position.x = annex.visible ? 2.6 : -6.5; // the archway goes where the poster was
     relight();
     return true;
@@ -268,8 +291,9 @@ export function createRoom(scene) {
 
   return {
     bench, desk, shelf, door, bench2, plinth, annex, stands, dress, looks,
-    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...[bench2, plinth, annex].filter((g) => g.visible)]; },
-    counter, monitor,
+    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...[bench2, plinth, annex, gear.keymat].filter((g) => g.visible)]; },
+    setDeskKeys(kb) { const key = JSON.stringify(kb); if (deskKeys.userData.key === key) return; deskKeys.userData.key = key; deskKeys.clear(); deskKeys.add(keyboardModel(kb)); },
+    counter, monitor, sun, windowAt: -17,
     setRank(n) { frames.forEach((f, i) => { f.visible = i < n; }); },
     // Swings the door towards open or shut. Says whether it moved.
     swing(open, dt) { const goal = open ? 1.75 : 0; const d = goal - leaf.rotation.y; if (Math.abs(d) < 0.002) return false; leaf.rotation.y += d * (1 - Math.exp(-dt * 6)); return true; },

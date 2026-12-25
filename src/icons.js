@@ -15,6 +15,8 @@ export const ICONS = {
   sieve: tile('#4fb0c9', '#23708a', `<path d="M10 17h28c0 10-6 17-14 17s-14-7-14-17z" fill="#fff"/><path d="M36 15l5-4" ${line}/><g fill="#23708a"><circle cx="18" cy="22" r="1.700"/><circle cx="24" cy="22" r="1.700"/><circle cx="30" cy="22" r="1.700"/><circle cx="21" cy="27" r="1.700"/><circle cx="27" cy="27" r="1.700"/></g>`, 'sieve'),
   mark: tile('#e24f7a', '#7a1f5c', `<path d="M11 33a13 13 0 1 1 26 0" ${line}/><path d="M24 33l7-11" stroke="#ffc83d" stroke-width="3.400" stroke-linecap="round"/><circle cx="24" cy="33" r="3" fill="#fff"/>`, 'mark'),
   system: tile('#7e8c94', '#444f56', `<rect x="14" y="14" width="20" height="20" rx="3" ${line}/><rect x="20" y="20" width="8" height="8" fill="#ffc83d"/><path d="M19 9v5M29 9v5M19 34v5M29 34v5M9 19h5M9 29h5M34 19h5M34 29h5" ${line} stroke-width="2.200"/>`, 'system'),
+  rescue: tile('#6fae9c', '#2f6b5c', `<rect x="12" y="13" width="24" height="22" rx="3" fill="#fff"/><path d="M24 17v11M19 24l5 5 5-5M17 32h14" fill="none" stroke="#2f6b5c" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>`, 'rescue'),
+  tuner: tile('#f0b429', '#b8621b', `<path d="M27 9L14 27h9l-3 13 14-19h-9z" fill="#fff"/>`, 'tuner'),
   folder: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 13a3 3 0 0 1 3-3h11l4 5h17a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#e0a52e"/><path d="M5 20h38v17a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#ffc957"/></svg>',
   flame: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6c2 8 9 11 9 19a9 9 0 0 1-18 0c0-5 3-7 4-11 2 2 3 4 3 6 2-3 3-8 2-14z" fill="#ffc83d"/><path d="M24 22c1 4 4 5 4 8a4 4 0 0 1-8 0c0-3 3-4 4-8z" fill="#fff6dc"/><rect x="12" y="36" width="24" height="6" rx="3" fill="#e9e4d8"/></svg>',
 };

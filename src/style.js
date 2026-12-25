@@ -1,5 +1,6 @@
 // Lights, themes and the style score. Which looks go together is this game's opinion, so the numbers here are easy to change.
 import { PARTS } from './parts.js';
+import { neatness } from './cables.js';
 
 export const COLOURS = {
   'Ice white': '#eaf4ff', 'Warm white': '#ffb46b', Red: '#ff1a1a', Orange: '#ff6a00', Green: '#19ff5a', Cyan: '#00e5ff', Blue: '#1f55ff', Violet: '#6a2bff', Magenta: '#ff2bd6', Pink: '#ff6fb5', Off: '#000000',
@@ -97,7 +98,7 @@ export function styleScore(pc, { theme, wish }, allPlugged) {
   else if (['cycle', 'rainbow', 'heat'].includes(effect)) lights = 6; // colours that wander only match for a moment
   else lights = 25 * lampMatch(color, t.light) * (t.effects.includes(effect) ? 1 : 0.6);
 
-  const tidy = (pc.tidy ? 5 : 0) + (allPlugged ? 5 : 0) + (STRIPS.some((s) => part(pc, s)?.id === 'dots' || part(pc, s)?.plug === 12) ? 0 : 5) + (light.dark || light.over || fault ? 0 : 5);
+  const tidy = Math.round(5 * neatness(pc)) + (allPlugged ? 5 : 0) + (STRIPS.some((s) => part(pc, s)?.id === 'dots' || part(pc, s)?.plug === 12) ? 0 : 5) + (light.dark || light.over || fault ? 0 : 5);
   const finish = (new Set(fans.map((s) => pc.parts[s].id)).size <= 1 ? 5 : 0) + (new Set(sticks.map((s) => pc.parts[s].id)).size === 1 ? 5 : 0) + (!wish || WISHES[wish].ok(pc) ? 5 : 0);
   const round = Math.round;
   return { colours: round(colours), lights: round(lights), tidy, finish, total: round(colours) + round(lights) + tidy + finish };

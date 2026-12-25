@@ -68,6 +68,7 @@ export function createSound(prefs) {
     cable() { puff(1500, 22, { loud: 0.22, q: 3 }); puff(2700, 20, { at: 0.07, loud: 0.26, q: 4 }); },
     dust() { puff(3600, 420, { type: 'highpass', loud: 0.07, rise: 0.05 }); },
     tie() { for (let i = 0; i < 8; i++) puff(1900 + i * 190, 13, { at: i * 0.026, loud: 0.15, q: 5 }); },
+    pick() { puff(900, 60, { loud: 0.14, to: 1500 }); }, route() { puff(700, 200, { type: 'lowpass', loud: 0.3, rise: 0.05, to: 1400 }); puff(1500, 22, { at: 0.17, loud: 0.2, q: 3 }); }, untie() { puff(3000, 26, { loud: 0.3, q: 3 }); },
     fill() { bubbles(6, 170, 330); }, drain() { bubbles(9, 110, 240); puff(700, 700, { loud: 0.05, rise: 0.1, to: 350 }); },
     gurgle() { bubbles(14, 90, 210); },
     paste() { puff(650, 220, { type: 'lowpass', loud: 0.28, rise: 0.06, to: 260 }); },
@@ -77,6 +78,17 @@ export function createSound(prefs) {
     cash() { puff(2200, 40, { loud: 0.25, q: 2 }); puff(500, 90, { type: 'lowpass', at: 0.05, loud: 0.4 }); strike(1870, 0.13, 0.07); strike(2350, 0.2, 0.05); },
     bell() { strike(1240, 0, 0.09); strike(1240, 0.17, 0.055); strike(1310, 0.33, 0.03); },
     knock() { for (const at of [0, 0.17, 0.34]) { puff(260, 90, { type: 'lowpass', at, loud: 0.9 }); tone(150, 80, { at, loud: 0.16, to: 90 }); } },
+    // One key of a keyboard, going down or coming back up. `v` is its voice, from keyboards.js, and `long` is for keys that stand on a wire.
+    key(v, long = false, up = false) {
+      const f = v.hz * (0.94 + Math.random() * 0.12) * (long ? 0.72 : 1) * (up ? 1.45 : 1); const loud = (0.05 + (v.loud / 100) ** 1.5 * 0.55) * (up ? 0.42 : 1); const soft = v.soft ? 0.35 : 1;
+      puff(f * 2.2, 20 + (100 - v.pitch) * 0.35, { loud, q: 1.1, to: f * 1.4 }); tone(f, 38 + (100 - v.pitch) * 0.5, { loud: loud * 0.42, to: f * 0.72, type: 'triangle', rise: 0.001 }); // the bottom, and the body under it
+      if (!v.soft) puff(2200 + v.pitch * 32, 9, { loud: loud * 0.35 * (0.4 + v.pitch / 100), q: 1.6 });
+      if (v.kind === 'click') { puff(5200, 7, { loud: 0.2, q: 3, at: up ? 0 : 0.002 }); tone(4100, 14, { loud: 0.035, rise: 0.001 }); } else if (v.kind === 'bump' && !up) puff(1300, 10, { loud: 0.06 * soft, q: 2 });
+      if (v.scratch) puff(6200, 34, { type: 'highpass', loud: 0.012 + v.scratch * 0.001, rise: 0.012 });
+      if (v.ping > 6) tone(2650 + Math.random() * 500, 190 + v.ping * 5, { at: 0.006, loud: v.ping * 0.0009 });
+      if (v.hollow > 8) { tone(f * 0.52, 120, { at: 0.008, loud: v.hollow * 0.0022 }); puff(f * 1.1, 90, { type: 'lowpass', at: 0.012, loud: v.hollow * 0.003 }); }
+      if (long && v.rattle) for (let i = 0; i < 3; i++) puff(1700 + Math.random() * 1500, 9, { at: 0.012 + i * 0.013 + Math.random() * 0.006, loud: 0.13, q: 3 });
+    },
     tap() { puff(2400, 14, { loud: 0.12, q: 2 }); },
     click() { puff(1300, 24, { loud: 0.4, q: 2 }); tone(140, 50, { loud: 0.12, to: 90 }); },
     beep(step = 0) { tone(880 + step * 70, 70, { type: 'square', loud: 0.05 }); },

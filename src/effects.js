@@ -1,4 +1,4 @@
-// Two things high quality adds to the light: corners that darken where surfaces meet, and shadows that blur the further they fall.
+// Three things high quality adds to the light: corners that darken where surfaces meet, sunbeams in the dusty air, and shadows that blur the further they fall.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
@@ -38,32 +38,53 @@ const SMOOTH = `${PLACE}
     for (int i = -3; i <= 3; i++) { vec2 at = vUv + along * float(i) / size; float w = exp(-float(i * i) * 0.13) * max(0.0, 1.0 - abs(place(at).z - z) / (0.02 * -z + 0.03)) + 0.0001; sum += texture2D(tShade, at).x * w; weight += w; }
     gl_FragColor = vec4(vec3(sum / weight), 1.0);
   }`;
+// Walks from the eye to whatever is seen, and asks the sun's shadow map at each step whether the air there is lit.
+// Whatever stands in the light, from the bars of the window to a PC on its plinth, cuts its own dark line through the beam.
+const RAYS = `${PLACE}
+  uniform sampler2DShadow tSun; uniform mat4 toWorld; uniform mat4 toSun; uniform vec3 eye; uniform vec3 sunWay; uniform float wall;
+  const int STEPS = 20;
+  void main() {
+    vec3 far = ( toWorld * vec4( place( vUv ), 1.0 ) ).xyz - eye;
+    if ( eye.x + far.x < wall ) far *= ( wall - eye.x ) / far.x; // the air outside the window is not dusty
+    float len = length( far ); vec3 way = far / len; len = min( len, 32.0 );
+    float start = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); float lit = 0.0;
+    for ( int i = 0; i < STEPS; i ++ ) { vec4 c = toSun * vec4( eye + way * len * ( float( i ) + start ) / float( STEPS ), 1.0 ); lit += textureLod( tSun, vec3( c.xy / c.w, c.z / c.w - 0.002 ), 0.0 ); }
+    float toward = dot( way, sunWay ); // dust glows most when you look towards the light
+    gl_FragColor = vec4( vec3( min( 1.0, lit / float( STEPS ) * len * 0.05 * ( 0.6 + 0.5 * max( 0.0, toward ) ) ) ), 1.0 );
+  }`;
 // Lamps and lit screens make their own light, so they are left alone.
 const APPLY = `
-  uniform sampler2D tColor; uniform sampler2D tShade; uniform float strength; varying vec2 vUv;
-  void main() { vec4 c = texture2D(tColor, vUv); float glow = smoothstep(0.7, 1.3, max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c.rgb * mix(1.0, texture2D(tShade, vUv).x, strength * (1.0 - glow)), c.a); }`;
+  uniform sampler2D tColor; uniform sampler2D tShade; uniform sampler2D tRays; uniform vec3 beam; uniform float strength; varying vec2 vUv;
+  void main() { vec4 c = texture2D(tColor, vUv); float glow = smoothstep(0.7, 1.3, max(c.r, max(c.g, c.b))); gl_FragColor = vec4(c.rgb * mix(1.0, texture2D(tShade, vUv).x, strength * (1.0 - glow)) + beam * texture2D(tRays, vUv).x, c.a); }`;
 
 export class CornerPass extends Pass {
-  constructor(camera) {
+  // `sun` is the light that comes in at the window, and `wall` the x of the wall that window is in.
+  constructor(camera, sun, wall) {
     super();
-    this.camera = camera; this.size = new THREE.Vector2(1, 1);
+    this.camera = camera; this.sun = sun; this.size = new THREE.Vector2(1, 1);
     const make = (fragmentShader, more = {}) => new THREE.ShaderMaterial({ vertexShader: QUAD, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, uniforms: { tDepth: { value: null }, unproject: { value: new THREE.Matrix4() }, size: { value: this.size }, ...more } });
-    this.look = make(LOOK, { zoom: { value: 1 } }); this.smooth = make(SMOOTH, { tShade: { value: null }, along: { value: new THREE.Vector2() } }); this.apply = make(APPLY, { tColor: { value: null }, tShade: { value: null }, strength: { value: 1 } });
+    this.look = make(LOOK, { zoom: { value: 1 } }); this.smooth = make(SMOOTH, { tShade: { value: null }, along: { value: new THREE.Vector2() } }); this.apply = make(APPLY, { tColor: { value: null }, tShade: { value: null }, tRays: { value: null }, beam: { value: new THREE.Color(0) }, strength: { value: 1 } });
+    this.rays = make(RAYS, { tSun: { value: null }, toWorld: { value: new THREE.Matrix4() }, toSun: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, sunWay: { value: new THREE.Vector3() }, wall: { value: wall } });
     const flat = () => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
-    this.a = flat(); this.b = flat(); this.quad = new FullScreenQuad();
+    this.a = flat(); this.b = flat(); this.c = flat(); this.quad = new FullScreenQuad();
   }
   // Drawn at half size: the shade is soft anyway, and this is a quarter of the work.
   set strength(k) { this.apply.uniforms.strength.value = k; }
-  setSize(...full) { const [w, h] = full.map((x) => Math.max(1, Math.ceil(x / 2))); this.size.set(w, h); this.a.setSize(w, h); this.b.setSize(w, h); }
+  setSize(...full) { const [w, h] = full.map((x) => Math.max(1, Math.ceil(x / 2))); this.size.set(w, h); this.a.setSize(w, h); this.b.setSize(w, h); this.c.setSize(w, h); }
   render(renderer, writeBuffer, readBuffer) {
-    const { camera, quad, look, smooth, apply, a, b } = this;
+    const { camera, quad, look, smooth, apply, a, b, c, sun, rays } = this;
     const draw = (material, to) => { quad.material = material; renderer.setRenderTarget(to); quad.render(renderer); };
-    for (const m of [look, smooth]) { m.uniforms.tDepth.value = readBuffer.depthTexture; m.uniforms.unproject.value.copy(camera.projectionMatrixInverse); }
+    for (const m of [look, smooth, rays]) { m.uniforms.tDepth.value = readBuffer.depthTexture; m.uniforms.unproject.value.copy(camera.projectionMatrixInverse); }
     look.uniforms.zoom.value = this.size.y / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    draw(look, a);
-    smooth.uniforms.tShade.value = a.texture; smooth.uniforms.along.value.set(1, 0); draw(smooth, b);
-    smooth.uniforms.tShade.value = b.texture; smooth.uniforms.along.value.set(0, 1); draw(smooth, a);
-    apply.uniforms.tColor.value = readBuffer.texture; apply.uniforms.tShade.value = a.texture; draw(apply, this.renderToScreen ? null : writeBuffer);
+    // Smooths what is in `to`, along and then across, by way of `b`.
+    const soften = (to) => { smooth.uniforms.tShade.value = to.texture; smooth.uniforms.along.value.set(1, 0); draw(smooth, b); smooth.uniforms.tShade.value = b.texture; smooth.uniforms.along.value.set(0, 1); draw(smooth, to); };
+    draw(look, a); soften(a);
+    const bright = sun.shadow.map && sun.intensity > 0.15 ? sun.intensity : 0; apply.uniforms.beam.value.copy(sun.color).multiplyScalar(bright * 0.24);
+    if (bright) { // nothing to see at night or in the rain, so nothing to work out
+      const u = rays.uniforms; u.tSun.value = sun.shadow.map.depthTexture; u.toSun.value.copy(sun.shadow.matrix); u.toWorld.value.copy(camera.matrixWorld); u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.sunWay.value.copy(sun.position).sub(sun.target.position).normalize();
+      draw(rays, c); soften(c);
+    }
+    apply.uniforms.tColor.value = readBuffer.texture; apply.uniforms.tShade.value = a.texture; apply.uniforms.tRays.value = c.texture; draw(apply, this.renderToScreen ? null : writeBuffer);
   }
 }
 
