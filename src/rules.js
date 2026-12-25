@@ -66,15 +66,16 @@ export const allPlugged = (pc) => neededCables(pc).every((c) => pc.cables[c]) &&
 
 // How tall the cooler ends up. A fan pushed up by tall memory counts too.
 const TOWERS = ['tower', 'dual', 'arch'];
-function coolerHeight(p, stick) { return p.height + (TOWERS.includes(p.shape) ? Math.max(0, (stick?.tall || 0) - 45) : 0); }
+const coolerHeight = (p, tall) => p.height + (TOWERS.includes(p.shape) ? Math.max(0, tall - 45) : 0);
+const tallest = (pc) => Math.max(0, ...['ram1', 'ram2'].map((s) => part(pc, s)?.tall || 0));
 export const RADIATOR_AT = { top: 'at the top', front: 'at the front', low: 'down low' };
 const RAD_DEPTH = 55; // a front radiator and its fans take this much away from the graphics card
 // What stops a radiator from hanging in each place. Customers sometimes have one mounted too low, which players never do.
 export function radiatorSpots(pc, p) {
-  const box = part(pc, 'case'); const stick = part(pc, 'ram1') || part(pc, 'ram2');
+  const box = part(pc, 'case');
   const both = !box.maxRad ? `${box.name} has no room for a radiator.` : p.rad > box.maxRad ? `${box.name} only holds radiators to ${box.maxRad} mm.` : '';
   return {
-    top: both || (pc.parts.fan3 ? 'A fan is in the way at the top.' : stick?.tall > 50 ? 'The memory is too tall for a radiator above it.' : ''),
+    top: both || (pc.parts.fan3 ? 'A fan is in the way at the top.' : tallest(pc) > 50 ? 'The memory is too tall for a radiator above it.' : ''),
     front: both || (pc.parts.fan1 || pc.parts.fan2 ? 'Fans are in the way at the front.' : part(pc, 'gpu')?.length > box.maxGpu - RAD_DEPTH ? 'The graphics card leaves no room at the front.' : ''),
   };
 }
@@ -93,10 +94,10 @@ export function whyNotFit(pc, id, slot) {
   if (slot === 'gpu' && p.length > room) return `${p.name} is ${p.length - room} mm too long for ${box.name}${room < box.maxGpu ? ' with that radiator' : ''}.`;
   if (slot === 'gpu' && p.water && !part(pc, 'cooler')?.loop) return `${p.name} has no fans. It needs a water loop.`;
   if (slot === 'cooler' && p.rad) { const spots = radiatorSpots(pc, p); if (spots.top && spots.front) return spots.top; }
-  const cooler = slot === 'cooler' ? p : part(pc, 'cooler'); const stick = p.type === 'ram' ? p : part(pc, 'ram1') || part(pc, 'ram2');
+  const cooler = slot === 'cooler' ? p : part(pc, 'cooler'); const tall = Math.max(tallest(pc), p.tall || 0);
   if ((slot === 'cooler' || p.type === 'ram') && cooler && !cooler.rad) {
-    const over = coolerHeight(cooler, stick) - box.maxCooler;
-    if (over > 0) return `${cooler.name} would be ${over} mm too tall for ${box.name}${coolerHeight(cooler, stick) > cooler.height ? ' over that memory' : ''}.`;
+    const over = coolerHeight(cooler, tall) - box.maxCooler;
+    if (over > 0) return `${cooler.name} would be ${over} mm too tall for ${box.name}${coolerHeight(cooler, tall) > cooler.height ? ' over that memory' : ''}.`;
   }
   if (p.type === 'ram' && at === 'top' && p.tall > 50) return `${p.name} would hit the radiator.`;
   if ((slot === 'fan3' && at === 'top') || ((slot === 'fan1' || slot === 'fan2') && (at === 'front' || at === 'low'))) return 'The radiator is in the way.';
@@ -107,7 +108,8 @@ export function whyNotFit(pc, id, slot) {
 // Would this part suit the PC if its current one came out first? Used by the shop filter.
 export function suits(pc, id) {
   const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves' }[PARTS[id].type] || PARTS[id].type;
-  if (slot === 'fan1' || slot === 'strip1') return true;
+  if (slot === 'strip1') return !pc.parts.board || !whyNoPlug({ ...pc, parts: { ...pc.parts, strip1: { id } } }, 'strip1');
+  if (slot === 'fan1') return true; // a fan can always take the place of another
   if (SLOTS[slot].needs && !pc.parts[SLOTS[slot].needs]) return true;
   const { [slot]: _, ...parts } = pc.parts;
   return !whyNotFit({ ...pc, parts }, id, slot);
@@ -329,7 +331,7 @@ export function withParts(pc, plan) {
       let at;
       if (PARTS[id].rad) {
         const spots = radiatorSpots(next, PARTS[id]);
-        const long = PARTS[want('gpu')]?.length > PARTS[next.parts.case.id].maxGpu - RAD_DEPTH; const tall = PARTS[want('ram1')]?.tall > 50;
+        const long = PARTS[want('gpu')]?.length > PARTS[next.parts.case.id].maxGpu - RAD_DEPTH; const tall = ['ram1', 'ram2'].some((s) => PARTS[want(s)]?.tall > 50);
         at = !spots.top && !want('fan3') && !tall ? 'top' : !spots.front && !want('fan1') && !want('fan2') && !long ? 'front' : null;
         if (!at) return null;
       }
@@ -567,6 +569,8 @@ function chooseCustomer(state, type, rng) {
   return pick(NAMES.filter((n) => !around.includes(n)), rng);
 }
 
+const brokenSlots = (pc) => SLOT_IDS.filter((s) => pc.parts[s]?.broken);
+
 export function makeJob(state, type, rng = Math.random, canRush = false) {
   const level = levelOf(state);
   for (;;) {
@@ -579,7 +583,7 @@ export function makeJob(state, type, rng = Math.random, canRush = false) {
     const name = chooseCustomer(state, type, rng);
     const fill = (text) => text.replace(/\{(\w+)\}/g, (_, w) => words[w]);
     let [subject, text] = pick(EMAILS[mail], rng).map(fill);
-    const job = { id: state.nextId++, type, name, subject, goals: {}, refund: 0, plan: {}, ...rest, days: JOBS[type].days, xp: JOBS[type].xp, arrived: state.day, pc: work, before };
+    const job = { id: state.nextId++, type, name, subject, goals: {}, refund: 0, plan: {}, ...rest, days: JOBS[type].days, xp: JOBS[type].xp, arrived: state.day, pc: work, before, brokenBefore: brokenSlots(work) };
     job.pay = round5(job.pay);
     job.deposit = planCost(job.plan);
     if (canRush && level >= 2 && CAN_RUSH.includes(type) && rng() < 0.35) {
@@ -654,16 +658,31 @@ export function newGame(rng = Math.random, relaxed = false) {
   return state;
 }
 
+// Parts can leave the game in an update. PCs and stock that use one go too, so the rest of the shop still opens.
+function dropUnknown(state) {
+  const whole = ({ pc }) => Object.values(pc.parts).every((p) => PARTS[p.id]);
+  for (const list of ['inbox', 'jobs', 'market']) state[list] = state[list].filter(whole);
+  state.items = state.items.filter((i) => PARTS[i.id]);
+  state.orders = state.orders.filter((id) => PARTS[id]);
+  if (!state.jobs.some((j) => j.id === state.bench)) state.bench = state.jobs[0]?.id ?? null;
+  return state;
+}
+
 // Carries a shop from an older version over. Jobs in progress are lost, because the PCs in them have changed.
 export function upgradeSave(old, rng = Math.random) {
   if (old?.v === 2) {
     // Shops saved before lights and water loops existed have PCs without those fields.
-    for (const { pc } of [...old.inbox, ...old.jobs, ...old.market]) { const blank = emptyPc(); for (const key of ['tidy', 'glow', 'coolant']) pc[key] ??= blank[key]; }
-    return old;
+    for (const j of [...old.inbox, ...old.jobs, ...old.market]) {
+      const blank = emptyPc();
+      for (const key of ['tidy', 'glow', 'coolant']) j.pc[key] ??= blank[key];
+      j.brokenBefore ??= brokenSlots(j.pc);
+    }
+    return dropUnknown(old);
   }
   if (old?.v !== 1) return null;
   const { day, cash, xp, ratings, tools, items, orders } = old;
   const state = { ...newGame(rng), day, cash, xp, ratings, tools, items, orders, today: { cash, done: 0 } };
+  dropUnknown(state);
   state.inbox = [];
   for (const type of ['virus', 'dust', 'ram']) state.inbox.push(makeJob(state, type, rng));
   return state;
@@ -770,10 +789,17 @@ export function finish(state, job) {
   return done({ stars, pay: job.pay, refund: job.refund, tip, extra, style, praise, missed, late, xp });
 }
 
+// What a customer is owed for working parts that are no longer in their PC. Anything already broken when it arrived is free.
+export function missingParts({ pc, before, brokenBefore = [] }) {
+  const worth = (type, id) => SLOT_IDS.filter((s) => SLOTS[s].type === type).reduce((sum, s) => sum + (PARTS[id(s)]?.price || 0), 0);
+  return [...new Set(SLOT_IDS.map((s) => SLOTS[s].type))].reduce((owed, type) => owed + Math.max(0,
+    worth(type, (s) => !brokenBefore.includes(s) && before[s]) - worth(type, (s) => !pc.parts[s]?.broken && pc.parts[s]?.id)), 0);
+}
+
 // The way out of a job you cannot afford or fix, so the shop never gets stuck. Your own PCs are broken up for parts.
 export function giveUp(state, job) {
   if (job.type === 'flip') for (const { id, broken, used } of Object.values(job.pc.parts)) state.items.push({ id, broken, used });
-  else { state.cash -= job.deposit; rate(state, job, 1); }
+  else { state.cash -= job.deposit + missingParts(job); rate(state, job, 1); }
   dropJob(state, job);
 }
 

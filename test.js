@@ -1,4 +1,4 @@
-// Run with: npm test
+// Run with: npm test. To save time, run node test.js 1/4, 2/4, 3/4 and 4/4 side by side: together they check everything.
 // A robot player finishes hundreds of random jobs using only the moves the 3D view offers.
 import assert from 'node:assert';
 import { PARTS, TOOLS } from './src/parts.js';
@@ -65,7 +65,8 @@ function robot(state, job) {
 
 const lights = new Set();
 const stateAt = (xp, more) => ({ ...R.newGame(rng), xp, cash: 9000, inbox: [], ...more });
-for (const xp of [0, 80, 220, 420, 700, 1050, 1500, 2100, 2900, 3900]) {
+const [share, shares] = (process.argv[2] || '1/1').split('/').map(Number);
+for (const xp of [0, 80, 220, 420, 700, 1050, 1500, 2100, 2900, 3900].filter((_, i) => i % shares === share - 1)) {
   for (const type of R.JOB_TYPES) {
     let profit = 0; let same = 0;
     const runs = 50;
@@ -93,6 +94,8 @@ for (const xp of [0, 80, 220, 420, 700, 1050, 1500, 2100, 2900, 3900]) {
   }
 }
 assert.deepEqual([...lights].sort(), ['all', 'boot', 'cpu', 'dram', 'heat', 'none', 'vga'], 'a diagnose symptom never appears');
+
+if (share !== shares) { console.log(`Jobs ${share}/${shares} passed`); process.exit(); }
 
 // Used PCs pay off on average, even when every fault is fixed with a new part.
 {
@@ -123,9 +126,40 @@ assert.deepEqual([...lights].sort(), ['all', 'boot', 'cpu', 'dram', 'heat', 'non
   job.before.gpu = 'tiger90';
   assert(R.checklist(job).some((c) => c.must && !c.ok && c.text.includes('weaker')), 'a downgrade was not noticed');
   assert.deepEqual(JSON.parse(JSON.stringify(state)), state, 'a save file would lose something');
-  const cash = state.cash;
+  const cash = state.cash; const owed = R.missingParts(job);
+  assert(owed > 0);
   R.giveUp(state, job);
-  assert.deepEqual([state.jobs.length, state.cash, state.bench], [0, cash - job.deposit, null]);
+  assert.deepEqual([state.jobs.length, state.cash, state.bench], [0, cash - job.deposit - owed, null]);
+}
+
+// Giving up: an untouched PC costs nothing extra, a stripped one costs more than its parts will sell for.
+for (const type of ['virus', 'replace', 'diagnose', 'double']) {
+  for (let i = 0; i < 40; i++) {
+    const state = stateAt(3900); const job = R.makeJob(state, type, rng);
+    state.inbox.push(job); R.accept(state, job.id);
+    assert.equal(R.missingParts(job), 0, `${job.type}: charged for a PC nobody touched`);
+    job.pc.panel = { on: false, screws: [false, false] };
+    const cash = state.cash;
+    for (let t; (t = R.targets(job.pc, 'remove')[0]);) R.act(state, job.pc, t);
+    R.giveUp(state, job);
+    while (state.items.length) R.sell(state, state.items[0]);
+    assert(state.cash < cash, `stripping a ${job.type} PC pays`);
+  }
+}
+{ // Upgrades are never held against the player, and swapping sticks between slots is not theft.
+  const job = R.makeJob(stateAt(0), 'virus', rng); const { parts } = job.pc;
+  parts.gpu = { ...parts.gpu, id: 'tiger95' }; parts.ram2 = parts.ram1; delete parts.ram1; job.before = { ...job.before, ram2: undefined };
+  assert.equal(R.missingParts(job), 0);
+  parts.gpu.broken = true; assert.equal(R.missingParts(job), PARTS[job.before.gpu].price, 'a dead card passed for a good one');
+}
+
+// The shop filter only offers strips the board has a plug for.
+{
+  const pc = (board, hub) => R.withParts(R.randomPc(1, rng), { board, cpu: 'ember3', ram1: 'swift16', ram2: null, fan2: null, fan3: null, hub });
+  assert.deepEqual(['dots', 'glowline'].map((id) => R.suits(pc('moss', null), id)), [false, false]);
+  assert.deepEqual(['dots', 'glowline'].map((id) => R.suits(pc('moss', 'hub'), id)), [false, true]);
+  assert.deepEqual(['dots', 'glowline'].map((id) => R.suits(pc('slate', null), id)), [true, false]);
+  assert.equal(R.suits(R.emptyPc(), 'glowline'), true, 'an empty PC rules nothing out');
 }
 
 // Rush jobs: in time pays extra, late loses the extra and a star, too late to accept is refused.
@@ -169,6 +203,8 @@ assert.deepEqual([...lights].sort(), ['all', 'boot', 'cpu', 'dram', 'heat', 'non
   assert.equal(build({ cooler: 'drift360', fan3: 'whiff' }).parts.cooler.at, 'front');
   assert.equal(build({ cooler: 'drift360', fan3: 'whiff', fan1: 'whiff' }), null, 'a radiator went through a fan');
   assert.equal(build({ cooler: 'drift360', ram1: 'flux64' }).parts.cooler.at, 'front', 'tall memory under a top radiator');
+  assert.equal(build({ cooler: 'drift360', ram2: 'flux64' }).parts.cooler.at, 'front', 'tall memory in the right slot was missed');
+  assert.equal(build({ cooler: 'frost', ram2: 'flux64' }), null, 'tall memory in the right slot was missed');
   assert.equal(build({ cooler: 'drift360', ram1: 'flux64', gpu: 'tiger95' }), null, 'a long card behind a front radiator');
   assert.equal(build({ cooler: 'drift360', case: 'crate' }), null);
   assert(build({ cooler: 'frost' }), 'the tallest cooler fits nothing');
@@ -213,6 +249,16 @@ for (const theme of Object.keys(THEMES)) {
   assert.equal(R.boot(job.pc).light, 'leak');
   assert.equal(R.endDay(state, rng).puddles, 1);
   assert.deepEqual([job.pc.coolant.level, job.pc.coolant.tested], [0, false]);
+}
+
+// A part that has left the game takes its PC with it, and nothing else.
+{
+  const state = stateAt(700); R.endDay(state, rng); R.endDay(state, rng);
+  const [first] = state.inbox; R.accept(state, state.inbox[1].id); const safe = state.inbox.length - 1;
+  first.pc.parts.gpu = { id: 'gone', screws: [] }; state.jobs[0].pc.parts.cpu.id = 'gone';
+  state.items.push({ id: 'gone' }, { id: 'pika60', used: true }); state.orders.push('gone', 'puck');
+  const open = R.upgradeSave(JSON.parse(JSON.stringify(state)), rng);
+  assert.deepEqual([open.inbox.length, open.jobs.length, open.bench, open.items.length, open.orders], [safe, 0, null, 1, ['puck']]);
 }
 
 // Work can always be found without spending money.

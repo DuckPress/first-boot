@@ -15,14 +15,26 @@ const MODES = { remove: 'Remove', install: 'Install', cable: 'Cables', clean: 'C
 const mouse = matchMedia('(pointer: fine)').matches;
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window: the game lasts until the tab closes */ } };
+// Says whether it worked. A private window or a full disk can refuse.
+const write = (key, value) => { try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); return true; } catch { return false; } };
 const prefs = { sound: true, mouse: 1, high: true, ...read(PREFS) };
 
 let saved = read(SAVE);
-let state = R.upgradeSave(saved);
+let state = null;
+try { state = R.upgradeSave(saved); } catch { /* damaged: handled below */ }
+// A shop that cannot be opened is set aside before a new one can write over it.
+let lost = false;
+try { const raw = localStorage.getItem(SAVE); lost = !!raw && !state && write(`${SAVE}-damaged`, raw); } catch { /* storage is blocked, so there was no shop to lose */ }
 const fresh = () => ({ view: 'title', tab: 'mail', mode: 'remove', held: null, light: '', screen: '', busy: '', type: 'gpu', fitsOnly: true, basket: [], focus: null, warned: new Set(), jobShut: innerWidth < 900 });
 let ui = fresh();
-const store = () => { if (state) write(SAVE, state); };
+const NOT_SAVED = 'This browser is not letting the game save. Your shop will be gone when you close it.';
+let toldUnsaved = false;
+function store() {
+  if (!state) return true;
+  const ok = write(SAVE, state);
+  if (!ok && !toldUnsaved) { toldUnsaved = true; toast(NOT_SAVED); }
+  return ok;
+}
 const inShop = () => ['room', 'bench', 'computer'].includes(ui.view);
 
 const job = () => (state && ui.view !== 'title' ? state.jobs.find((j) => j.id === state.bench) : null) || null;
@@ -298,7 +310,7 @@ function shopHtml() {
   return `<h2>Parts shop</h2><div class="chips">${Object.entries(TYPES).map(([t, name]) => `<button data-act="type" data-id="${t}" data-key="type-${t}" aria-pressed="${ui.type === t}">${name}</button>`).join('')}</div>
     ${pc ? `<label class="tick"><input type="checkbox" data-act="fits" data-key="fits" ${ui.fitsOnly ? 'checked' : ''}> Only show what fits the PC on the bench</label>` : ''}
     <div class="cols"><div>${rows.map(([id, p]) => `<div class="line"><div><b>${p.name}</b><small>${specs(p)}</small></div>
-      ${p.level > level ? `<span class="soft">Level ${p.level}</span>` : `<button data-act="add" data-id="${id}" data-key="add-${id}" aria-label="Add ${p.name} to basket, ${money(p.price)}">${money(p.price)}</button>`}</div>`).join('') || '<p>Nothing in this group fits that PC.</p>'}</div>
+      ${p.level > level ? `<span class="soft">Level ${p.level}</span>` : `<button data-act="add" data-id="${id}" data-key="add-${id}" aria-label="Add ${p.name} to basket, ${money(p.price)}">${money(p.price)}</button>`}</div>`).join('') || `<p>Nothing in this group fits that PC.${ui.type === 'strip' ? ' There is nowhere on the board to plug a light in.' : ''}</p>`}</div>
     <aside><h3>Basket</h3>${ui.basket.map((id, n) => `<div class="line"><span>${PARTS[id].name}</span><button data-act="drop" data-id="${n}" data-key="drop-${n}" aria-label="Remove ${PARTS[id].name} from basket">${money(PARTS[id].price)} ✕</button></div>`).join('') || '<p class="soft">Empty. Each order has one delivery fee.</p>'}
       ${Object.entries(R.DELIVERY).map(([k, d]) => `<button class="${k === 'slow' ? 'main' : ''} wide" data-act="buy" data-id="${k}" data-key="buy-${k}" ${ui.basket.length ? '' : 'disabled'}>${d.name}: ${money(ui.basket.length ? total + d.price : d.price)}</button>`).join('')}
       ${state.orders.length ? `<p class="soft">Arriving tomorrow: ${state.orders.map((id) => PARTS[id].name).join(', ')}</p>` : ''}</aside></div>`;
@@ -434,7 +446,7 @@ function settings() {
 }
 async function pause() {
   if (!inShop() || $('dialog').open) return;
-  const pick = await dialog(`<h2>Paused</h2><p class="soft">${state.relaxed ? '' : 'The clock has stopped. '}Your shop is saved.</p>`, [['', 'Carry on'], ['book', 'Notebook'], ['set', 'Settings'], ['quit', 'Quit to title']], 'stack');
+  const pick = await dialog(`<h2>Paused</h2><p class="soft">${state.relaxed ? '' : 'The clock has stopped. '}${store() ? 'Your shop is saved.</p>' : `</p><p class="bad">${NOT_SAVED}</p>`}`, [['', 'Carry on'], ['book', 'Notebook'], ['set', 'Settings'], ['quit', 'Quit to title']], 'stack');
   if (pick === 'book') await notebook();
   if (pick === 'set') await settings();
   if (pick === 'quit') { store(); toTitle(); } else if (pick) pause();
@@ -515,7 +527,8 @@ const ACTIONS = {
   power, scan: () => runApp('scan'), mark: () => runApp('mark'), finish,
   async giveup() {
     const j = job(); const flip = j.type === 'flip';
-    const sure = await dialog(flip ? '<h2>Break it for parts?</h2><p>Every part goes into your stock, working or not.</p>' : `<h2>Send it back unfinished?</h2><p>${j.name} gives you one star${j.deposit ? ` and gets the ${money(j.deposit)} deposit back` : ''}.</p>`, [['yes', flip ? 'Break it up' : 'Give up'], ['', 'Keep working']]);
+    const owed = R.missingParts(j);
+    const sure = await dialog(flip ? '<h2>Break it for parts?</h2><p>Every part goes into your stock, working or not.</p>' : `<h2>Send it back unfinished?</h2><p>${j.name} gives you one star${j.deposit ? ` and gets the ${money(j.deposit)} deposit back` : ''}.</p>${owed ? `<p class="bad">Parts are missing from the PC. You will be charged ${money(owed)} for them.</p>` : ''}`, [['yes', flip ? 'Break it up' : 'Give up'], ['', 'Keep working']]);
     if (!sure) return;
     R.giveUp(state, j); toBench(state.bench);
     if (state.jobs.length) render(); else go('room');
@@ -533,9 +546,12 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
   if (b && !(ui.busy && b.dataset.act !== 'tab')) ACTIONS[b.dataset.act](b.dataset.id);
 });
+let byMouse = false;
+addEventListener('pointerdown', () => { byMouse = true; }, true);
+addEventListener('keydown', () => { byMouse = false; }, true);
 document.addEventListener('input', (e) => {
   const { act } = e.target.dataset; const on = e.target.checked;
-  if (act === 'effect') { job().pc.glow.effect = e.target.value; render(); }
+  if (act === 'effect') { job().pc.glow.effect = e.target.value; if (byMouse) e.target.blur(); render(); } // so E works again after a click
   if (act === 'fits') { ui.fitsOnly = on; render(); }
   if (act === 'sound') { prefs.sound = on; applyPrefs(); }
   if (act === 'high') { prefs.high = on; applyPrefs(); }
@@ -545,6 +561,7 @@ document.addEventListener('input', (e) => {
 // E uses whatever you are looking at, and steps back again from the bench or the computer.
 addEventListener('keydown', (e) => {
   if (e.repeat || ui.busy || !inShop() || $('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.('select')) return; // letters pick from the list there
   if (e.code === 'KeyE') { if (ui.view === 'room') scene.use(); else go('room'); }
   if (e.code === 'KeyN') notebook();
   if (e.key === 'Escape') { if (ui.view === 'room') pause(); else go('room'); }
@@ -568,3 +585,4 @@ addEventListener('pagehide', () => { if (inShop()) store(); });
 
 applyPrefs();
 toTitle();
+if (lost) dialog('<h2>Your shop could not be opened</h2><p>The save is damaged. A copy has been kept in this browser, and you can start a new shop.</p>');

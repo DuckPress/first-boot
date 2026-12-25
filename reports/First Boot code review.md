@@ -2,6 +2,8 @@
 
 Reviewed on 25 December 2026, after the detailed-parts update. Nothing in the code was changed by this review.
 
+**Update, same day:** version control is started, and findings 1 to 7 are fixed, each marked below. Findings 8 to 18 are still open. Line numbers point to the code as reviewed, which is the first commit.
+
 **What this repo does:** First Boot is a first-person PC repair game that runs in a web browser. The rules, the 3D view and the screens are plain JavaScript. The only library shipped with the game is three.js, which draws the 3D. The game saves in the player's own browser, and there is no server.
 
 **Load I assumed:** one player at a time, on a mid-range desktop PC. There are no accounts, no payments and no shared data, so security and heavy traffic matter little here. Losing a player's save, or their trust in the game's economy, matters most.
@@ -12,25 +14,28 @@ Every problem below was proven with a real case, by running the game's own rules
 
 | Group | Findings | Meaning |
 |---|---|---|
-| Must fix | 1 to 3 | Players can cheat, or you or a player can lose work |
-| Should fix | 4 to 11 | Wrong or confusing in normal play, or risky without a test |
+| Must fix (all fixed) | 1 to 3 | Players can cheat, or you or a player can lose work |
+| Should fix (4 to 7 fixed) | 4 to 11 | Wrong or confusing in normal play, or risky without a test |
 | Nice to have | 12 to 18 | Small gains and tidying |
 
 ## Must fix
 
 1. **Players can strip a customer's PC and keep the parts** (`src/rules.js:774`)
+   - **Status:** Fixed. Giving up now charges the new price of any working part that is missing, and says so first.
    - **What this is:** "Give up" sends a PC back unfinished. It returns the deposit and costs one star.
    - **Problem:** It never checks what is left inside the PC. I took all 10 parts out of a customer's PC, gave up, and sold them for $446. The only cost was one bad rating, and ratings do not reduce income except from the eight regulars.
    - **Fix:** When giving up, charge the new price of every part in `job.before` that is no longer in the PC. That is about three lines in `giveUp`, plus one test.
    - **If we skip it:** Once players find it, stripping PCs beats honest repair, and the economy stops mattering.
 
 2. **The project has no version history** (the whole folder)
+   - **Status:** Done. The first commit is the game as reviewed.
    - **What this is:** Version control (Git) keeps every earlier state of the code, so any change can be undone.
    - **Problem:** `Desktop\PC Workshop` is not a Git repository. The only older copies are two folders in Windows' temporary files, which a cleanup can delete.
    - **Fix:** Run `git init` and make a first commit. A `.gitignore` that skips `node_modules` is already there.
    - **If we skip it:** One bad edit or a deleted folder loses the game, with no way back.
 
 3. **A damaged save stops the game from starting** (`src/main.js:22`, `src/rules.js:658`)
+   - **Status:** Fixed. A save that cannot be opened is copied aside, and the player is told. A PC or stock item that uses a removed part is dropped, and the rest of the shop opens.
    - **What this is:** At start-up the game reads the saved shop and updates it to the newest format.
    - **Problem:** Nothing catches an error there. A save without its `market` list fails with "old.market is not iterable", so the title screen shows but no button works. A save that names a part you have since removed loads, then fails as soon as that PC is used ("Cannot read properties of undefined").
    - **Fix:** Wrap the upgrade in a `try`. If it fails, copy the bad save to a second name and offer a new shop. In `upgradeSave`, drop any PC or item whose part id is not in `PARTS`.
@@ -39,24 +44,28 @@ Every problem below was proven with a real case, by running the game's own rules
 ## Should fix
 
 4. **The pause menu says "Your shop is saved" even when it is not** (`src/main.js:18` and `:437`)
+   - **Status:** Fixed. The menu says when saving is blocked, and a message appears the first time a save fails.
    - **What this is:** Saving can fail, for example when the browser blocks storage or it is full.
    - **Problem:** The failure is ignored without a word. I blocked saving, opened the pause menu, and it still said the shop was saved.
    - **Fix:** Let `write` return true or false, and show "Saving is blocked in this browser" when it is false.
    - **If we skip it:** A player in a private window can lose hours after being told everything was safe.
 
 5. **Typing in the Effect list triggers game keys** (`src/main.js:546`)
+   - **Status:** Fixed. Letters typed in the list stay in the list.
    - **What this is:** The Effect drop-down in the Lights panel can be used with the keyboard, by typing the first letter of a choice.
    - **Problem:** The game listens to every key press, wherever it was typed. With the list selected, pressing E walked me away from the bench. N opens the notebook, and 1 to 4 change the mode and switch the PC off.
    - **Fix:** Add one condition: ignore the key when `e.target` is a `select` or an `input`.
    - **If we skip it:** Keyboard players cannot choose an effect that way.
 
 6. **"Only show what fits" shows parts that do not fit** (`src/rules.js:108`)
+   - **Status:** Fixed for light strips. **Correction:** the part about fans was my mistake. The filter asks whether a part fits once the current one is out, and a new fan can always replace a fitted one, so showing it is right.
    - **What this is:** The parts shop can hide everything that will not work in the PC on the bench.
-   - **Problem:** Fans and light strips always pass. On a Moss E1 board the filter offers a 5 V strip, though that board has no 5 V plug, and a second fan, though the board can run only one.
-   - **Fix:** For strips, use the existing `whyNoPlug` check. For fans, accept the part only if one of the three fan slots passes `whyNotFit`.
+   - **Problem:** Light strips always pass. On a Moss E1 board the filter offers a 5 V strip, though that board has no 5 V plug.
+   - **Fix:** Use the existing `whyNoPlug` check.
    - **If we skip it:** Players buy useless parts because the game told them they fit. In real PC-building games, poor filters are a common complaint.
 
 7. **Space checks look at only one memory stick** (`src/rules.js:74` and `:96`)
+   - **Status:** Fixed. The taller of the two sticks counts.
    - **What this is:** Tall memory blocks a top radiator, and pushes up the fan on some tower coolers.
    - **Problem:** The check takes the left stick and ignores the right one when both are fitted. A 56 mm stick on the left blocks the radiator. The same stick on the right does not.
    - **Fix:** Use the taller of the two sticks. One small helper, used in both places.
@@ -109,7 +118,7 @@ Every problem below was proven with a real case, by running the game's own rules
 15. **The same fit check is written twice** (`src/main.js:246` and `:507`)
     - **What this is:** Both lines ask "is there any slot this part can go in, and if not, why?"
     - **Problem:** They must always change together. If one changes, a part could look usable and then refuse to be picked up.
-    - **Fix:** One function in `rules.js`, `whyNowhere(pc, id)`, used by both. Number 6 can use it too.
+    - **Fix:** One function in `rules.js`, `whyNowhere(pc, id)`, used by both.
     - **If we skip it:** Easy to break by accident later.
 
 16. **Leftover code** (several places)
@@ -138,7 +147,7 @@ Every problem below was proven with a real case, by running the game's own rules
 - **It runs smoothly here.** I measured 57 frames a second with the most detailed, fully lit PC on the bench.
 - **No known security problems** in the shipped library, according to `npm audit`.
 
-## Suggested order
+## Suggested order when this was written
 
 | Step | Findings | Why first |
 |---|---|---|
@@ -149,7 +158,7 @@ Every problem below was proven with a real case, by running the game's own rules
 | 5 | 9 | A design choice, so decide how strict customers should be |
 | 6 | 12 to 18 | When you are next working in those files |
 
-**Verdict:** healthy for its size, but start version control and close the "strip the PC" loophole before anyone else plays it.
+**Verdict:** healthy for its size. The urgent findings are fixed; number 8, a test for the 3D view, is the next one worth doing.
 
 **Lean:** about -15 lines, -0 dependencies possible.
 
