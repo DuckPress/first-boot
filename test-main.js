@@ -64,13 +64,16 @@ function open() {
 }
 { // Free build has a save of its own. One that will not open is kept aside, whatever is wrong with it, and the player hears about it.
   const free = () => JSON.parse(disk.get('pc-workshop-free')); const shop = JSON.stringify({ ...R.newGame(), cash: 777 }); disk.clear(); disk.set('pc-workshop', shop);
-  let g = open(); g.press('free-build'); assert(free().free && !g.$('dialog').open); g.press('surprise'); const parts = Object.keys(free().jobs[0].pc.parts); assert(parts.length > 6);
+  let g = open(); g.press('free-build'); assert.equal(disk.get('pc-workshop-free'), undefined, 'free build opened before the ending'); assert.match(g.$('toast').textContent, /when the story is over/); assert.match(g.$('free').innerHTML, /story is over/);
+  g.choose(R.newFree()); await pause(5); assert(g.$('dialog').innerHTML.includes('Not yet')); await g.answer('ok'); assert.equal(disk.get('pc-workshop-free'), undefined, 'a file opened free build too early');
+  disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), finale: 3 })); open(); assert.equal(JSON.parse(disk.get('pc-workshop-settings')).finished, true); disk.set('pc-workshop', shop); // finished once, and it stays open for the next shop
+  g = open(); assert.equal(g.$('free').innerHTML, 'Free build'); g.press('free-build'); assert(free().free && !g.$('dialog').open); g.press('surprise'); const parts = Object.keys(free().jobs[0].pc.parts); assert(parts.length > 6);
   g = open(); g.press('free-build'); assert.deepEqual(Object.keys(free().jobs[0].pc.parts), parts, 'the build was gone the next day'); assert(!g.$('dialog').open);
   for (const bad of ['{"v":2,"free":true,"jobs":[', '{"v":2,"free":true}']) { disk.set('pc-workshop-free', bad); g = open(); g.press('free-build'); assert.equal(disk.get('pc-workshop-free-damaged'), bad, 'no copy was kept'); assert(g.$('dialog').open && g.$('dialog').innerHTML.includes('could not be opened')); assert.equal(free().jobs.length, 1); }
   assert.equal(disk.get('pc-workshop'), shop, 'free build touched the shop');
 }
 { // A shop file replaces the shop only when it is sound and the player says yes, and a free build leaves the shop alone.
-  disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), cash: 777 })); const g = open(); const other = { ...R.newGame(), cash: 42 };
+  disk.clear(); disk.set('pc-workshop-settings', '{"finished":true}'); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), cash: 777 })); const g = open(); const other = { ...R.newGame(), cash: 42 };
   g.choose('{"firstBoot":1}'); await pause(5); assert(g.$('dialog').innerHTML.includes('will not open')); await g.answer('ok'); assert.equal(saved().cash, 777);
   g.choose(other); await pause(5); await g.answer(''); assert.equal(saved().cash, 777, 'it was opened without a yes');
   g.choose(R.newFree()); await pause(5); await g.answer('yes'); assert.equal(saved().cash, 777, 'a free build replaced the shop'); assert(JSON.parse(disk.get('pc-workshop-free')).free);
@@ -88,6 +91,20 @@ function open() {
     s.items = [{ id, used: true, broken: true }, { id, used: true, broken: false }]; disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 1);
     g.work(R.targets(saved().jobs[0].pc, 'install', { id }).find((t) => t.kind === 'slot')); assert.equal(saved().items.length, 1); assert.equal(g.$('panel').innerHTML.includes('data-key="hold-0" aria-pressed="true"'), !tools.length, tools.length ? 'a stick marked faulty was picked up' : 'the next stick stayed where it was');
   }
+}
+{ // A sandwich turns round with a button and a key, and says when a part belongs on its other side.
+  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), callers: [], inbox: [] }; let pc = null; while (!pc) pc = R.withParts(R.randomPc(10, Math.random), { case: 'toastie', gpu: null, fan1: null, fan2: null, fan3: null, cooler: 'puck', cpu: 'kestrel5g', board: 'perchi', ram1: 'flux16', ram2: null });
+  const j = R.makeJob(s, 'dust'); j.pc = Object.assign(pc, { panel: { on: false, screws: [true, true] } }); s.inbox.push(j); R.accept(s, j.id); s.items = [{ id: 'pika40', used: false, broken: false }]; disk.set('pc-workshop', JSON.stringify(s));
+  const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 0); assert.match(g.$('toast').textContent, /this side/); g.press('turn'); assert.equal(saved().jobs[0].pc.turned, true); g.win.fire('keydown', { code: 'KeyR', key: 'r', target: {} }); assert.equal(saved().jobs[0].pc.turned, false);
+}
+{ // A project is signed in the mail, and its PCs arrive one letter at a time.
+  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), callers: [], ratings: Array(30).fill(5) }; while (!s.mails.some((m) => R.standing(s, m))) { R.endDay(s); s.ratings = Array(30).fill(5); } s.jobs = []; s.callers = []; disk.set('pc-workshop', JSON.stringify(s)); const offer = s.mails.find((m) => R.standing(s, m));
+  const g = open(); g.press('go-on'); g.go('computer'); g.press('mail', offer.id); g.press('sign', offer.id); const { total } = saved().contract; assert.equal(saved().inbox.filter((j) => j.contract).length, total); assert(g.$('top').innerHTML.includes(`0 of ${total}`));
+  const { id } = saved().inbox.find((j) => j.contract); g.press('mail', id); g.press('accept', id); g.press('away'); g.go('bench'); g.press('giveup'); await g.answer('yes'); assert.deepEqual([saved().jobs.length, saved().inbox.filter((j) => j.contract).length], [0, total]);
+}
+{ // Compatibility mode is kept, and starts the game again with the shop saved.
+  let again = 0; globalThis.location = { reload() { again++; } }; disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), cash: 555 })); const g = open(); g.press('go-on'); g.press('settings'); const flip = (on) => globalThis.document.fire('input', { target: { dataset: { act: 'compat' }, checked: on } });
+  assert(g.$('dialog').innerHTML.includes('Compatibility mode')); flip(true); assert.deepEqual([again, JSON.parse(disk.get('pc-workshop-settings')).compat, saved().cash], [1, true, 555]); const h = open(); h.press('settings'); assert.match(h.$('dialog').innerHTML, /data-act="compat" checked/); flip(false); assert.equal(JSON.parse(disk.get('pc-workshop-settings')).compat, false);
 }
 console.log('main.js starts, saves, closes the day and opens again');
 process.exit(); // messages on the screen would keep it waiting

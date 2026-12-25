@@ -10,6 +10,7 @@ export function layoutOf(pc) {
   return layout(box, board ? sizeOf(board) : box ? sizeOf(box) : 'ATX', !!(psu ? psu.small : box?.small));
 }
 export function layout(box, board = 'ATX', small = false) {
+  if (box?.shape) { if (!cache.has(box.shape)) cache.set(box.shape, { key: box.shape, ...slim(box.shape === 'sandwich') }); return cache.get(box.shape); }
   const [top, bottom, front] = box?.room || BIG; const depth = box?.depth || 1.16; const key = [top, bottom, front, depth, board, small, !box].join();
   if (!cache.has(key)) cache.set(key, { key, ...work(top, bottom, front, depth, board === 'ITX', board === 'mATX', small, (box ? sizeOf(box) : 'ATX') === 'ITX', !box) });
   return cache.get(key);
@@ -45,9 +46,25 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
   };
   const spread = ([x, y, z]) => [BACK + ((x + 2.55) * wide) / 5.1, bottom + ((y + 2.65) * high) / 5.3, z];
   return {
-    slots, top, bottom, front, depth, wide, high, midX, midY, itx, tiny, psuRight, psuTop,
+    slots, top, bottom, front, depth, wide, high, midX, midY, midZ: 0, back: 0, itx, tiny, psuRight, psuTop,
     holes: { corner: [-1.75, 2.26], upper: [ports, 1.2], lower: [ports, tiny ? -0.72 : -0.9] },
     plugs: { main: [itx ? -0.63 : 0.2, 1.18], lights: itx ? [-0.62, 0.5] : [0.19, 0.42] }, // the main power plug, and the four start-up lights
     dust: [[-1.0, 1.9, 0.35], [0.95, -0.75, -0.75], [-1.6, -1.5, 0.55], [1.2, 1.4, -0.85], [-0.5, 0.12, 0.35], [1.5, -2.45, 0.35]].map((d) => (front === 2.55 && bottom === -2.65 ? d : spread(d))),
+  };
+}
+// The two slim cases share their upper half: a small board, and a small power supply next to it, turned on its side.
+// `rot` turns a part from the way it is drawn. The card lies flat under the board, facing you, or behind the wall, facing away.
+function slim(sandwich) {
+  const top = 2.35; const bottom = sandwich ? -0.15 : -1.95; const front = 1.6; const depth = 0.12; const back = sandwich ? 0.95 : 0; // how far it goes on behind the wall
+  const base = work(top, bottom, front, depth, true, false, true, true, false); const { midX, midY, wide, high } = base; const midZ = (depth - 1.12 - back) / 2;
+  const psu = { at: [0.76, 1.2, -0.62], size: [1.11, 1.39, 0.71], rot: [-Math.PI / 2, 0, 0], screws: [[-0.45, 0.6, 0.38], [0.45, -0.6, 0.38]] };
+  const gpu = sandwich ? { at: [-2.47, 2, -1.2], size: [3.4, 1.45, 0.6], mid: [1.7, -0.75, -0.4], rot: [Math.PI / 2, 0, 0], screws: [[0.05, 0.15, -0.4]] } : { at: [-2.47, -1.66, -1], size: [3.4, 1.45, 0.5], mid: [1.7, 0.75, 0.3], rot: [-Math.PI / 2, 0, 0], screws: [[0.05, -0.13, 0.3]] };
+  const desk = Object.fromEntries(['keyboard', 'mouse', 'headset'].map((s) => [s, { ...base.slots[s], at: base.slots[s].at.map((v, i) => (i === 2 ? v + midZ : v)) }])); // the mat stays where it is
+  return {
+    ...base, midZ, back, slim: true, sandwich, psuRight: 1.32, psuTop: 1.9,
+    slots: { ...base.slots, ...desk, psu, gpu, sleeves: { ...base.slots.sleeves, at: [0.08, 0.95, -0.45] }, hub: { ...base.slots.hub, at: [0.76, 0.26, -1.02] }, strip3: { ...base.slots.strip3, at: [midX, bottom + 0.15, depth - 0.19], size: [3.4, 0.18, 0.18] }, panel: { ...base.slots.panel, at: [midX, midY, depth], size: [wide, high, 0.06] } },
+    holes: { corner: [-1.75, 2.14], upper: [-0.25, 1.5], lower: [-0.25, 0.5] }, loose: [0.35, 2.12, -0.1], tie: [1.2, bottom + 0.3, -0.1],
+    riser: sandwich ? [-1.47, 2.12, -1.45] : [-1.47, 0.08, -0.42], // where its end hangs when it has come loose
+    dust: [[-1, 2.02, -0.25], [1.35, 0.4, -0.5], [-2.2, 0.45, -0.4], [0.5, 2.1, -0.3], [-0.35, 0.95, -0.5], [1.2, bottom + 0.62, -0.2]],
   };
 }

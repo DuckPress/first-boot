@@ -1,7 +1,7 @@
 // Run with: npm test. Draws every page of every app for shops of all sizes, without a browser:
 // nothing may be missing, no tag left open, and every button must do something.
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { PARTS } from './src/parts.js';
 import { TREE } from './src/tree.js';
 import { FITTINGS } from './src/fittings.js';
@@ -58,6 +58,7 @@ for (let i = 0; i < 24; i++) {
   D.setRoom(i % 2 ? 1100 : 690, 650, !(i % 2));
   for (const id of DESK) { D.openApp(ui, id); look(D.desktopHtml(k), id); }
   for (const m of [...s.inbox, ...s.mails].slice(0, 6)) { ui.mailAt = m.id; look(appHtml.mail(k), 'letter'); }
+  { const s2 = { ...R.newGame(rng), xp: R.LEVELS.at(-1), ratings: Array(30).fill(5) }; for (let d = 0; d < 60 && !s2.mails.some((m) => m.offer); d++) { R.endDay(s2, rng); s2.ratings = Array(30).fill(5); } const m = s2.mails.find((x) => x.offer); const k2 = kit(s2, { ...ui, folder: 'jobs', mailAt: m.id }, undefined, 0); look(appHtml.mail(k2), 'offer'); R.sign(s2, m.id); const html = appHtml.mail(k2); look(html, 'signed offer'); assert(html.includes('Signed')); }
   for (const f of ['jobs', 'paid', 'junk']) { ui.folder = f; look(appHtml.mail(k), f); }
 
   ui.site = 'parts';
@@ -81,7 +82,7 @@ for (let i = 0; i < 24; i++) {
   for (let step = 0; step < 8; step++) {
     const type = F.nextType(pc); const fits = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].water && !PARTS[id].loop && R.SLOT_IDS.some((x) => R.SLOTS[x].type === type && !R.whyNotFit(pc, id, x))); const id = fits[Math.floor(rng() * fits.length)]; draw(type, { id });
     if (type === 'cooler') R.act(s, pc, R.targets(pc, 'install', 'paste').find((t) => t.kind === 'paste'), 'paste');
-    const held = { id, broken: false, used: false }; R.act(s, pc, R.targets(pc, 'install', held).find((t) => t.kind === 'slot'), held); assert.equal(s.items.length, 0);
+    pc.turned = R.twoSided(pc) && type === 'gpu'; const held = { id, broken: false, used: false }; R.act(s, pc, R.targets(pc, 'install', held).find((t) => t.kind === 'slot'), held); assert.equal(s.items.length, 0);
   }
   assert.equal(F.nextType(pc), 'fan', 'the eight parts a PC needs did not all go in'); for (const t of ['fan', 'strip', 'hub', 'sleeve']) draw(t, null);
   s.jobs[0].pc = R.surprisePc(rng); look(F.cardHtml({ state: s, job: s.jobs[0], money: k.money, tick: '', shut: true }), 'finished card');
@@ -128,6 +129,15 @@ assert.deepEqual(ui.win.map((w) => w.app), ['mail', 'web']);
 D.toggleApp(ui, 'mail'); assert(D.closeFront(ui)); assert.deepEqual(ui.win.map((w) => w.app), ['web']);
 D.toggleApp(ui, 'web'); assert(ui.win[0].min); assert(!D.closeFront(ui), 'a window that was put away got closed');
 D.visit(ui, 'news'); D.visit(ui, 'loft'); D.goBack(ui); assert.equal(ui.site, 'news'); D.goBack(ui); assert.equal(ui.site, 'parts');
+
+// Lines joined by a script can end up behind a comment, where they do nothing and nobody notices. It has happened three times.
+for (const file of readdirSync('src')) readFileSync(`src/${file}`, 'utf8').split('\n').forEach((line, i) => assert(!/\/\/ [^'"`]*\b(return;|return \w+;|else \w+\(|\w+\(\);)/.test(line), `src/${file}:${i + 1}: there is code in this comment`));
+
+// The paper never promises a project that cannot come yet, whether it is the name or the level that is missing.
+{
+  const says = (xp, stars) => { const s = { ...R.newGame(rng), xp, ratings: Array(30).fill(stars) }; return appHtml.web(kit(s, { ...D.freshDesk(), site: 'news' }, undefined, 0)); };
+  assert.match(says(300, 5), /once your shop reaches level 5/); assert.match(says(R.LEVELS.at(-1), 3), /only works with shops above 50/); assert.match(says(R.LEVELS.at(-1), 5), /have your number/);
+}
 
 // Every button and field has something behind it.
 const main = readFileSync('src/main.js', 'utf8'); const actions = main.slice(main.indexOf('const ACTIONS'));

@@ -118,10 +118,24 @@ export const EMAILS = {
     ['It takes all night', 'I make films, and the PC needs a whole night for one minute. The {name} is flat out. I need at least {goal} cores.'],
     ['One hundred things at once', 'My {name} was fine until I started doing this for a living. Somebody told me to ask for {goal} cores, so I am asking.'],
   ],
+  render: [
+    ['It does not fit in the card', 'I build houses that do not exist yet, and they no longer fit in the memory of my {name}. I need a card for work, with {goal} GB or more. I do not care how it plays games.'],
+    ['Two hours for one picture', 'I draw things for films. My {name} is lovely for games and hopeless for this. Please give me a workstation card with at least {goal} GB.'],
+  ],
   shrink: [
     ['It has to be smaller', 'I moved. The PC did not get the message: it is bigger than the desk. Put everything in a case that is {size}, and do not make it slower.'],
     ['On the train with it', 'I carry my PC to a friend\'s house every Friday, and my arms are getting longer. Can it be {size}? Same speed, please.'],
     ['My flatmate calls it the fridge', 'I want something {size} on the shelf next to my plants. It has to be just as fast as it is now.'],
+  ],
+  letters: [
+    ['The screen went black', 'My {name} has died. I do not play games. I write letters, and I read the ones I get back. Please do not spend a fortune on it.'],
+    ['Something burnt', 'My grandson chose the {name}. It has gone black, and he has gone to university. I only need to see what I type.'],
+    ['It hums, I see nothing', 'They told me the {name} is finished. All I do is send recipes to my sister. What is the least I need?'],
+  ],
+  lounge: [
+    ['For next to the television', 'I want a PC in the living room that nobody notices. Tiny, quiet, and no big card in it. It should still run something light when the cousins visit.'],
+    ['It has to live with my records', 'There is a gap on the shelf, and it is not a wide one. Build me something small and quiet for it, without a graphics card. A little game now and then would be nice.'],
+    ['My partner said no fridge', 'We agreed on a PC in the living room. We also agreed on what it must not be: large, loud, or full of cards. Can you?'],
   ],
   mend: [
     ['There was a pop', 'There was a pop, and a smell, and now nothing. It is the {part}. Please do not sell me another one. I want mine, the {name}, back on its feet.'],

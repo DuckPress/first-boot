@@ -31,7 +31,7 @@ for (const xp of R.LEVELS.filter((_, i) => i % shares === share - 1)) {
       if (job.type === type) same++;
       const start = R.boot(job.pc);
       if (job.type === 'diagnose') lights.add(start.light);
-      if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys'].includes(job.type), job.type);
+      if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge'].includes(job.type), job.type);
       assert(!/[{}]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
       if (start.ok) R.pressPower(job.pc);
       assert(R.checklist(job).some((c) => c.must && !c.ok), `${job.type} arrives already finished`);
@@ -333,7 +333,7 @@ for (let run = 0; run < 25; run++) {
   for (const [why, change] of Object.entries({
     'code in a name': (s) => { s.inbox[0].name = '<img src=x onerror=alert(1)>'; }, 'a quote in an id': (s) => { s.inbox[0].id = '1" onclick="alert(1)'; }, 'code in a key': (s) => { s.regulars['<b>'] = { last: 5, bad: 0 }; }, 'code in a colour': (s) => { s.inbox[0].pc.glow.color = '"><script>'; },
     'no jobs list': (s) => { s.jobs = null; }, 'cash as text': (s) => { s.cash = '100'; }, 'a PC with nothing in it': (s) => { s.inbox[0].pc = {}; }, 'another version': (s) => { s.v = 3; }, 'not a shop': (s, file) => { file.firstBoot = 0; }, 'a tally that is not a number': (s) => { s.tally.served = 'many'; },
-    'a letter from nobody': (s) => { s.mails = [{ id: 1, day: 1, kind: 'person' }]; }, 'nothing in the bank book': (s) => { s.ledger = [null]; }, 'six stars': (s) => { s.reviews = [{ day: 1, stars: 6, name: 'Jin', text: 'Good.' }]; }, 'a customer without a name': (s) => { delete s.inbox[0].name; }, 'a letter without a subject': (s) => { delete s.inbox[0].subject; },
+    'a letter from nobody': (s) => { s.mails = [{ id: 1, day: 1, kind: 'person' }]; }, 'nothing in the bank book': (s) => { s.ledger = [null]; }, 'six stars': (s) => { s.reviews = [{ day: 1, stars: 6, name: 'Jin', text: 'Good.' }]; }, 'a rating that is no number': (s) => { s.ratings = ['x']; }, 'a customer without a name': (s) => { delete s.inbox[0].name; }, 'a letter without a subject': (s) => { delete s.inbox[0].subject; },
     'a used PC from nobody': (s) => { s.market = [listing()]; delete s.market[0].seller; }, 'a used PC without a price': (s) => { s.market = [listing()]; delete s.market[0].price; }, 'a used PC without a processor': (s) => { s.market = [listing()]; delete s.market[0].pc.parts.cpu; },
   })) assert.equal(broken(change), null, `opened a file with ${why}`);
 }
@@ -362,7 +362,7 @@ for (let run = 0; run < 25; run++) {
     last = id;
   }
   assert.deepEqual(Object.keys(seen).sort(), Object.keys(DAYS).sort(), 'a kind of day never comes'); assert(special / days > 0.25 && special / days < 0.42, `${special} of ${days} days are special`);
-  const calm = R.newGame(rng); for (let d = 0; d < 2; d++) { assert.equal(calm.callers.length, 1); assert(calm.callers[0].at >= R.OPEN + 120 && !calm.event); R.endDay(calm, rng); }
+  const calm = R.newGame(rng); for (let d = 0; d < 2; d++) { assert.equal(calm.callers.length, 1); assert(calm.callers[0].at >= R.OPEN + 60 && !calm.event); R.endDay(calm, rng); }
   const easy = stateAt(TOP, { relaxed: true }); for (let d = 0; d < 200; d++) { R.endDay(easy, rng); easy.jobs = []; assert.notEqual(easy.event?.id, 'cut', 'a power cut without a clock to end it'); }
   const sale = stateAt(TOP, { event: { id: 'sale' }, tools: Object.keys(TREE) }); for (const id of Object.keys(PARTS)) assert(R.sellPrice(sale, { id, used: false }) <= R.partPrice(sale, id), `buying ${id} in the sale and selling it back makes money`);
   const hot = (event) => R.makeJob(stateAt(TOP, { event }), 'dust', seeded(4)).pay; assert(hot({ id: 'heat' }) > hot(null));
@@ -450,7 +450,7 @@ for (const late of [false, true]) {
   const [s2, job2, card2] = start(); R.giveUp(s2, job2); assert.equal(card2.keep, undefined, 'a part still belongs to somebody who has been paid for it');
 }
 
-// Rescuing: one drive at a time, an hour each, and the files only count on the drive that is in the PC.
+// Rescuing: one drive at a time, and the files only count on the drive that is in the PC.
 {
   const s = stateAt(TOP); const [a, b] = [0, 1].map(() => { const j = R.makeJob(s, 'rescue', rng); s.inbox.push(j); R.accept(s, j.id); const old = { ...j.pc.parts.ssd }; delete old.screws; s.items.push(old); j.pc.parts.ssd = { id: old.id, broken: false, used: false, screws: [true] }; return { j, old }; });
   assert(R.isDeadDrive(a.old)); assert.notEqual(R.restore(s, a.j), ''); assert.equal(R.startRescue(s, a.old), ''); assert.notEqual(R.startRescue(s, b.old), '', 'the rig read two drives at once'); assert.match(R.whyNotRestore(s, a.j), /still reading/);
@@ -602,6 +602,57 @@ for (const theme of Object.keys(THEMES)) {
   const s = stateAt(TOP, { cash: R.OVERDRAFT + R.CAP_PRICE }); const item = { id: 'pika60', broken: true, caps: ['plain', 'dusty', 'burst'] };
   assert.equal(R.solder(s, item, 0), false); assert.equal(s.cash, R.OVERDRAFT); assert.equal(R.solder(s, item, 1), null); assert.deepEqual([s.cash, item.caps[1]], [R.OVERDRAFT, 'dusty']);
   assert.equal(R.solder(s, item, 2), true); assert.equal(item.broken, false);
+}
+
+// In a sandwich the card hangs behind the board: each side shows its own work, and a thick card leaves less room for the cooler.
+{
+  const rng = seeded(61); const s = stateAt(TOP); const build = (plan) => { for (let i = 0; i < 4000; i++) { const pc = R.withParts(R.randomPc(10, rng), { fan1: null, fan2: null, fan3: null, ...plan }); if (pc) return Object.assign(pc, { panel: { on: false, screws: [false, false] } }); } return assert.fail('nothing fits'); };
+  const pc = build({ case: 'toastie', gpu: 'pika60', cooler: 'flapjack' }); const slots = (turned, mode = 'remove') => { pc.turned = turned; return R.targets(pc, mode).map((t) => t.slot); };
+  assert(R.twoSided(pc) && !slots(false).includes('gpu') && slots(false).includes('psu')); assert(slots(true).every((x) => x === 'gpu') && slots(true).length);
+  assert.match(R.whyNotFit({ ...pc, parts: { ...pc.parts, gpu: undefined } }, 'lynx70q', 'gpu'), /pushes the wall \d+ mm/); const { cooler, ...open } = pc.parts; assert.match(R.whyNotFit({ ...pc, parts: open }, 'disc', 'cooler'), /beside that card/); assert.equal(R.whyNotFit({ ...pc, parts: { ...open, gpu: undefined } }, 'disc', 'cooler'), '');
+  // The riser comes with the case. Loose, it looks just like a dead card, and it is found on the side of the card.
+  assert(R.boot(pc).ok); delete pc.cables.riser; assert.equal(R.boot(pc).light, 'vga'); assert.equal(R.faultCount(pc), 1); assert.deepEqual([slots(false, 'cable').includes('riser'), slots(true, 'cable')], [false, ['riser']]);
+  R.act(s, pc, R.targets(pc, 'cable')[0]); assert(R.boot(pc).ok); assert(R.neededCables(build({ case: 'mantel' })).includes('riser') && !R.neededCables(build({ case: 'crate' })).includes('riser'));
+  for (const id of ['paperback', 'panino']) { assert.equal(R.suits(build({ case: id }), 'whiff'), false); assert.match(R.whyNotFit(build({ case: id }), 'whiff', 'fan1'), /too slim/); }
+  let loose = 0; for (let i = 0; i < 1500 && !loose; i++) { const j = R.makeJob(s, 'diagnose', rng); if (PARTS[j.pc.parts.case.id].shape && !j.pc.cables.riser && j.pc.parts.gpu) { loose++; robot(s, j); assert(R.finish(s, Object.assign(j, { due: s.day }))); } } assert(loose, 'no riser ever comes loose');
+}
+
+// Some people have no graphics card. A dead one can simply be left out when the processor draws well enough, and the living room wants none at all.
+{
+  const rng = seeded(67); const s = stateAt(TOP, { cash: 90000 }); const kinds = { free: 0, bought: 0 }; let without = 0;
+  for (let i = 0; i < 400; i++) { const pc = R.randomPc(10, rng); if (!pc.parts.gpu) { without++; assert(R.canDraw(pc) && R.boot({ ...pc, dust: [] }).ok); } } assert(without > 5 && without < 100);
+  for (let i = 0; i < 60; i++) { const j = R.makeJob(s, 'letters', rng); if (j.type !== 'letters') continue; assert.equal(R.boot(j.pc).light, 'vga'); kinds[j.deposit ? 'bought' : 'free']++; assert.equal(!j.deposit, !!PARTS[j.pc.parts.cpu.id].graphics); } assert(kinds.free && kinds.bought);
+  const j = R.makeJob(s, 'lounge', rng); assert(PARTS[j.plan.case].size === 'ITX' && !j.plan.gpu && PARTS[j.plan.cpu].graphics >= 20); s.jobs.push(Object.assign(j, { due: s.day })); robot(s, j); j.pc.parts.gpu = { id: 'pika40', screws: [true] }; assert(R.checklist(j).some((c) => c.text.startsWith('No graphics card') && !c.ok));
+  const w = R.makeJob(s, 'render', rng); assert(PARTS[w.plan.gpu].vram >= w.goals.vram); for (let i = 0; i < 300; i++) assert(!PARTS[R.randomPc(10, rng).parts.gpu?.id]?.vram, 'an everyday customer has a card for work');
+}
+
+// 40% boards: two shapes, on the mat and in the shop, and people who ask for one.
+{
+  const grid = KB.keysOf('g40').keys; assert.equal(grid.length, 47); assert.equal(new Set(grid.map((k) => k.code)).size, 47); assert.deepEqual([KB.keysOf('g40').w, KB.keysOf('g40').h], [12, 4]); assert(new Set(grid.filter((k) => k.w === 1).map((k) => k.x % 1)).size === 1, 'the grid is crooked');
+  const tiny = R.DESK_WISHES.tiny.ok; assert.deepEqual(['crumb', 'muffin', 'biscuit'].map((id) => tiny(PARTS[id])), [true, true, false]);
+}
+
+// Popularity follows the latest reviews, both ways.
+{
+  const of = (...ratings) => R.popularity({ ratings }); const many = (n, stars) => Array(n).fill(stars);
+  assert.deepEqual([of(), of(...many(30, 5)), of(...many(200, 5)), of(...many(30, 1))], [0, 100, 100, 0]); assert(of(...many(10, 5)) < 40, 'a few reviews made a name'); assert(of(...many(30, 5), 1, 1, 1) < 92); assert.equal(of(1, 1, 1, ...many(30, 5)), 100, 'old mistakes are never forgotten');
+}
+
+// Projects: an offer comes to a popular shop, the parts come with every PC and stay theirs, and the end is a bonus or a bad review.
+{
+  const rng = seeded(71); const offered = (ratings, xp = TOP) => { const s = stateAt(xp, { cash: 5000, ratings }); for (let d = 0; d < 60; d++) { R.endDay(s, rng); s.ratings = [...ratings]; const m = s.mails.find((x) => R.standing(s, x)); if (m) return [s, m]; } return [s, null]; };
+  assert.equal(offered(Array(10).fill(5))[1], null, 'an unknown shop got a project'); assert.equal(offered(Array(30).fill(5), 100)[1], null, 'a beginner got a project');
+  const [s, m] = offered(Array(30).fill(5)); assert(m); assert.equal(R.sign(s, m.id), ''); assert.notEqual(R.sign(s, m.id), '', 'signed twice'); const { total, by, bonus } = s.contract; const mine = () => s.inbox.filter((j) => j.contract); assert.equal(mine().length, total);
+  assert.deepEqual(R.fromFile(R.toFile(s)), JSON.parse(JSON.stringify(s)), 'a project changed on its way through a file'); s.jobs = []; s.items = []; s.tools.push('shelf');
+  const [first] = mine(); assert.equal(R.accept(s, first.id), ''); const box = s.items.filter((i) => i.keep === first.id); assert.equal(box.length, Object.keys(first.goals.kit).length); const { cash } = s; R.sell(s, box[0]); assert.equal(s.cash, cash, 'their parts were sold');
+  R.giveUp(s, first); assert.deepEqual([s.items.length, s.jobs.length, mine().length, s.cash, s.ratings.length], [0, 0, total, cash, 30], 'putting one aside should cost nothing'); s.school = null;
+  let paid = 0; for (const j of mine()) { assert.equal(R.accept(s, j.id), ''); robot(s, j); const d = R.finish(s, j); paid += d.bonus; assert.equal(s.items.length, 0, 'something stayed behind'); } assert.deepEqual([paid, s.contract, s.tally.contracts, s.ratings.at(-1)], [bonus, null, 1, 5]); assert(by > s.day);
+  const [late, n] = offered(Array(30).fill(5)); R.sign(late, n.id); late.jobs = []; const [one] = late.inbox.filter((j) => j.contract); R.accept(late, one.id); let news; do news = R.endDay(late, rng); while (late.contract); assert(news.contract); assert.deepEqual([late.jobs.some((j) => j.contract), late.inbox.some((j) => j.contract), late.items.some((i) => i.keep), late.reviews.some((r) => r.stars === 1)], [false, false, false, true]);
+  // Parts you added yourself come back, when a PC is put aside and when the time is up. What is shipped goes with the client.
+  for (const end of ['aside', 'late']) { const [q, o] = offered(Array(30).fill(5)); R.sign(q, o.id); q.jobs = []; q.items = []; const j = q.inbox.find((x) => x.contract); R.accept(q, j.id); const box = q.items.pop(); j.pc.parts[Object.keys(j.goals.kit).find((x) => j.goals.kit[x] === box.id)] = { ...box, screws: [] }; j.pc.parts.hub = { id: 'hub', used: false, broken: false, screws: [] };
+    if (end === 'aside') R.giveUp(q, j); else while (q.contract) R.endDay(q, rng); assert.deepEqual(q.items.filter((i) => i.id === 'hub'), [{ id: 'hub', used: false, broken: false }], `your own part was lost: ${end}`); assert(!q.items.some((i) => i.keep), 'their parts were left behind'); }
+  { const [q, o] = offered(Array(30).fill(5)); R.sign(q, o.id); q.jobs = []; R.accept(q, q.inbox.find((x) => x.contract).id); const f = JSON.parse(R.toFile(q)); f.shop.contract = null; const open = R.fromFile(JSON.stringify(f)); assert(!open.jobs.some((x) => x.contract) && !open.inbox.some((x) => x.contract), 'PCs of a project that does not exist'); }
+  const [gone, g] = offered(Array(30).fill(5)); R.sign(gone, g.id); for (const j of gone.inbox) if (j.contract) j.goals.kit.cpu = 'gone'; assert.equal(R.upgradeSave(JSON.parse(JSON.stringify(gone))).contract, null, 'a project with parts that no longer exist goes on');
 }
 
 // Work can always be found without spending money.

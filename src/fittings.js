@@ -28,7 +28,7 @@ export const FITTINGS = {
   window:   { kind: 'extra', name: 'Display window', text: 'Show off two PCs of your own. The better they look, the more people notice.', price: 1800, level: 4, appeal: 1 },
   // Gear brings in jobs that nobody hands to a shop without it: see `gear` in rules.js.
   solder:   { kind: 'gear', name: 'Soldering station', text: 'Some parts can be saved, not replaced. People with a burnt part they cannot let go of will find you.', price: 900, level: 4, appeal: 0 },
-  rig:      { kind: 'gear', name: 'Rescue rig', text: 'It reads drives that nothing else can read, one patient hour at a time. People will bring you the ones with their whole life on them.', price: 1500, level: 5, appeal: 0 },
+  rig:      { kind: 'gear', name: 'Rescue rig', text: 'It reads drives that nothing else can read, one at a time, and it will not be hurried. People will bring you the ones with their whole life on them.', price: 1500, level: 5, appeal: 0 },
   tuner:    { kind: 'gear', name: 'Tuning kit', text: 'Makes a chip run faster than it says on the box, up to a point. The people who want that will want it from you.', price: 2400, level: 6, appeal: 0 },
   keymat:   { kind: 'gear', name: 'Keyboard mat', text: 'A mat, tweezers, and drawers full of switches. Build keyboards for yourself, and for people who can hear the difference.', price: 350, level: 2, appeal: 0 },
   annex:    { kind: 'extra', name: 'The shop next door', text: 'It has stood empty for years. Knock through the back wall for a showroom with four more of your own PCs, and room for two more jobs. It adds $400 a week to the rent.', price: 12000, level: 7, appeal: 2, needs: 'window' },

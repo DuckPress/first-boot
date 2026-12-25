@@ -13,13 +13,14 @@ import { createHands } from './hands.js';
 import { CornerPass, softenShadows } from './effects.js';
 import { createVisitors } from './visitor.js';
 import { createStudio } from './studio.js';
+import { saving, createSharpness } from './saving.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPause, onFrame, onSound }) {
   softenShadows(); // before any material is made
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !saving.on, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = !saving.on;
   renderer.shadowMap.autoUpdate = false; // redrawn only when something has moved
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.95;
@@ -43,7 +44,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   room.bench2.add(second);
   // The player's own PCs, running in the window.
   const windows = [...[-2.4, 2.4].map((z) => [room.plinth, 0, z, Math.PI / 2 - Math.sign(z) * 0.3]), ...room.stands.map((x) => [room.annex, x, 23, Math.PI - (x + 6) * 0.045])].map(([home, x, z, turn], i) => {
-    const v = createPcView(home, { still, desk: false });
+    const v = createPcView(home, { still, desk: false, whole: true });
     v.group.position.set(x, FLOOR + 5.36, z); v.group.rotation.y = turn; v.group.scale.setScalar(0.78); v.group.userData.go = `show:${i}`;
     return { v, pc: null };
   });
@@ -54,14 +55,25 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   pcGroup.userData.go = 'bench';
   pcGroup.position.y = 0.52; // feet on the mat
   const moving = [];
-  function setPc(...pc) { pcView.set(...pc); stale = 2; }
+  let onBench = null; let seenFrom = 0; let spin = 0; // how much of a turn is still to come
+  let drawnPc = '';
+  function setPc(shown, targets, light, focus) {
+    const pc = [shown, targets, light, focus, view !== 'bench']; const same = JSON.stringify(pc); // from across the room it can be a few large shapes
+    if (same === drawnPc && shown === onBench) return; // typing a search must not rebuild the PC on the bench
+    drawnPc = same;
+    pcView.set(...pc); stale = 2; if (!pc[0]) return;
+    if (pcView.side !== seenFrom) { spin = !still && onBench === pc[0] ? 1 : 0; seenFrom = pcView.side; }
+    onBench = pc[0]; if (spin) swing();
+  }
+  const swing = () => pcView.face(seenFrom - Math.PI * spin * spin * (3 - 2 * spin));
 
   // A part that was just fitted slides in, and one that was just removed floats out.
   function slide(slot, out) {
     const g = pcView.part(slot);
     if (!g || still) return;
-    if (out) { pcGroup.remove(g); g.position.add(pcGroup.position); scene.add(g); g.traverse((o) => { if (!o.material?.userData.shared) o.material?.emissive?.set(0); }); }
-    moving.push({ g, out, from: g.position.clone(), t: 0 });
+    const away = seenFrom && !out ? -1 : 1; // seen from behind, forwards is the other way
+    if (out) { scene.attach(g); g.traverse((o) => { if (!o.material?.userData.shared) o.material?.emissive?.set(0); }); }
+    moving.push({ g, out, away, from: g.position.clone(), t: 0 });
   }
 
   // A closed PC, or the box of parts for one that is still to be built.
@@ -72,12 +84,14 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
   let doorOpen = false; let wasReady = false; let gaze = null;
   const visitors = createVisitors(scene, { still, onDoor(open) { doorOpen = open; }, onMove() { stale = Math.max(stale, 1); } });
+  let drawnRoom = '';
   function setRoom({ pcs, boxes, spare = null, shown = [], keepsake = null, dark = false }) {
-    stale = 2;
+    windows.forEach((w, i) => { const pc = shown[i] || null; if (w.pc !== pc || w.dark !== dark) { stale = 2; w.pc = pc; w.dark = dark; w.v.set(pc && { ...pc, on: !dark }); } });
+    const same = JSON.stringify([pcs, boxes, spare, keepsake, room.annex.visible]); if (same === drawnRoom) return;
+    drawnRoom = same; stale = 2;
     free(second); second.clear();
     second.userData.go = spare ? `job:${spare.id}` : undefined;
     if (spare) { second.add(waitingPc(spare.box)); second.scale.setScalar(0.72); second.position.y = -0.66; }
-    windows.forEach((w, i) => { const pc = shown[i] || null; if (w.pc !== pc || w.dark !== dark) { w.pc = pc; w.dark = dark; w.v.set(pc && { ...pc, on: !dark }); } });
     free(waiting); waiting.clear();
     parcelsOut = boxes > 0;
     pcs.forEach(({ id, box: caseId }, i) => {
@@ -260,12 +274,17 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (view !== 'bench') return;
     hands.follow(toScreen(e.clientX, e.clientY));
     if (hold || e.buttons || e.pointerType === 'touch') return;
-    const t = targetAt(e);
-    const slot = t ? null : slotAt(e);
+    pointed = e;
+  });
+  // Looking for what is under the mouse goes through the whole PC, so it happens once for every picture and not for every movement.
+  let pointed = null;
+  function hover() {
+    const e = pointed; pointed = null; if (!e || view !== 'bench' || hold) return;
+    const t = targetAt(e); const slot = t ? null : slotAt(e);
     canvas.style.cursor = t ? 'pointer' : 'grab';
     onHover(t || slot ? { target: t, slot, x: e.clientX, y: e.clientY } : null);
-  });
-  canvas.addEventListener('pointerleave', () => { if (!hold) onHover(null); });
+  }
+  canvas.addEventListener('pointerleave', () => { pointed = null; if (!hold) onHover(null); });
 
   const hands = createHands({ box, disc, still, drawItem, reflections });
   // High quality adds a glow round anything brighter than white.
@@ -279,10 +298,15 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let lookTimer = 0;
   let holdTime = 0.6;
   let last = performance.now();
+  let drawn = 0; // when the last picture was made, or 0 when a new one is needed at once
+  let sharp = 0.75; const sharpness = createSharpness(sharp);
+  function keepUp(ms) { const next = sharpness(ms); if (next !== sharp) { sharp = next; renderer.setPixelRatio(sharp); } }
   renderer.setAnimationLoop((now) => {
+    if (saving.on && drawn && now - last < 28) return;
+    if (saving.on) keepUp(Math.min(now - last, 200));
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    onFrame(dt);
+    onFrame(dt); hover();
     if (hold) {
       hold.k += dt / holdTime;
       hold.click = (hold.click || 0) + dt;
@@ -295,12 +319,13 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     }
     const beat = still ? 0.2 : 0.15 + 0.1 * Math.sin(now / 220);
     pcView.pulse(beat);
-    if (!still) { pcView.spin(dt * 16); room.fall(dt * 2.4); for (const w of windows) if (w.pc) { w.v.spin(dt * 12); w.v.shine(now); } }
+    if (!still) { pcView.spin(dt * 16); room.fall(dt * 2.4); for (const w of windows) if (w.pc && !saving.on) { w.v.spin(dt * 12); w.v.shine(now); } }
+    if (spin) { spin = Math.max(0, spin - dt / 0.5); swing(); stale = 2; }
     if (moving.length) stale = 2;
     for (const m of [...moving]) {
       m.t = Math.min(m.t + dt / 0.28, 1);
       const k = m.out ? m.t ** 2 : (1 - m.t) ** 2;
-      m.g.position.set(m.from.x, m.from.y + k * 0.6, m.from.z + k * 4);
+      m.g.position.set(m.from.x, m.from.y + k * 0.6, m.from.z + k * 4 * m.away);
       if (m.t === 1) { moving.splice(moving.indexOf(m), 1); if (m.out) { scene.remove(m.g); free(m.g); } }
     }
     if (glide) {
@@ -340,6 +365,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (visitors.ready() !== wasReady) { wasReady = visitors.ready(); if (view === 'room') onLook(looking); }
     pcView.shine(now);
     second.visible = view !== 'bench'; // the bench camera can swing back this far
+    // At the desk the page covers the monitor, and only the wall behind it shows. A few pictures a second are plenty.
+    if (view === 'desk' && !glide && drawn && now - drawn < 150) return;
+    drawn = now;
     if (stale > 0) { renderer.shadowMap.needsUpdate = true; stale--; }
     const showHands = view === 'room' || view === 'bench';
     if (showHands) hands.update(dt, { walking: view === 'room' ? walking : 0, stride, turning: !!hold, low: view === 'bench' });
@@ -349,6 +377,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     renderer.render(scene, camera);
     if (showHands) { renderer.clearDepth(); renderer.render(hands.scene, hands.camera); }
   });
+  // Photos are taken on the game's own canvas, so the next picture has to follow at once.
+  const shot = (take) => (...what) => { drawn = 0; return take(...what); };
   const studio = createStudio(renderer, reflections); let lastFit = null;
   resize();
 
@@ -366,7 +396,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     // How loud the PC on the bench is from here, from 0 to 1.
     // The size of the monitor's glass on screen, once you are sitting down. It is always in the middle.
     glass() { const high = canvas.clientHeight / (2 * deskDistance() * HALF_DESK); return { w: GLASS.w * high, h: GLASS.h * high }; },
-    photo: studio.photo, photoPc: studio.photoPc,
+    photo: shot(studio.photo), photoPc: shot(studio.photoPc),
     // The PC on the bench as you see it now, without your hands in the way, and sharp enough to keep.
     picture() {
       const ratio = renderer.getPixelRatio(); const sharp = Math.min(3, Math.max(ratio, 1920 / canvas.clientWidth)); const size = (k) => { renderer.setPixelRatio(k); composer.setPixelRatio(k); };
@@ -378,7 +408,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     },
     // The room as it would look with these fittings.
     photoRoom(fit, w, h, nextDoor) {
-      const now = lastFit; room.dress(fit);
+      drawn = 0; const now = lastFit; room.dress(fit);
       const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); if (nextDoor) { cam.position.set(-8.9, 2.6, 11.4); cam.lookAt(-6.2, -0.9, 23); } else { cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5); }
       const hidden = visitors.group.visible; visitors.group.visible = false;
       const picture = studio.snap(scene, cam, w, h);
@@ -387,7 +417,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     },
     nearness: () => (view === 'bench' ? 1 : Math.min(1, 4 / Math.max(4, camera.position.length() - 4))),
     setMouseSpeed(n) { mouseSpeed = n; },
-    setQuality(high) { fancy = high; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 0.8); room.setShadows(high ? 2048 : 1024, high); stale = 2; resize(); },
+    setQuality(wanted) { const high = wanted && !saving.on; fancy = high; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : saving.on ? sharp : 0.8); room.setShadows(high ? 2048 : 1024, high); stale = 2; resize(); },
     setTool: hands.setTool,
     setStick(x, y) { stick = { x, y }; },
     reach(at, kind) { hands.reach(toScreen(at.x, at.y), kind); },

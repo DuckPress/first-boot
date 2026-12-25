@@ -1,6 +1,7 @@
 // Sculpts a right hand. Round-ended rods are blended into one smooth skin, which then follows a skeleton of 16 bones.
 // The hand points away from the player (-z), with the palm down (-y) and the thumb on the left (-x).
 import * as THREE from 'three';
+import { saving } from './saving.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mix = (a, b, k) => a + (b - a) * k;
@@ -118,7 +119,7 @@ export const POSES = {
 let geometry = null;
 // `left` mirrors the whole hand. The bend of every joint eases towards the pose asked for.
 export function createHand(material, nail, left) {
-  geometry ??= handGeometry();
+  geometry ??= handGeometry(saving.on ? 0.034 : 0.02);
   const bones = rest(); const mesh = new THREE.SkinnedMesh(geometry, material);
   mesh.frustumCulled = false; mesh.add(bones[0]); mesh.bind(new THREE.Skeleton(bones));
   FINGERS.forEach((f, i) => {

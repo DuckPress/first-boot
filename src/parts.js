@@ -6,6 +6,7 @@ import * as KB from './keyboards.js';
 export const SIZES = ['ITX', 'mATX', 'ATX'];
 export const sizeOf = (p) => p.size || 'ATX';
 // Processors: `cores` do heavy work, `speed` is what games feel, and one with `graphics` can draw a picture by itself.
+// The Sketch ones only just can, which is enough for a desktop. The G ones are fit for a light game: see APU in jobs.js.
 // Socket F3 is for workstations. Its chips are so large that only a `wide` cooler covers them.
 export const PARTS = {
   ember2:   { type: 'cpu', name: 'Ember 2', price: 80, level: 1, socket: 'E1', cores: 2, speed: 75, watts: 55 },
@@ -25,6 +26,11 @@ export const PARTS = {
   kestrel5:  { type: 'cpu', name: 'Kestrel 5', price: 205, level: 4, socket: 'K1', cores: 6, speed: 160, watts: 75, about: 'cool and quick' },
   kestrel7c: { type: 'cpu', name: 'Kestrel 7 Cache', price: 460, level: 6, socket: 'K1', cores: 8, speed: 238, watts: 95, about: 'made for games' },
   kestrel9:  { type: 'cpu', name: 'Kestrel 9', price: 610, level: 8, socket: 'K1', cores: 16, speed: 235, watts: 165, about: 'made for work' },
+  kestrel7g: { type: 'cpu', name: 'Kestrel 7G', price: 345, level: 8, socket: 'K1', cores: 8, speed: 205, watts: 80, graphics: 62, about: 'draws its own picture, and well' },
+  ember3s:   { type: 'cpu', name: 'Ember 3 Sketch', price: 122, level: 2, socket: 'E1', cores: 4, speed: 95, watts: 65, graphics: 12, about: 'draws a plain picture' },
+  ember5g:   { type: 'cpu', name: 'Ember 5G', price: 215, level: 4, socket: 'E1', cores: 6, speed: 145, watts: 70, graphics: 32, about: 'draws its own picture' },
+  volt5s:    { type: 'cpu', name: 'Volt 5 Sketch', price: 255, level: 4, socket: 'V2', cores: 6, speed: 170, watts: 95, graphics: 14, about: 'draws a plain picture' },
+  volt7g:    { type: 'cpu', name: 'Volt 7G', price: 395, level: 7, socket: 'V2', cores: 8, speed: 200, watts: 90, graphics: 50, about: 'draws its own picture' },
   forge16:   { type: 'cpu', name: 'Forge 16', price: 820, level: 7, socket: 'F3', cores: 24, speed: 195, watts: 220, about: 'workstation chip' },
   forge32:   { type: 'cpu', name: 'Forge 32', price: 1500, level: 9, socket: 'F3', cores: 32, speed: 205, watts: 260, about: 'workstation chip' },
   forge64:   { type: 'cpu', name: 'Forge 64', price: 2700, level: 10, socket: 'F3', cores: 64, speed: 215, watts: 280, about: 'workstation chip' },
@@ -61,6 +67,7 @@ export const PARTS = {
   flux64:   { type: 'ram', name: 'Flux 64 GB', price: 290, level: 8, ram: 'DDR5', gb: 64, tall: 56, leds: 12, color: 0x9aa4ab, tones: ['silver', 'black'] },
   flux96:   { type: 'ram', name: 'Flux 96 GB', price: 440, level: 10, ram: 'DDR5', gb: 96, tall: 44, leds: 12, color: 0x1b1f23, tones: ['black', 'brass'] },
 
+  // Cards with `vram` are for work: a great deal of memory, and slow at games for what they cost. No everyday customer has one.
   // `high` runs from the board towards the glass, `thick` from top to bottom.
   pika40:   { type: 'gpu', name: 'Pika 40', price: 110, level: 1, speed: 45, watts: 60, length: 168, high: 115, thick: 40, noise: 27, shape: 'single', color: 0x9aa7b0, tones: ['black', 'silver'] },
   pika50:   { type: 'gpu', name: 'Pika 50', price: 160, level: 1, speed: 60, watts: 75, length: 200, high: 115, thick: 40, noise: 29, shape: 'single', color: 0xe9e4d8, tones: ['black'] },
@@ -80,6 +87,9 @@ export const PARTS = {
   lynx70m:  { type: 'gpu', name: 'Lynx 70 Mini', price: 490, level: 4, speed: 138, watts: 215, length: 172, high: 126, thick: 42, noise: 37, shape: 'single', color: 0x3f9bd8, tones: ['black', 'blue'] },
   tiger85m: { type: 'gpu', name: 'Tiger 85 Mini', price: 810, level: 7, speed: 187, watts: 290, length: 242, high: 128, thick: 50, noise: 38, shape: 'dual', color: 0xf08a4b, tones: ['black', 'silver'] },
 
+  yak16:    { type: 'gpu', name: 'Yak 16', price: 690, level: 6, speed: 118, watts: 140, length: 241, high: 111, thick: 38, noise: 30, shape: 'blower', vram: 16, color: 0x8fa396, tones: ['black', 'green'] },
+  yak24:    { type: 'gpu', name: 'Yak 24', price: 1250, level: 7, speed: 160, watts: 230, length: 267, high: 111, thick: 39, noise: 32, shape: 'blower', vram: 24, color: 0x8fa396, tones: ['black', 'green'] },
+  yak48:    { type: 'gpu', name: 'Yak 48', price: 2900, level: 9, speed: 205, watts: 300, length: 280, high: 111, thick: 39, noise: 34, shape: 'blower', vram: 48, color: 0xc99a2e, tones: ['black', 'brass'] },
   brick450: { type: 'psu', name: 'Brick 450', price: 45, level: 1, watts: 450, noise: 28, grade: 'bare' },
   brick550: { type: 'psu', name: 'Brick 550', price: 60, level: 1, watts: 550, noise: 28, grade: 'bare' },
   brick650: { type: 'psu', name: 'Brick 650', price: 80, level: 2, watts: 650, noise: 27, grade: 'black' },
@@ -121,6 +131,8 @@ export const PARTS = {
 
   // `room` is the inside of a smaller case: its top, bottom and front, as models.js measures them. `depth` is where the glass sits.
   // `thick` is the thickest card it takes, and `thickBig` what is left of that under a standard power supply. `places` are its fan mounts.
+  // A `shape` of its own means the card hangs on a riser: a `console` has it under the board, a `sandwich` behind it.
+  // In a sandwich the wall between the two halves moves, and `wall` is what a cooler and a card share.
   // `air` is how much heat the bare case traps, `hush` how much noise it soaks up, `maxRad` the longest radiator it holds.
   crate:    { type: 'case', name: 'Crate', price: 65, level: 1, plainBack: true, maxGpu: 300, maxCooler: 160, maxRad: 0, look: 1, air: 0.06, hush: 0, front: 'office', color: 0xd9d0ba, tones: ['beige'] },
   harbor:   { type: 'case', name: 'Harbor', price: 95, level: 2, maxGpu: 360, maxCooler: 170, maxRad: 280, look: 2, air: 0.055, hush: 0, front: 'panel', color: 0x35607a, tones: ['blue'] },
@@ -138,6 +150,11 @@ export const PARTS = {
   satchel:  { type: 'case', name: 'Satchel', price: 130, level: 5, size: 'ITX', room: [2.45, -1.46, 1.3], thick: 65, thickBig: 42, places: ['fan1', 'fan3'], handle: true, maxGpu: 305, maxCooler: 155, maxRad: 240, look: 2, air: 0.06, hush: 0, front: 'mesh', color: 0x202529, tones: ['black'] },
   pebble:   { type: 'case', name: 'Pebble', price: 185, level: 7, size: 'ITX', room: [2.45, -1.46, 1.3], small: true, thick: 65, places: ['fan1', 'fan3'], maxGpu: 305, maxCooler: 155, maxRad: 240, look: 3, air: 0.062, hush: 2, front: 'smoked', color: 0xf1f3f2, tones: ['white'] },
   thimble:  { type: 'case', name: 'Thimble', price: 240, level: 9, size: 'ITX', room: [2.45, -1.55, 1.3], small: true, thick: 78, places: ['fan1', 'fan3'], maxGpu: 332, maxCooler: 155, maxRad: 240, look: 3, air: 0.056, hush: 2, front: 'wood', color: 0xb9c0c3, tones: ['silver', 'wood'] },
+
+  paperback: { type: 'case', name: 'Paperback', price: 105, level: 4, size: 'ITX', shape: 'console', small: true, thick: 52, places: [], maxGpu: 320, maxCooler: 63, maxRad: 0, look: 2, air: 0.072, hush: 0, front: 'panel', color: 0x24282c, tones: ['black'] },
+  mantel:   { type: 'case', name: 'Mantel', price: 215, level: 7, size: 'ITX', shape: 'console', small: true, thick: 57, places: [], maxGpu: 335, maxCooler: 70, maxRad: 0, look: 3, air: 0.066, hush: 3, front: 'wood', color: 0x2b2d30, tones: ['wood', 'black'] },
+  toastie:  { type: 'case', name: 'Toastie', price: 175, level: 6, size: 'ITX', shape: 'sandwich', small: true, thick: 68, wall: 115, places: [], maxGpu: 322, maxCooler: 75, maxRad: 0, look: 2, air: 0.062, hush: 0, front: 'mesh', color: 0xb9c0c3, tones: ['silver'] },
+  panino:   { type: 'case', name: 'Panino', price: 240, level: 8, size: 'ITX', shape: 'sandwich', small: true, thick: 72, wall: 122, places: [], maxGpu: 322, maxCooler: 77, maxRad: 0, look: 3, air: 0.058, hush: 1, front: 'wood', color: 0xeff1f0, tones: ['white', 'wood'] },
 
   whiff:    { type: 'fan', name: 'Whiff fan', price: 10, level: 1, air: 1, noise: 27, blades: 7, color: 0x3a4249, tones: ['black'] },
   breeze:   { type: 'fan', name: 'Breeze fan', price: 18, level: 2, air: 1.2, noise: 22, blades: 9, color: 0xdfe4e6, frame: 0xeef0f0, tones: ['white'] },
@@ -171,6 +188,8 @@ export const PARTS = {
   biscuit:  { type: 'keyboard', name: 'Biscuit 60', price: 85, level: 3, tones: ['white', 'brown'], kb: { size: 'k60', case: 'plastic', mount: 'tray', plate: 'fr4', switch: 'custard', caps: 'flat', colour: 'oatmeal', mods: ['stabs', 'foam'] } },
   rook:     { type: 'keyboard', name: 'Rook 75', price: 145, level: 5, tones: ['black', 'grey'], kb: { size: 'k75', case: 'aluminium', mount: 'gasket', plate: 'aluminium', switch: 'pebbledash', caps: 'thick', colour: 'soot', mods: ['stabs', 'lube', 'foam'] } },
   harpsichord: { type: 'keyboard', name: 'Harpsichord', price: 210, level: 7, tones: ['wood', 'white'], kb: { size: 'full', case: 'wood', mount: 'gasket', plate: 'brass', switch: 'stapler', caps: 'tall', colour: 'hedge', mods: ['stabs', 'lube', 'foam'] } },
+  crumb:    { type: 'keyboard', name: 'Crumb 40', price: 68, level: 3, tones: ['black', 'yellow'], kb: { size: 'k40', case: 'plastic', mount: 'tray', plate: 'fr4', switch: 'custard', caps: 'flat', colour: 'nightbus', mods: ['stabs'] } },
+  muffin:   { type: 'keyboard', name: 'Muffin Tin 40', price: 165, level: 6, tones: ['white', 'silver'], kb: { size: 'g40', case: 'aluminium', mount: 'gasket', plate: 'aluminium', switch: 'pebbledash', caps: 'flat', colour: 'milk', mods: ['stabs', 'lube', 'foam'] } },
   custom:   { type: 'keyboard', name: 'Custom keyboard', price: 60, level: 1, made: true, tones: ['white'], kb: { size: 'k65', case: 'plastic', mount: 'tray', plate: 'steel', switch: 'custard', caps: 'thin', colour: 'oatmeal', mods: [] } },
 
   dormouse: { type: 'mouse', name: 'Dormouse', price: 14, level: 1, grams: 88, quiet: true, color: 0x3a4249, tones: ['black'] },
@@ -199,11 +218,11 @@ export function specs(p) {
     case 'cpu': return `Socket ${p.socket}, speed ${p.speed}, ${p.cores} cores, ${p.watts} W${p.about ? `, ${p.about}` : ''}`;
     case 'board': return `${sizeOf(p)}, socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
     case 'ram': return `${p.ram}, one stick, ${p.tall} mm tall${colours(p)}${lights(p)}`;
-    case 'gpu': return `Speed ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : ''}`;
+    case 'gpu': return `${p.vram ? `For workstations, ${p.vram} GB of memory, speed` : 'Speed'} ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : ''}`;
     case 'psu': return `${p.small ? 'Small, ' : ''}${p.watts} W, ${p.noise} dB, ${{ bare: 'loose coloured wires', black: 'black cables', white: 'white', best: 'socket panel' }[p.grade]}`;
     case 'cooler': return `${p.rad ? `${p.rad} mm radiator` : `${p.height} mm tall`}, ${p.resist < 0.24 ? 'best' : p.resist < 0.32 ? 'strong' : 'basic'} cooling, ${p.noise ? `${p.noise} dB` : 'silent'}${p.wide ? ', covers the largest chips' : ''}${colours(p)}${lights(p)}`;
     case 'ssd': return `${tb(p.gb)}${p.sink ? ', with heatsink' : ''}`;
-    case 'case': return `${sizeOf(p)}, looks ${'★'.repeat(p.look)}, ${p.small ? 'small power supplies only, ' : ''}cards to ${p.maxGpu} mm${p.thick ? ` long and ${p.thick} mm thick${p.thickBig ? ` (${p.thickBig} with a standard power supply)` : ''}` : ''}, coolers to ${p.maxCooler} mm, ${p.maxRad ? `radiators to ${p.maxRad} mm` : 'no radiators'}${colours(p)}${p.air < 0.05 ? ', airy' : ''}${p.hush ? ', padded walls' : ''}`;
+    case 'case': return `${sizeOf(p)}${p.shape === 'sandwich' ? ', the card sits behind the board' : p.shape ? ', slim as a console' : ''}, looks ${'★'.repeat(p.look)}, ${p.small ? 'small power supplies only, ' : ''}cards to ${p.maxGpu} mm${p.thick ? ` long and ${p.thick} mm thick${p.thickBig ? ` (${p.thickBig} with a standard power supply)` : ''}` : ''}, coolers to ${p.maxCooler} mm${p.wall ? ', less beside a thick card' : ''}, ${p.maxRad ? `radiators to ${p.maxRad} mm` : 'no radiators'}${colours(p)}${p.air < 0.05 ? ', airy' : ''}${p.hush ? ', padded walls' : ''}`;
     case 'fan': return `${p.air >= 1.6 ? 'Strong' : p.air >= 1.2 ? 'Good' : 'Gentle'} airflow, ${p.noise} dB${colours(p)}${p.leds ? `, ${p.leds} lights (5 V)` : ''}`;
     case 'strip': return `${p.length} mm, ${p.leds} lights, ${p.plug} V plug${p.plug === 12 ? '. One colour at a time, dots show' : p.leds > 40 ? '. Perfectly smooth' : '. Smooth'}`;
     case 'hub': return 'Runs 200 lights from the power supply, 5 V plugs';

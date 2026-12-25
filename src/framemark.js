@@ -1,14 +1,15 @@
 // FrameMark: a flight through a neon city, drawn as smoothly as the PC on the bench deserves.
 import * as THREE from 'three';
+import { saving } from './saving.js';
 
 export function createFrameMark(fps) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(640, 360, false);
+  const renderer = new THREE.WebGLRenderer({ antialias: !saving.on, preserveDrawingBuffer: true }); renderer.setSize(640, 360, false);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x120a2a); scene.fog = new THREE.Fog(0x2a1246, 18, 95);
   const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.1, 140);
   scene.add(new THREE.HemisphereLight(0x8a7dff, 0x20102a, 1.1)); const sun = new THREE.DirectionalLight(0xff8f5a, 2.4); sun.position.set(-4, 5, -20); scene.add(sun);
   let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   // Slow PCs get fewer buildings, as a game with its settings turned down would.
-  const many = Math.min(520, 120 + fps * 5); const towers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.4 }), many); const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), many);
+  const many = Math.min(saving.on ? 200 : 520, 120 + fps * 5); const towers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.4 }), many); const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), many);
   const m = new THREE.Matrix4(); const c = new THREE.Color();
   for (let i = 0; i < many; i++) {
     const side = rnd() < 0.5 ? -1 : 1; const x = side * (4 + rnd() ** 1.6 * 34); const z = -rnd() * 190; const h = 3 + rnd() ** 2 * 20; const w = 1.6 + rnd() * 2.6;

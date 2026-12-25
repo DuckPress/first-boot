@@ -3,7 +3,7 @@
 export const SIZES = {
   full: { name: 'Full size', text: 'Everything, and a number pad.', price: 1.25 }, tkl: { name: 'No number pad', text: 'All the usual keys, and room for a mouse.', price: 1.1 },
   k75: { name: '75%', text: 'The same keys, pushed together.', price: 1 }, k65: { name: '65%', text: 'No top row, but the arrows stay.', price: 0.95 }, k60: { name: '60%', text: 'Letters and numbers. The arrows are a rumour.', price: 0.9 },
-  k40: { name: '40%', text: 'Even the numbers had to go. Brave.', price: 0.85 }, split: { name: 'Split and angled', text: 'Two halves, turned to meet your hands.', price: 1.15 },
+  k40: { name: '40%', text: 'Even the numbers had to go. Brave.', price: 0.85 }, g40: { name: '40% grid', text: 'Straight rows and straight columns, like a muffin tin.', price: 0.9 }, split: { name: 'Split and angled', text: 'Two halves, turned to meet your hands.', price: 1.15 },
 };
 export const CASES = {
   plastic: { name: 'Plastic', text: 'Light and cheap, with a lot of air in it.', price: 25, pitch: 4, hollow: 30 }, acrylic: { name: 'Clear acrylic', text: 'You can see right in.', price: 60, pitch: 6, hollow: 18 },
@@ -54,6 +54,7 @@ const pad = () => [...row(1.25, 18.5, ['NumLock', 'NumpadDivide', 'NumpadMultipl
 const split = () => { const cut = [6, 6.5, 6.75, 7.25]; const all = [...row(0, 0, top('Escape')), ...row(1, 0, qwerty), ...row(2, 0, home), ...row(3, 0, [...low, ['ShiftRight', 2.75]]), ...row(4, 1.5, [['ControlLeft', 1.25], ['AltLeft', 1.25], ['Space', 2.75]]), ...row(4, 8, [['Space', 2.75], ['AltRight', 1.25], ['ControlRight', 1.25]])];
   return all.map((k) => { const right = k.x > (cut[k.y] ?? 7); const turn = right ? -0.13 : 0.13; const [cx, cy] = right ? [15, 2] : [0, 2]; const x = k.x + (right ? 1.2 : 0) - cx; const y = k.y - cy; const c = Math.cos(turn); const s = Math.sin(turn); return { ...k, x: cx + x * c - y * s, y: cy + x * s + y * c, turn }; }); };
 const LAYOUTS = { full: () => [...tkl(), ...pad()], tkl, k75: () => [...row(0, 0, ['Escape', ...F(1, 12), 'PrintScreen', 'Pause', 'Insert']), ...compact(1, 'Backquote')], k65: () => compact(0, 'Escape'), k60: () => block(0, 'Escape'), split,
+  g40: () => [['Tab', ...KEYS('QWERTYUIOP'), 'Backspace'], ['Escape', ...KEYS('ASDFGHJKL'), 'Semicolon', 'Enter'], ['ShiftLeft', ...KEYS('ZXCVBNM'), 'Comma', 'Period', 'Slash', 'ShiftRight'], ['ControlLeft', 'MetaLeft', 'AltLeft', 'Home', 'End', ['Space', 2], 'Delete', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight']].flatMap((keys, y) => row(y, 0, keys)),
   k40: () => [...row(0, 0, ['Escape', ...KEYS('QWERTYUIOP'), 'Backspace']), ...row(1, 0, [['Tab', 1.25], ...KEYS('ASDFGHJKL'), ['Enter', 1.75]]), ...row(2, 0, [['ShiftLeft', 1.75], ...KEYS('ZXCVBNM'), 'Comma', 'Period', ['ShiftRight', 1.25]]), ...row(3, 0, [['ControlLeft', 1.25], ['MetaLeft', 1.25], ['AltLeft', 1.25], ['Space', 4.5], ['AltRight', 1.25], ['MetaRight', 1.25], ['ControlRight', 1.25]])] };
 const placed = {};
 // Every key of a size: its code, width, and the middle of it in key widths from the top left corner, with the size of the whole.

@@ -31,6 +31,7 @@ export const GOALS = {
   tune: { name: 'A little faster', text: 'Finish three tuning jobs.', cash: 300, of: 3, now: (s) => s.tally.tune },
   neat: { name: 'Not a wire in sight', text: 'Put the cables of ten customers right.', cash: 300, of: 10, now: (s) => s.tally.neat },
   keys: { name: 'Click, clack, thock', text: 'Build keyboards for three customers.', cash: 300, of: 3, now: (s) => s.tally.keys },
+  contract: { name: 'The big league', text: 'Finish a project for a system integrator.', cash: 500, of: 1, now: (s) => s.tally.contracts },
   gear: { name: 'Nothing we cannot do', text: 'Own all the gear for harder jobs.', cash: 500, of: GEAR.length, now: (s) => had(s.fit.owned, GEAR) },
   tools: { name: 'Full toolbox', text: 'Buy every tool at the Academy.', cash: 300, of: TOOLS.length, now: (s) => had(s.tools, TOOLS) },
   annex: { name: 'Through the wall', text: 'Take over the shop next door.', cash: 500, of: 1, now: (s) => had(s.fit.owned, ['annex']) },

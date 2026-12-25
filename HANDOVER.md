@@ -24,7 +24,7 @@ The folder is `Desktop\PC Workshop` (the old name). It is a local git repository
 |---|---|
 | `npm run build` | Bundles `src/` into `game.js`. **Do this after every change to `src/`**, because the page loads `game.js` |
 | `npm test` | All the tests, one after another, about 25 seconds |
-| `node test.js 1/4` to `4/4`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js` | The same tests in parts. Run all eight at once |
+| `node test.js 1/4` to `4/4`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts. Run all nine at once |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
@@ -33,7 +33,7 @@ Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may alr
 
 Browser testing tips:
 - The browser pane must be visible and the tab in front. Hidden tabs pause animation, delay pop-ups and give false speed readings.
-- Real mouse capture cannot be tested there. Drive the game with keyboard events, or load a prepared shop through the hidden `#file` input.
+- Real mouse capture cannot be tested there. Free build needs `"finished": true` in `pc-workshop-settings`. Drive the game with keyboard events, or load a prepared shop through the hidden `#file` input.
 - Delete any `tmp-*` file you make in the folder.
 - The pane stops at about 34 frames a second, whatever the game does. To compare speeds, set a 4K window size so that the graphics card is the limit.
 - Sounds can be measured without a speaker: run `src/sound.js` with an `OfflineAudioContext`, and start the sound half a second in, after the volume has faded up.
@@ -45,6 +45,7 @@ Browser testing tips:
 |---|---|
 | `src/rules.js` | All game rules, as pure functions on a plain `state` object. No page or 3D code. Start here |
 | `src/jobs.js` | Random PCs, their faults, every kind of job, and the checklist. Part of the rules, so it is still reached as `R.makeJob` and so on |
+| `src/contracts.js` | Projects for system integrators, and what popularity is called |
 | `src/parts.js`, `style.js`, `tree.js`, `fittings.js`, `goals.js`, `days.js`, `people.js` | Data: parts, themes and lights, upgrades, shop fittings, ranks and the ending, special days, and every word the game says |
 | `src/main.js` | Ties it together: saves, clock, buttons (`ACTIONS`), the bench panels, dialogs, the end of the day |
 | `src/computer.js`, `apps.js`, `icons.js` | The shop computer: windows, every app and site, icons (`ICONS` in colour, `SIGNS` as thin lines). No emoji |
@@ -59,6 +60,7 @@ Browser testing tips:
 | `src/room.js` | The workshop, the shop next door, daylight and lamps |
 | `src/pcview.js`, `models.js` | Draws one PC with its click spots; the shape of every part |
 | `src/hands.js`, `handshape.js`, `visitor.js` | The player's hands; the people |
+| `src/saving.js` | Whether compatibility mode is on. Everything that draws less looks at this |
 | `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading, sunbeams and soft shadows; wear and relief; painted textures; part photos |
 | `src/sound.js` | Every sound and the music |
 | `index.html`, `desktop.css` | The page and its styles. The colours are variables at the top of `index.html`: a dark set for everything over the 3D world, and a light set for the screens inside it (`.os` and `.pcs`). Each site in the shop's browser only changes `--accent`. The old owner's notes keep his handwriting, and the adverts are ugly on purpose |
@@ -69,6 +71,15 @@ Browser testing tips:
 - The screen is redrawn from `state` by `render()`. App pages are functions that return HTML text, so tests can draw them without a browser.
 - A job type with `gear` in `JOBS` only comes to shops that own that piece of gear (`FITTINGS`, kind `gear`), and the first one arrives when it is bought. `openJobs()` is the one place that decides. `keep` marks a part that stays the customer's: it cannot be sold, even while it lies in the stock, and `isElses()` keeps it out of other PCs.
 - Sizes: a part without a `size` is ATX. A smaller case has a `room` (top, bottom and front), and `layoutOf(pc)` works out every position from it. Never write a position in a PC straight into the drawing code. `test-view.js sizes` fails when a part sticks out of any case.
+- Slim cases have a `shape`: `console` (card under the board) or `sandwich` (card behind it). Both use `slim()` in `layout.js`, a riser cable that comes with the case, and no fans or radiators. In a sandwich, `pc.turned` says which side is in view, and `R.targets()` only lists that side. `wall` is the space a card and a cooler share.
+- Processors with `graphics`: the Sketch ones (12 to 14) only show a desktop, and the G ones (26 and up) can play a little. About 1 customer PC in 11 at the top level has no card, so never assume `pc.parts.gpu`.
+- Cards with `vram` are for work. `everyday()` keeps them out of ordinary jobs, like water loops.
+- `popularity()` comes from the last 30 ratings and can fall. The rank (`rep`) is for ever and leads to the ending. Popularity decides how many visitors come and which projects are offered.
+- A project is `state.contract`, one at a time. Its PCs wait in the mail as jobs of type `contract`, their parts arrive with `keep`, and they are never rated one by one: the client writes one review at the end.
+- Compatibility mode (`prefs.compat`, `saving.on`) is set before anything is drawn, so switching it reloads the page. It leaves out shadows, surface relief, three lamps and edge smoothing, draws 30 pictures a second at three quarters of the size, and shrinks them further when the device cannot keep up.
+- A PC that nobody works on is melted down to a few shapes: `bake(group, true)`, used for the PCs on display and for the bench seen from the room. The number of shapes on screen matters more than their detail.
+- `setPc()` and `setRoom()` in `scene.js` do nothing when they are asked for what is already there. At the desk only about six pictures a second are drawn.
+- Free build stays shut until the ending has been seen once. `prefs.finished` remembers that, so it survives a new shop.
 - Sunbeams are worked out in `effects.js` from the sun's shadow map, in high quality only, and skipped at night and in rain.
 - Things for the desk are parts like any other, in the slots of `DESK_SLOTS`, which need no PC. The `desk` and `keys` jobs have no PC at all, so never assume that a job has a case, a processor or a board.
 - A keyboard is a `kb` object of choices. `voice(kb)` turns it into numbers, and `sound.key()` plays them, so the ticket, the words and the sound always agree. `state.desk` is the shop's own keyboard, heard whenever something is typed.
@@ -96,7 +107,7 @@ Browser testing tips:
 
 ## Where things stand
 
-All of this is built, committed and passes its tests: 158 parts in three sizes and four sockets, 27 kinds of job, 24 achievements, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
+All of this is built and passes its tests: 172 parts in three sizes and four sockets, 30 kinds of job, 25 achievements, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
 
 **Added on 25 December 2026, in this order:**
 
@@ -108,8 +119,13 @@ All of this is built, committed and passes its tests: 158 parts in three sizes a
 6. ATX, mATX and ITX sizes, small power supplies, and the "make it smaller" job (stage 1 below)
 7. Sockets K1 and F3, processors with graphics or many cores, keyboards, mice and headphones
 8. The keyboard mat, where players build keyboards and hear them
+9. A modern look for every screen
+10. A day of twelve minutes, and the rescue rig at 40 game minutes
+11. Console and sandwich cases, a 40% grid keyboard, processors with basic or good graphics, workstation cards, and the jobs for them (`letters`, `lounge`, `render`)
+12. Popularity from reviews, and projects for system integrators
+13. Compatibility mode, faster drawing and start-up, and free build locked until the ending
 
-**Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.3 for an average one and 7.0 for a new one. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
+**Pacing, from simulated players:** the ending comes after about 2.3 hours for a quick player, 4.4 for an average one and 7.0 for a new one. With the longer day, a quick player has nothing to do for about half of days 1 to 5. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
 
 **Never checked:**
 - A real person playing from day 1 to the ending. This is the biggest gap, and it grew on 25 December: nobody has played the new jobs, prices or minigames
@@ -142,11 +158,11 @@ Agreed with the user, to be built in stages they can play one by one. Stage 1 (s
 
 **Small things worth doing on the way**
 - The mice are plain shapes and could look better
-- Findings 14, 15, 16 and 18 of `reports/First Boot code review.md` are still open:
+- `test-scene.js` starts the real `scene.js` with a pretend graphics card and counts what it draws. It cannot tell whether the picture looks right
+- Findings 14, 15 and 16 of `reports/First Boot code review.md` are still open:
   - 14: the radiator outline depends on the wording of its label (`pcview.js`)
   - 15: the same "does it fit anywhere?" check is now written four times (`main.js` and `freebuild.js`)
   - 16: leftover code
-  - 18: every mouse movement at the bench searches the whole PC
 - `test-main.js` starts `main.js` on a stand-in page and plays a first day, then tries free build, shop files, the counter and damaged saves. The customers' screens and the keyboard mat are not covered there yet
 
 ## Ideas not started

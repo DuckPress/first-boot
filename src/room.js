@@ -6,6 +6,7 @@ import { FITTINGS } from './fittings.js';
 import { REACH, SOFT } from './effects.js';
 import { free } from './pcview.js';
 import { keyboardModel } from './deskware.js';
+import { saving } from './saving.js';
 
 export const FLOOR = -6.2;
 const WOOD = { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 };
@@ -241,8 +242,8 @@ export function createRoom(scene) {
   scene.add(sun, sun.target); sun.target.position.set(-3, -1, 9); // the middle of both shops, so no wall is out of its reach
   const lamp = new THREE.SpotLight(0xffe2b4, 1, 40, REACH.lamp.angle, 0.55, 1.6); lamp.position.set(2.2, 8, 8.5); lamp.target.position.set(0, -0.8, 0); lamp.castShadow = true;
   lamp.shadow.normalBias = 0.03; lamp.shadow.bias = -0.0005; Object.assign(lamp.shadow.camera, { near: REACH.lamp.near, far: REACH.lamp.far }); scene.add(lamp, lamp.target);
-  for (const x of [-9.5, 9.5]) { const l = new THREE.PointLight(0xffe0b0, 1, 34, 1.7); l.position.set(x, 6.4, 5); scene.add(l); ceiling.push(l); }
-  const glow = new THREE.PointLight(0x6fb6e6, 5, 11, 1.6); glow.position.set(-10, -0.6, 1.6); scene.add(glow); // the monitor's light on the desk
+  for (const x of [-9.5, 9.5]) { const l = new THREE.PointLight(0xffe0b0, 1, 34, 1.7); l.position.set(x, 6.4, 5); if (!saving.on) scene.add(l); ceiling.push(l); }
+  const glow = new THREE.PointLight(0x6fb6e6, 5, 11, 1.6); glow.position.set(-10, -0.6, 1.6); if (!saving.on) scene.add(glow); // the monitor's light on the desk
 
   // Everything lit stays below 1, so only lamps are bright enough to glow. The camera exposure makes up for it.
   const DIM = 0.4;
@@ -264,7 +265,7 @@ export function createRoom(scene) {
     // The sun crosses the window from one side to the other and sinks towards evening.
     const across = (hourNow - 13.5) / 6;
     sun.position.copy(sun.target.position).add(new THREE.Vector3(-34, Math.max(6, 25 - Math.abs(across) * 17), -across * 16));
-    hemi.intensity = (0.12 + light * 0.75 + lampLevel * 0.3 * bright) * DIM;
+    hemi.intensity = (0.12 + light * 0.75 + lampLevel * (saving.on ? 0.75 : 0.3) * bright) * DIM; // without the ceiling lamps, this has to do their work
     scene.environmentIntensity = (0.05 + light * 0.2 + lampLevel * 0.12) * DIM;
     lamp.intensity = 175 * lampLevel * DIM;
     pane.material.emissiveIntensity = 0.45 * light * DIM;

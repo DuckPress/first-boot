@@ -5,10 +5,13 @@ import { RANKS, GOALS, FINALE, ENDING } from './goals.js';
 import * as R from './rules.js';
 import { COLOURS, EFFECTS, THEMES, lighting, ledSlots } from './style.js';
 import { createScene } from './scene.js';
+import { saving } from './saving.js';
+import { SIGNS } from './icons.js';
 import { createSound } from './sound.js';
 import { SKINS } from './visitor.js';
 import { FITTINGS } from './fittings.js';
 import { DAYS, SCHOOL } from './days.js';
+import { CONTRACTS } from './contracts.js';
 import { openApp, visit as browse, goBack, closeApp, toggleApp, closeFront, putAllAway, desktopHtml, handleDrags, freshDesk, setRoom } from './computer.js';
 import { clientHtml, freshClient, framesOf } from './client.js';
 import { createFrameMark } from './framemark.js';
@@ -34,6 +37,8 @@ const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } ca
 // Says whether it worked. A private window or a full disk can refuse.
 const write = (key, value) => { try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); return true; } catch { return false; } };
 const prefs = { sound: true, music: true, volume: 0.7, mouse: 1, high: true, skin: 2, station: 0, ...read(PREFS) };
+saving.on = !!prefs.compat; // before anything is drawn
+document.body?.classList.toggle('saving', saving.on);
 
 let saved = null;
 let state = null;
@@ -67,6 +72,12 @@ function store() {
   if (!ok && !toldUnsaved) { toldUnsaved = true; toast(NOT_SAVED); }
   return ok;
 }
+// Free build is the reward for seeing the story through. Once open it stays open, whatever becomes of that shop.
+function freeOpen() {
+  if (!prefs.finished && state && !state.free && state.finale >= FINALE.length) { prefs.finished = true; write(PREFS, prefs); }
+  return !!prefs.finished;
+}
+const FREE_LATER = 'Free build opens when the story is over.';
 const inShop = () => ['room', 'bench', 'computer'].includes(ui.view);
 
 const job = () => (state && ui.view !== 'title' ? state.jobs.find((j) => j.id === state.bench) : null) || null;
@@ -142,7 +153,7 @@ function doTarget(t) {
   if (t.kind === 'slot') {
     ui.held = null;
     // Memory and fans usually go in several at a time, so pick up the next matching one, but never one that is known to be faulty.
-    if (held.id && !PARTS[held.id].rad) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && R.SLOT_IDS.some((s) => !R.whyNotFit(pc, i.id, s))) || null;
+    if (held.id && !PARTS[held.id].rad) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && !R.isElses(i, job()) && R.SLOT_IDS.some((s) => !R.whyNotFit(pc, i.id, s))) || null;
   }
   if (t.kind === 'pick') ui.held = { cable: t.slot };
   if (t.kind === 'route') { ui.held = null; if (t.i >= 0) toast(routeOf(pc, t.slot) === bestRoute(pc, t.slot) ? 'It slips out of sight, right behind its plug.' : 'It comes out on the wrong side, and has to cross everything.'); }
@@ -289,8 +300,8 @@ function renderTop() {
   if (state.free) { $('top').innerHTML = '<b>Free build</b><span>Every part is yours, and nobody is waiting.</span><span class="end"></span><button data-act="book" data-key="book">Notebook (N)</button><button data-act="pause" data-key="pause">Menu</button>'; return; }
   const level = R.levelOf(state); const next = R.nextLevelXp(state);
   const avg = state.ratings.length ? (state.ratings.reduce((a, b) => a + b, 0) / state.ratings.length).toFixed(1) : '–';
-  $('top').innerHTML = `<span id="time"></span><span>Day <b>${state.day}</b></span>${state.event ? `<span class="event">${R.powerOut(state) ? `No power until about ${R.clockText(Math.ceil(state.event.to / 15) * 15)}` : DAYS[state.event.id].name}</span>` : ''}${state.school ? `<span>School PCs <b>${state.school.done} of ${SCHOOL.pcs}</b></span>` : ''}<span class="${state.cash < 0 ? 'low' : ''}">Cash <b>${money(state.cash)}</b></span>
-    <span>Level <b>${level}</b> ${next ? `<progress max="${next}" value="${state.xp}" aria-label="${state.xp} of ${next} experience"></progress>` : ''}</span><span>Rating <b>${avg}${avg === '–' ? '' : ' ★'}</b></span>
+  $('top').innerHTML = `<span id="time"></span><span>Day <b>${state.day}</b></span>${state.event ? `<span class="event">${R.powerOut(state) ? `No power until about ${R.clockText(Math.ceil(state.event.to / 15) * 15)}` : DAYS[state.event.id].name}</span>` : ''}${state.school ? `<span>School PCs <b>${state.school.done} of ${SCHOOL.pcs}</b></span>` : ''}${state.contract ? `<span>${CONTRACTS[state.contract.kind].name} <b>${state.contract.done} of ${state.contract.total}</b></span>` : ''}<span class="${state.cash < 0 ? 'low' : ''}">Cash <b>${money(state.cash)}</b></span>
+    <span>Level <b>${level}</b> ${next ? `<progress max="${next}" value="${state.xp}" aria-label="${state.xp} of ${next} experience"></progress>` : ''}</span><span>Rating <b>${avg}${avg === '–' ? '' : ' ★'}</b></span><span title="From your latest reviews">Popularity <b>${R.popularity(state)}</b></span>
     ${ui.guest ? `<span class="end">At the counter <b>${(ui.guest.pickup || ui.guest.caller.job).name}</b></span>` : ''}<span class="${ui.guest ? '' : 'end'}">Email <b>${state.inbox.length}</b></span><button data-act="book" data-key="book">Notebook (N)</button><button data-act="pause" data-key="pause">Menu</button>`;
   showTime();
 }
@@ -320,7 +331,7 @@ function renderJob() {
     <details ${ui.jobShut ? '' : 'open'}><summary><small>Repair ticket ${j.id}</small>${j.subject}</summary>
     <p class="soft">${flip ? '' : `From ${j.name}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p>${j.text}</p>
     ${j.goals.style ? styleHtml(j) : ''}<ul class="check">${list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? TICK : ''}</i>${c.text}<span class="sr">${c.ok ? ' (done)' : ' (not done)'}</span></li>`).join('')}</ul>
-    <div class="row"><button class="main" data-act="finish" data-key="finish" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>${flip ? 'Sell it' : j.inPerson ? 'It is ready' : 'Send it back'}</button><button data-act="giveup" data-key="giveup">${flip ? 'Break for parts' : 'Give up'}</button>${flip && R.canDisplay(state) ? `<button data-act="show" data-key="show" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>Put it in the window</button>` : ''}</div></details>`;
+    <div class="row"><button class="main" data-act="finish" data-key="finish" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>${flip ? 'Sell it' : j.inPerson ? 'It is ready' : j.contract ? 'Ship it' : 'Send it back'}</button><button data-act="giveup" data-key="giveup">${flip ? 'Break for parts' : j.contract ? 'Put it aside' : 'Give up'}</button>${flip && R.canDisplay(state) ? `<button data-act="show" data-key="show" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>Put it in the window</button>` : ''}</div></details>`;
 }
 
 function styleHtml(j) {
@@ -350,8 +361,9 @@ function trayHtml(pc) {
 
 function cablesText(pc) {
   if (ui.held?.cable) return `You have the ${R.CABLES[ui.held.cable].name}. Which way should it run?`;
-  const [first] = targets(); if (!first) return R.neatness(pc) === 1 ? 'Not a wire in sight. The air goes straight through.' : 'There are no cables yet.';
+  const [first] = targets(); if (!first) return R.twoSided(pc) && !R.allPlugged(pc) ? 'Everything on this side is plugged in.' : R.neatness(pc) === 1 ? 'Not a wire in sight. The air goes straight through.' : 'There are no cables yet.';
   if (first.kind === 'cable') return 'Something is unplugged.';
+  if (R.twoSided(pc) && !R.allPlugged(pc)) return 'Everything on this side is plugged in.';
   const all = ROUTED.filter((c) => pc.cables[c]).length; const seen = R.hidden(pc);
   return `${seen} of ${many(all, 'cable')} out of sight. ${first.kind === 'untie' ? 'Tied down as it is.' : seen === all ? 'Now to keep them there.' : 'What hangs in front stands in the wind.'}`;
 }
@@ -362,7 +374,7 @@ function renderPanel() {
   const { pc } = j;
   const n = targets().length;
   const about = pc.panel.on && ui.mode !== 'remove' ? 'The side panel is on.' : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
-  $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>
+  $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${R.twoSided(pc) ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
     <div class="tray">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
     <div class="test"><div class="screen"><div class="pcs" inert>${clientHtml(client()).replace(/ data-(act|key)="[^"]*"/g, '')}</div>${ui.cl.shows === 'dark' ? '<span>Test screen</span>' : '<button data-act="sit" data-key="sit" aria-label="Look closer at its screen"></button>'}</div>
     <p class="heard" role="status">${ui.busy === 'boot' ? '…' : ui.screen || (pc.on ? `Under load: ${R.temperature(pc)} °C, ${R.noise(pc)} dB.` : 'Switched off.')}</p>
@@ -449,9 +461,10 @@ async function handOver(pickup) {
   visit(); render();
 }
 async function ending() {
+  freeOpen();
   for (const [i, text] of ENDING.entries()) await dialog(i ? `<p>${text}</p>` : `<p class="soft">${text}</p>`, [['ok', i < ENDING.length - 1 ? '…' : 'Thank you']], 'letter');
   const { tally } = state;
-  await dialog(`<h1>First Boot</h1><p>It took you ${many(state.day, 'day')}.</p><p>${many(tally.served, 'PC')} sent home, ${tally.counter} of them over the counter.</p><p>${many(tally.flips, 'wreck')} brought back to life. ${many(state.goals.length, 'achievement')}.</p><p class="sign">The shop stays open for as long as you like.</p>`, [['ok', 'Carry on']], 'credits');
+  await dialog(`<h1>First Boot</h1><p>It took you ${many(state.day, 'day')}.</p><p>${many(tally.served, 'PC')} sent home, ${tally.counter} of them over the counter.</p><p>${many(tally.flips, 'wreck')} brought back to life. ${many(state.goals.length, 'achievement')}.</p><p>Free build is open now, on the title screen: every part there is, and nobody waiting.</p><p class="sign">The shop stays open for as long as you like.</p>`, [['ok', 'Carry on']], 'credits');
 }
 
 const roomShots = new Map();
@@ -475,6 +488,7 @@ function renderComputer() {
 function renderTitle() {
   $('title').hidden = ui.view !== 'title';
   $('go-on').hidden = !state;
+  const open = freeOpen(); $('free').innerHTML = open ? 'Free build' : `Free build ${SIGNS.safe}<small>${FREE_LATER}</small>`; $('free').setAttribute('aria-disabled', !open);
   if (state) $('go-on').textContent = `Continue: day ${state.day}, ${money(state.cash)}`;
 }
 
@@ -493,8 +507,17 @@ function render() {
 // ---------- The clock ----------
 let sinceSave = 0; let sinceHeard = 0; let shownMinute = -1;
 const running = () => inShop() && !$('dialog').open && !document.hidden;
+// Says so once when this device cannot keep up, because nobody goes looking for a setting they have not heard of.
+let watched = 0; let pictures = 0;
+function watchSpeed(dt) {
+  if (saving.on || prefs.told || !running() || ui.view === 'computer') return;
+  watched += dt; pictures++; if (watched < 12) return;
+  if (pictures / watched < 20) { prefs.told = true; write(PREFS, prefs); ui.cheers.push('This device is working hard. Settings has a compatibility mode that asks less of it.'); }
+  watched = pictures = 0;
+}
 function tick(dt) {
   if (!state || !inShop()) return;
+  watchSpeed(dt);
   if ((sinceHeard += dt) > 0.25) { sinceHeard = 0; hear(); } // the PC gets quieter as you walk away
   if (!running()) return;
   if (ui.cheers.length && $('toast').hidden) { SOUNDS.good(); toast(ui.cheers.shift()); }
@@ -556,7 +579,7 @@ async function closeShop() {
   await play(0.6);
   const late = state.jobs.filter((j) => j.type !== 'flip' && R.daysLeft(state, j) <= 0);
   $('night').innerHTML = `<div><p class="soft">${forced ? 'Closing time' : 'You lock up'}</p><h2>Day ${day}</h2><p class="big ${news.earned < 0 ? 'low' : ''}">${news.earned < 0 ? '' : '+'}${money(news.earned)} <small>in the till</small></p>
-    <ul><li>${many(news.done, 'PC')} finished</li>${news.handed.map((d) => `<li>${d.name} collected a PC at the door: ${money(d.due)}, ${d.stars} ★</li>`).join('')}${news.level ? `<li>You reached level ${news.level}</li>` : ''}${news.puddles ? '<li class="low">There is a puddle on the shelf. A loop has run dry.</li>' : ''}${news.collected.map((c) => `<li class="low">${c.name} got tired of waiting and took the PC back${c.cost > 0 ? `: ${money(-c.cost)}` : ''}</li>`).join('')}${news.bill ? `<li>Rent and power: ${money(-news.bill)}</li>` : ''}<li>${many(news.mail, 'new email')} for the morning</li>${news.delivered ? `<li>${many(news.delivered, 'part')} on the doorstep</li>` : ''}${late.map((j) => `<li class="low">${owner(j)}: ${dueText(j).replace(/^./, (c) => c.toLowerCase())}</li>`).join('')}</ul>
+    <ul><li>${many(news.done, 'PC')} finished</li>${news.handed.map((d) => `<li>${d.name} collected a PC at the door: ${money(d.due)}, ${d.stars} ★</li>`).join('')}${news.level ? `<li>You reached level ${news.level}</li>` : ''}${news.contract ? `<li class="low">${news.contract} could not wait any longer, and took the project back</li>` : ''}${news.puddles ? '<li class="low">There is a puddle on the shelf. A loop has run dry.</li>' : ''}${news.collected.map((c) => `<li class="low">${c.name} got tired of waiting and took the PC back${c.cost > 0 ? `: ${money(-c.cost)}` : ''}</li>`).join('')}${news.bill ? `<li>Rent and power: ${money(-news.bill)}</li>` : ''}<li>${many(news.mail, 'new email')} for the morning</li>${news.delivered ? `<li>${many(news.delivered, 'part')} on the doorstep</li>` : ''}${late.map((j) => `<li class="low">${owner(j)}: ${dueText(j).replace(/^./, (c) => c.toLowerCase())}</li>`).join('')}</ul>
     <button class="main" id="morning">Open up on day ${state.day}</button></div>`;
   $('night').classList.add('on');
   $('morning').focus({ preventScroll: true });
@@ -593,7 +616,7 @@ function toTitle() {
   render();
 }
 async function newShop() {
-  const how = await dialog(`<h2>New shop</h2>${state ? `<p class="bad">This replaces your shop on day ${state.day}.</p>` : ''}<p><b>Normal:</b> the shop is open from 9:00 to 18:00, about eight minutes. Rush jobs pay extra.</p><p><b>Relaxed:</b> no clock. You go home when you feel like it.</p>`, [['normal', 'Normal'], ['relaxed', 'Relaxed'], ...(state ? [['file', 'Save the old one to a file first']] : []), ['', 'Back']]);
+  const how = await dialog(`<h2>New shop</h2>${state ? `<p class="bad">This replaces your shop on day ${state.day}.</p>` : ''}<p><b>Normal:</b> the shop is open from 9:00 to 18:00, about twelve minutes. Rush jobs pay extra.</p><p><b>Relaxed:</b> no clock. You go home when you feel like it.</p>`, [['normal', 'Normal'], ['relaxed', 'Relaxed'], ...(state ? [['file', 'Save the old one to a file first']] : []), ['', 'Back']]);
   if (!how) return;
   if (how === 'file') { saveFile(); return newShop(); }
   claim();
@@ -606,6 +629,7 @@ async function newShop() {
 }
 // ---------- Shop files ----------
 function freeBuild() {
+  if (!freeOpen()) return toast(FREE_LATER);
   claim();
   let raw = null; let next = null;
   try { raw = localStorage.getItem(FREE); const kept = JSON.parse(raw); next = kept?.free ? R.upgradeSave(kept) : null; } catch { /* damaged: set aside below */ }
@@ -629,6 +653,7 @@ function saveFile() {
 async function openFile(file) {
   const next = R.fromFile(await file.text().catch(() => ''));
   if (!next) return dialog('<h2>That file will not open</h2><p>It is not a First Boot shop, or it has been damaged or changed. Your own shop has not been touched.</p>');
+  if (next.free && !freeOpen()) return dialog(`<h2>Not yet</h2><p>That file holds a free build. ${FREE_LATER}</p>`);
   const old = next.free ? read(FREE) : state;
   const sure = await dialog(next.free ? `<h2>Open this free build?</h2><p>${many(next.jobs.length + next.display.length, 'PC')}. Your shop stays as it is.</p>${old ? '<p class="bad">It replaces the free build you have now.</p>' : ''}` : `<h2>Open this shop?</h2><p>Day ${next.day}, ${money(next.cash)}, level ${R.levelOf(next)}.</p>${state ? `<p class="bad">It replaces your shop on day ${state.day}.</p>` : ''}`, [['yes', 'Open it'], ...(state && !next.free ? [['file', 'Save mine to a file first']] : []), ['', 'Back']]);
   if (sure === 'file') { saveFile(); return openFile(file); }
@@ -651,7 +676,8 @@ function settings() {
   return dialog(`<h2>Settings</h2><label class="tick"><input type="checkbox" data-act="sound" ${prefs.sound ? 'checked' : ''}> Sound</label>
     <label class="tick"><input type="checkbox" data-act="music" ${prefs.music ? 'checked' : ''}> Music</label>
     <label class="tick">Volume <input type="range" data-act="volume" min="0" max="1" step="0.05" value="${prefs.volume}"></label>
-    <label class="tick"><input type="checkbox" data-act="high" ${prefs.high ? 'checked' : ''}> High quality graphics</label>
+    <label class="tick"><input type="checkbox" data-act="high" ${prefs.high && !saving.on ? 'checked' : ''} ${saving.on ? 'disabled' : ''}> High quality graphics</label>
+    <label class="tick"><input type="checkbox" data-act="compat" ${saving.on ? 'checked' : ''}> <span>Compatibility mode<small>For older and slower devices. The game starts again.</small></span></label>
     <label class="tick"><input type="checkbox" data-act="full" ${document.fullscreenElement ? 'checked' : ''}> Full screen</label>
     <div class="tick">Your hands <div class="swatches">${SKINS.map((c, i) => `<button data-act="skin" data-id="${i}" aria-pressed="${prefs.skin === i}" aria-label="Skin tone ${i + 1} of ${SKINS.length}" style="--c:#${c.toString(16)}"></button>`).join('')}</div></div>
     <label class="tick">Mouse speed <input type="range" data-act="mouse" min="0.3" max="2.5" step="0.1" value="${prefs.mouse}"></label>`, [['ok', 'Done']]);
@@ -762,18 +788,25 @@ function finish() {
 }
 function showResult(d, words = '', look = '') {
   SOUNDS.cash();
-  const unlocked = d.level ? [...Object.values(PARTS), ...Object.values(TREE), ...Object.values(FITTINGS)].filter((p) => p.level === d.level).map((p) => p.name) : [];
+  if (d.type === 'contract') return dialog(`${d.words ? `<p class="speech">“${d.words}”</p>` : ''}<h2>${d.bonus ? 'The project is finished' : `${d.done} of ${d.total} done`}</h2><p>${d.name} pays ${money(d.pay)}${d.bonus ? `, plus ${money(d.bonus)} for the whole project` : ''}.</p><p>You earned ${d.xp} experience.</p>${levelText(d)}`, [['ok', 'Next']], look);
   const paid = [`${d.name === 'R.' ? 'He pays' : 'Paid'} ${money(d.pay)}`, d.refund && `${money(d.refund)} for the faulty parts`, d.extra && `${money(d.extra)} for the rush`, d.praise && `${money(d.praise)} because it looks ${d.style >= 90 ? 'incredible' : 'great'}`, d.neat && `${money(d.neat)} for the neat cables`, d.bonus && `a ${money(d.bonus)} bonus for all five`, d.tip && `a tip of ${money(d.tip)}`].filter(Boolean).join(', plus ');
   return dialog(`${words ? `<p class="speech">“${words}”</p>` : ''}${d.type === 'flip' ? `<h2>Sold for ${money(d.pay)}</h2><p>That is ${d.profit < 0 ? `${money(-d.profit)} less` : `${money(d.profit)} more`} than you paid, before parts.</p>`
     : `<h2>${d.stars === 5 ? `${d.name} is delighted` : d.stars === 4 ? `${d.name} says thanks` : `${d.name} is not impressed`}</h2><p class="stars" aria-label="${d.stars} out of 5 stars">${starsText(d.stars)}</p><p>${paid}.${d.missed ? ' The rush was missed.' : ''}${d.lost ? ` ${d.lost === 1 ? 'One of their files is' : 'Some of their files are'} missing.` : ''}${d.late ? ` It was ${many(d.late, 'day')} late.` : ''}</p>`}
-    <p>You earned ${d.xp} experience.</p>${d.level ? `<h3>Level ${d.level}</h3><p>${unlocked.length ? `Now available: ${unlocked.join(', ')}.` : 'Harder jobs are on their way.'}</p><p>You have ${many(R.skillPoints(state), 'skill point')} to spend at the computer.</p>` : ''}`, [['ok', 'Next']], look);
+    <p>You earned ${d.xp} experience.</p>${levelText(d)}`, [['ok', 'Next']], look);
+}
+function levelText({ level }) {
+  if (!level) return '';
+  const unlocked = [...Object.values(PARTS), ...Object.values(TREE), ...Object.values(FITTINGS)].filter((p) => p.level === level).map((p) => p.name);
+  return `<h3>Level ${level}</h3><p>${unlocked.length ? `Now available: ${unlocked.join(', ')}.` : 'Harder jobs are on their way.'}</p><p>You have ${many(R.skillPoints(state), 'skill point')} to spend at the computer.</p>`;
 }
 
+// A card for a sandwich goes in from the back, and everything else from the front.
+function otherSide() { const { pc } = job(); if (ui.held && ui.held !== 'panel' && R.twoSided(pc) && !targets().some((t) => t.kind !== 'screw')) toast('There is no room for it on this side.'); }
 const ACTIONS = {
   skin(id) { prefs.skin = Number(id); for (const b of document.querySelectorAll('[data-act=skin]')) b.setAttribute('aria-pressed', b.dataset.id === id); applyHands(); write(PREFS, prefs); },
   book: notebook, pause, away: () => go('room'),
   'go-on': goOn, 'new-shop': newShop, 'free-build': freeBuild, photo: takePhoto,
-  take(id) { const { pc } = job(); const why = R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[id].type).map((s) => R.whyNotFit(pc, id, s)); if (why.every(Boolean)) return toast(why.at(-1)); ui.dept = PARTS[id].type; ui.held = ui.held?.id === id ? null : { id, broken: false, used: false }; ui.focus = null; render(); },
+  take(id) { const { pc } = job(); const why = R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[id].type).map((s) => R.whyNotFit(pc, id, s)); if (why.every(Boolean)) return toast(why.at(-1)); ui.dept = PARTS[id].type; ui.held = ui.held?.id === id ? null : { id, broken: false, used: false }; ui.focus = null; otherSide(); render(); },
   'new-pc'() { const why = R.addFree(state); if (why) return toast(why); SOUNDS.part(); toBench(state.bench); render(); },
   surprise() { const j = job(); const pc = R.surprisePc(); if (Object.keys(j.pc.parts).length) R.addFree(state, pc); else j.pc = pc; SOUNDS.slot(); toBench(state.bench); render(); },
   async scrap() { const j = job(); if (Object.keys(j.pc.parts).length && !await dialog(`<h2>Take ${j.name} apart?</h2><p>Every part goes back in the drawer. This cannot be undone.</p>`, [['yes', 'Take it apart'], ['', 'Keep it']])) return; R.scrapFree(state, j); SOUNDS.part(); toBench(state.bench); render(); },
@@ -815,6 +848,7 @@ const ACTIONS = {
     const item = state.items[id]; const why = R.startRescue(state, item); if (why) return toast(why);
     if (ui.held === item) ui.held = null; SOUNDS.slot(); toast(`The rig starts to read. It should be done by ${R.clockText(item.until)}.`); render();
   },
+  turn() { const { pc } = job(); if (!R.twoSided(pc)) return; pc.turned = !pc.turned; ui.focus = null; SOUNDS.part(); render(); },
   mode(id) { ui.mode = id; ui.held = null; ui.focus = null; if (job().pc.on) { job().pc.on = false; quiet(); } render(); },
   hold(id) {
     if (id.startsWith('coolant-')) { const coolant = id.slice(8); ui.held = ui.held?.coolant === coolant ? null : { coolant }; ui.focus = null; return render(); }
@@ -824,7 +858,7 @@ const ACTIONS = {
     if (R.isElses(item, job())) return toast(`${condition(item)}.`);
     if (item.id) { const why = R.SLOT_IDS.filter((s) => R.SLOTS[s].type === PARTS[item.id].type).map((s) => R.whyNotFit(pc, item.id, s)); if (why.every(Boolean)) return toast(why.at(-1)); }
     ui.held = ui.held === item ? null : item; ui.focus = null;
-    render();
+    otherSide(); render();
   },
   bench: (id) => { toBench(Number(id)); render(); },
   colour(name) { job().pc.glow.color = name; SOUNDS.cable(); render(); },
@@ -833,6 +867,7 @@ const ACTIONS = {
   power, scan, mark, finish,
   async giveup() {
     const j = job(); const flip = j.type === 'flip';
+    if (j.contract) { if (await dialog('<h2>Put this one aside?</h2><p>Everything goes back in its box, and it waits in your mail until you want it again. The project still has to be done in time.</p>', [['yes', 'Put it aside'], ['', 'Keep working']])) { R.giveUp(state, j); toBench(state.bench); if (state.jobs.length) render(); else go('room'); } return; }
     const owed = R.missingParts(j); const inside = R.leftInside(j);
     const sure = await dialog(flip ? '<h2>Break it for parts?</h2><p>Every part goes into your stock, working or not.</p>' : `<h2>Send it back unfinished?</h2><p>${j.name} gives you one star${j.deposit ? ` and gets the ${money(j.deposit)} deposit back` : ''}.</p>${owed ? `<p class="bad">Parts are missing from the PC. You will be charged ${money(owed)} for them.</p>` : ''}${inside.length ? `<p class="bad">New parts still in the PC go with it: ${inside.map((p) => PARTS[p.id].name).join(', ')}.</p>` : j.before && !Object.keys(j.before).length ? '<p>The parts you put in go back to your stock.</p>' : ''}`, [['yes', flip ? 'Break it up' : 'Give up'], ['', 'Keep working']]);
     if (!sure) return;
@@ -840,6 +875,7 @@ const ACTIONS = {
     if (state.jobs.length) render(); else go('room');
   },
   accept(id) { const why = R.accept(state, Number(id)); if (why) return toast(why); SOUNDS.knock(); toast('Someone knocks, and leaves a PC.'); render(); },
+  sign(id) { const why = R.sign(state, Number(id)); if (why) return toast(why); ui.folder = 'jobs'; ui.mailAt = null; SOUNDS.page(); toast('Signed. The PCs are in your mail, one letter for each.'); render(); },
   used(id) { const why = R.buyUsed(state, Number(id)); if (why) return toast(why); SOUNDS.knock(); toast('It is yours now. For better or worse.'); render(); },
   type: (id) => { ui.type = id; Object.assign(ui.shop, { find: '', at: '', page: '' }); render(); },
   add: (id) => { ui.basket.push(id); SOUNDS.cable(); render(); },
@@ -873,6 +909,10 @@ document.addEventListener('input', (e) => {
   if (act === 'music') { prefs.music = on; applySound(); }
   if (act === 'volume') { prefs.volume = Number(e.target.value); applySound(); }
   if (act === 'high') { prefs.high = on; applyPrefs(); }
+  if (act === 'compat') {
+    if (inShop() && !store()) { e.target.checked = !on; return; } // starting again would lose the shop
+    prefs.compat = on; write(PREFS, prefs); location.reload();
+  }
   if (act === 'mouse') { prefs.mouse = Number(e.target.value); applyPrefs(); }
   if (act === 'full') (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => { e.target.checked = !on; });
 });
@@ -884,6 +924,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') { if (ui.view === 'room') scene.use(); else go('room'); }
   if (e.code === 'KeyN') notebook();
   if (e.key === 'Escape') { if (ui.view === 'room') pause(); else if (ui.view === 'computer' && closeFront(ui)) render(); else go('room'); }
+  if (ui.view === 'bench' && !ui.cl.open && e.code === 'KeyR' && job()) ACTIONS.turn();
   if (ui.view === 'bench' && !ui.cl.open && /^Digit[1-4]$/.test(e.code) && job()) ACTIONS.mode(Object.keys(MODES)[e.code.at(-1) - 1]);
 });
 // Thumb pad for touch screens.

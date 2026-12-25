@@ -1,6 +1,7 @@
 // How surfaces catch the light: raised grain, scratches, and patches worn smooth or smudged by hands.
 import * as THREE from 'three';
 import { texture } from './textures.js';
+import { saving } from './saving.js';
 
 // Every painted or plain surface in the game. Its shine varies a little from place to place, so nothing looks freshly moulded.
 const NOISE = `
@@ -18,10 +19,11 @@ const WEAR = `
   roughnessFactor = clamp( roughnessFactor + ( smear - 0.5 ) * mix( 0.34, 0.16, smoothstep( 0.2, 0.6, roughnessFactor ) ) + ( cloud( vSpot * vec3( 46.0, 46.0, 11.0 ) ) - 0.5 ) * 0.2 * closeUp, 0.04, 1.0 );`;
 export class Surface extends THREE.MeshStandardMaterial {
   onBeforeCompile(shader) {
+    if (saving.on) return;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${WEAR}`);
   }
-  customProgramCacheKey() { return 'surface'; }
+  customProgramCacheKey() { return saving.on ? 'plain' : 'surface'; }
 }
 
 // How deep each texture's marks are, and how its shine follows them. `v` is how light a spot is against its surroundings,
@@ -33,29 +35,49 @@ const RELIEF = {
 };
 export const EVEN = 0.8; // the middle of those shares
 
+// A small picture stretched over a line of the large one. `ease` rounds off the steps, and `wrap` says how many cells there are before it repeats.
+const SOFT = 24;
+function stretch(long, cells, middle, ease) {
+  const at = new Int32Array(long); const on = new Int32Array(long); const k = new Float64Array(long);
+  for (let i = 0; i < long; i++) { const f = (i / long) * cells - middle; const n = Math.floor(f); const u = f - n; at[i] = (n + cells) % cells; on[i] = (n + 1 + cells) % cells; k[i] = ease ? u * u * (3 - 2 * u) : u; }
+  return { at, on, k };
+}
+// The slopes and the shine of a picture, from how light each spot is. This is most of the wait at the start, so it works a line at a time
+// and makes nothing along the way. `wide` is the same picture, tiny, which is a cheap blur.
+export function marks(light, wide, w, h, deep, shine) {
+  const bumps = new Uint8ClampedArray(w * h * 4); const sheen = new Uint8ClampedArray(w * h * 4);
+  let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const G = 9; const grid = Array.from({ length: G * G * 2 }, rnd);
+  // Each layer is a grid, how many cells it has, how many there are to a row, and how much it counts for.
+  const layers = [[wide, SOFT, SOFT, 0.5, false], [grid.slice(0, G * G), 4, G, 0, true], [grid.slice(G * G), 9, G, 0, true]].map(([from, cells, row, middle, ease]) => ({ from, cells, row, x: stretch(w, cells, middle, ease), y: stretch(h, cells, middle, ease), line: new Float64Array(cells) }));
+  const [blur, big, small] = layers; const read = ({ x, line }, i) => line[x.at[i]] * (1 - x.k[i]) + line[x.on[i]] * x.k[i];
+  for (let y = 0; y < h; y++) {
+    for (const { from, cells, row, y: v, line } of layers) for (let c = 0; c < cells; c++) line[c] = from[v.at[y] * row + c] * (1 - v.k[y]) + from[v.on[y] * row + c] * v.k[y];
+    const up = ((y - 1 + h) % h) * w; const here = y * w; const down = ((y + 1) % h) * w;
+    for (let x = 0; x < w; x++) {
+      const i = here + x; const o = i * 4;
+      const dx = (light[here + (x ? x - 1 : w - 1)] - light[here + (x + 1 < w ? x + 1 : 0)]) * deep; const dy = (light[down + x] - light[up + x]) * deep; const n = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
+      bumps[o] = dx * n + 127.5; bumps[o + 1] = dy * n + 127.5; bumps[o + 2] = n + 127.5; bumps[o + 3] = 255;
+      const cloud = (read(big, x) * 0.6 + read(small, x) * 0.4) * 2 - 1;
+      sheen[o] = sheen[o + 1] = sheen[o + 2] = Math.max(0, Math.min(1, shine(light[i] - read(blur, x), cloud))) * 255; sheen[o + 3] = 255;
+    }
+  }
+  return { bumps, sheen };
+}
+
 const cache = {};
 // Raised and shiny parts, worked out from the picture itself, so grain and grooves line up with what you see.
 export function relief(name, base) {
   // The same marks are painted whatever the colour, except on motherboards.
   const key = name === 'board' ? `board:${base}` : name;
   if (key in cache) return cache[key];
+  if (saving.on) return {};
   const picture = texture(name, base).image;
   if (!RELIEF[name] || typeof ImageData === 'undefined' || !picture?.width) return (cache[key] = {});
   const [deep, shine] = RELIEF[name]; const k = Math.min(1, 640 / Math.max(picture.width, picture.height));
   const w = Math.round(picture.width * k); const h = Math.round(picture.height * k);
   const read = (iw, ih) => { const c = document.createElement('canvas'); c.width = iw; c.height = ih; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(picture, 0, 0, iw, ih); const { data } = g.getImageData(0, 0, iw, ih); const out = new Float32Array(iw * ih); for (let i = 0; i < out.length; i++) out[i] = (data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11) / 255; return out; };
-  const light = read(w, h); const S = 24; const wide = read(S, S); // the same picture, tiny, is a cheap blur
-  const soft = (x, y) => { const fx = (x / w) * S - 0.5; const fy = (y / h) * S - 0.5; const ix = Math.floor(fx); const iy = Math.floor(fy); const u = fx - ix; const v = fy - iy; const at = (a, b) => wide[((b + S) % S) * S + ((a + S) % S)]; return (at(ix, iy) * (1 - u) + at(ix + 1, iy) * u) * (1 - v) + (at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u) * v; };
-  let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const G = 9; const grid = Array.from({ length: G * G * 2 }, rnd);
-  const cloud = (x, y) => { let sum = 0; for (const [cells, from, part] of [[4, 0, 0.6], [9, G * G, 0.4]]) { const fx = (x / w) * cells; const fy = (y / h) * cells; const ix = Math.floor(fx); const iy = Math.floor(fy); let u = fx - ix; let v = fy - iy; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const at = (a, b) => grid[from + (b % cells) * G + (a % cells)]; sum += part * ((at(ix, iy) * (1 - u) + at(ix + 1, iy) * u) * (1 - v) + (at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u) * v); } return sum * 2 - 1; };
-  const bumps = new ImageData(w, h); const sheen = new ImageData(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x; const at = (a, b) => light[((b + h) % h) * w + ((a + w) % w)];
-    const dx = (at(x - 1, y) - at(x + 1, y)) * deep; const dy = (at(x, y + 1) - at(x, y - 1)) * deep; const len = Math.hypot(dx, dy, 1);
-    bumps.data.set([(dx / len) * 127.5 + 127.5, (dy / len) * 127.5 + 127.5, 127.5 / len + 127.5, 255], i * 4);
-    const r = Math.max(0, Math.min(1, shine(light[i] - soft(x, y), cloud(x, y)))) * 255; sheen.data.set([r, r, r, 255], i * 4);
-  }
-  const make = (data) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(data, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const { bumps, sheen } = marks(read(w, h), read(SOFT, SOFT), w, h, deep, shine);
+  const make = (data) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   return (cache[key] = { normalMap: make(bumps), roughnessMap: make(sheen) });
 }

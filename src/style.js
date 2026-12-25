@@ -80,6 +80,7 @@ export function styleScore(pc, { theme, wish }, allPlugged) {
   const seen = { case: [part(pc, 'case')], gpu: [part(pc, 'gpu')], board: [part(pc, 'board')], cooler: [part(pc, 'cooler')], fans: fans.map((s) => part(pc, s)), ram: sticks.map((s) => part(pc, s)), sleeves: [part(pc, 'sleeves') || plain] };
   // A radiator brings its own fans, so a build without separate ones is judged by its cooler.
   if (!fans.length && part(pc, 'cooler')?.rad) seen.fans = seen.cooler;
+  if (!fans.length && part(pc, 'case')?.places?.length === 0) seen.fans = seen.case; // nowhere to put one
   const good = [...(t.body || []), ...t.accent];
   let weight = 0;
   for (const [k, w] of Object.entries(WEIGHTS)) {

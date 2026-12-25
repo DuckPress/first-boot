@@ -20,7 +20,7 @@ const SKILLS = ['ear', 'charm', 'word', 'trade', 'eye', 'neat', 'patience', 'sal
 function game(kind, seed) {
   let n = seed; const rng = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
   const who = PLAYERS[kind]; const s = R.newGame(rng);
-  const log = { level: {}, rank: {}, cash: [], jobs: [], idle: [], lost: 0, broke: 0, real: 0, low: 1e9, late: 0, fullUp: 0, dark: 0, annex: 0, short: 0, gaveUp: 0, tools: 0, room: 0, types: {}, end: 0, met: 0 };
+  const log = { level: {}, rank: {}, cash: [], jobs: [], idle: [], lost: 0, broke: 0, real: 0, low: 1e9, late: 0, fullUp: 0, dark: 0, annex: 0, short: 0, gaveUp: 0, tools: 0, room: 0, signed: 0, projects: 0, fame: [], types: {}, end: 0, met: 0 };
   const ready = new Map(); // the day each job can be finished
   const spend = (seconds) => { s.time += seconds * who.slow * R.MINUTES_PER_SECOND; };
   const wait = () => { if (R.powerOut(s)) { log.dark += s.event.to - s.time; s.time = s.event.to; } }; // no electricity, no testing
@@ -37,8 +37,9 @@ function game(kind, seed) {
     }
   }
   function takeMail() {
+    for (const m of s.mails) if (m.offer && !R.whyNotSign(s, m)) { spend(12); R.sign(s, m.id); log.signed++; }
     while (places() && s.inbox.length) {
-      const worth = (j) => (j.pay - j.deposit + (j.rush ? j.rush.extra : 0)) / (j.type === 'build' ? 3 : j.type === 'loop' ? 5 : 1.4);
+      const worth = (j) => (j.pay - j.deposit + (j.contract ? s.contract.bonus / s.contract.total : 0) + (j.rush ? j.rush.extra : 0)) / (j.type === 'build' ? 3 : j.contract ? 1.5 : j.type === 'loop' ? 5 : 1.4);
       const best = s.inbox.filter((j) => !j.rush || j.rush.by - s.time > 90 * who.slow).sort((a, b) => worth(b) - worth(a))[0];
       if (!best) return;
       spend(9); if (R.accept(s, best.id)) return; ready.set(best.id, s.day);
@@ -96,7 +97,7 @@ function game(kind, seed) {
     log.real += (Math.min(s.time, R.CLOSE + 60) - R.OPEN - gone * 0.75) / R.MINUTES_PER_SECOND + 25; // most people skip some of the waiting
     log.idle.push(gone / (R.CLOSE - R.OPEN)); log.low = Math.min(log.low, s.cash); if (s.cash < 0) log.broke++;
     log.jobs.push(s.tally.served + s.tally.flips - served); log.cash.push(Math.round(s.cash));
-    R.endDay(s, rng); mark();
+    log.fame.push(R.popularity(s)); R.endDay(s, rng); mark(); log.projects = s.tally.contracts;
     if (!log.tools && Object.keys(TREE).every((id) => !TREE[id].price || R.owns(s, id))) log.tools = s.day;
     if (!log.room && s.fit.owned.length >= 9) log.room = s.day;
     if (!log.annex && R.hasFitting(s, 'annex')) log.annex = s.day;
@@ -120,6 +121,7 @@ for (const kind of kinds) {
   console.log(`lowest cash $${at((g) => g.low)}, worst game $${Math.min(...games.map((g) => g.low))}, days in the red ${mean(games.map((g) => g.broke)).toFixed(1)}, waited for money ${mean(games.map((g) => g.short)).toFixed(1)} times, jobs handed back for lack of it ${mean(games.map((g) => g.gaveUp)).toFixed(1)}`);
   console.log(`jobs a day: days 1-5 ${slice('jobs', 0, 5).toFixed(1)}, 6-15 ${slice('jobs', 5, 15).toFixed(1)}, 16-30 ${slice('jobs', 15, 30).toFixed(1)}   with nothing to do: ${[[0, 5], [5, 15], [15, 30]].map(([a, b]) => `${Math.round(slice('idle', a, b) * 100)}%`).join(', ')} of the day`);
   console.log(`every tool owned by day ${at((g) => g.tools)}, shop done up by day ${at((g) => g.room)}, next door bought on day ${at((g) => g.annex)} in ${games.filter((g) => g.annex).length} games, visitors who gave up ${mean(games.map((g) => g.lost)).toFixed(1)} (${mean(games.map((g) => g.fullUp)).toFixed(1)} more wrote instead), late jobs ${mean(games.map((g) => g.late)).toFixed(1)}`);
+  console.log(`popularity on day: ${[3, 5, 8, 12, 20].map((d) => `${d}: ${at((g) => g.fame[d - 1])}`).join('  ')}, projects signed ${mean(games.map((g) => g.signed)).toFixed(1)}, finished ${mean(games.map((g) => g.projects)).toFixed(1)}`);
   const types = {}; for (const g of games) for (const [t, c] of Object.entries(g.types)) types[t] = (types[t] || 0) + c; const sum = Object.values(types).reduce((a, b) => a + b, 0);
   console.log(`work done: ${Object.entries(types).sort((a, b) => b[1] - a[1]).map(([t, c]) => `${t} ${Math.round((c / sum) * 100)}%`).join(', ')}`);
 }

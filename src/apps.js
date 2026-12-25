@@ -4,6 +4,7 @@ import { PARTS, TYPES, specs } from './parts.js';
 import { TREE, BRANCHES } from './tree.js';
 import { FITTINGS, LOOKS } from './fittings.js';
 import { DAYS } from './days.js';
+import { CONTRACTS, OFFER_DAYS, POPULAR } from './contracts.js';
 import { RANKS, GOALS, FINALE, FINALE_LEVEL } from './goals.js';
 import { ICONS, SIGNS } from './icons.js';
 import * as R from './rules.js';
@@ -30,16 +31,16 @@ export function letters({ state }) {
   const jobs = state.inbox.map((j) => ({ id: j.id, day: j.arrived, from: j.name, subject: j.subject, text: j.text, kind: 'job', read: j.read, job: j }));
   return [...jobs, ...state.mails].sort((a, b) => b.day - a.day || b.id - a.id);
 }
-const inFolder = (m, f) => (f === 'inbox' ? m.kind !== 'junk' : f === 'jobs' ? m.kind === 'job' : f === 'paid' ? m.kind === 'receipt' || m.kind === 'bank' : m.kind === 'junk');
+const inFolder = (m, f) => (f === 'inbox' ? m.kind !== 'junk' : f === 'jobs' ? m.kind === 'job' || m.kind === 'offer' : f === 'paid' ? m.kind === 'receipt' || m.kind === 'bank' : m.kind === 'junk');
 export const unread = (k) => letters(k).filter((m) => !m.read && m.kind !== 'junk').length;
 function mail(k) {
   const { ui, state } = k; const all = letters(k); const list = all.filter((m) => inFolder(m, ui.folder)); const open = all.find((m) => m.id === ui.mailAt);
   const full = state.jobs.length >= R.maxJobs(state);
   const read = () => {
-    const j = open.job;
+    const j = open.job; const o = open.offer; const no = o && !open.signed ? R.whyNotSign(state, open) : '';
     return `<header>${face(open.from)}<div><h3>${esc(open.subject)}${j?.rush ? ' <span class="tag">Rush</span>' : ''}</h3><small>From <b>${esc(open.from)}</b> to you, ${dayName(k, open.day).toLowerCase()}</small></div></header>
-      <div class="body"><p>${esc(open.text)}</p>${j ? `<div class="card"><b>${k.payText(j)}</b><span>${j.rush ? `${k.money(j.rush.extra)} more if it is ready by ${R.clockText(j.rush.by)} today.` : `You would have ${k.many(R.jobDays(state, j), 'day')}.`}</span></div>` : ''}</div>
-      <footer>${j ? (full ? '<p class="bad">Every place in the shop is taken. Finish something first.</p>' : `<button class="main" data-act="accept" data-id="${j.id}" data-key="accept-${j.id}">↩ Reply: “Bring it in”</button>`) : `<button data-act="bin" data-id="${open.id}" data-key="bin-${open.id}">Delete</button>`}</footer>`;
+      <div class="body"><p>${esc(open.text)}</p>${j ? `<div class="card"><b>${k.payText(j)}</b><span>${j.rush ? `${k.money(j.rush.extra)} more if it is ready by ${R.clockText(j.rush.by)} today.` : `You would have ${k.many(R.jobDays(state, j), 'day')}.`}</span></div>` : ''}${o ? `<div class="card"><b>${o.pcs} PCs at ${k.money(o.pay)} each, and ${k.money(o.bonus)} when the last one is done.</b><span>All the same, and they send the parts. You would have ${k.many(o.days, 'day')}. This offer stands for ${k.many(OFFER_DAYS, 'day')}.</span></div>` : ''}</div>
+      <footer>${j ? (full ? '<p class="bad">Every place in the shop is taken. Finish something first.</p>' : `<button class="main" data-act="accept" data-id="${j.id}" data-key="accept-${j.id}">↩ Reply: “Bring it in”</button>`) : `${o ? open.signed ? '<p class="good">✓ Signed</p>' : `<button class="main" data-act="sign" data-id="${open.id}" data-key="sign-${open.id}" ${no ? 'disabled' : ''}>Sign the contract</button>${no ? `<p class="bad">${no}</p>` : ''}` : ''}<button data-act="bin" data-id="${open.id}" data-key="bin-${open.id}">Delete</button>`}</footer>`;
   };
   return `<div class="mail ${open ? 'reading' : ''}"><nav aria-label="Folders">${Object.entries(FOLDERS).map(([f, name]) => { const n = all.filter((m) => inFolder(m, f) && !m.read).length; return `<button data-act="folder" data-id="${f}" data-key="folder-${f}" aria-pressed="${ui.folder === f}">${name}${n ? `<b>${n}</b>` : ''}</button>`; }).join('')}<small>${state.jobs.length} of ${R.maxJobs(state)} places in the shop are taken.</small></nav>
     <ul class="list" data-scroll="mail">${list.map((m) => `<li><button data-act="mail" data-id="${m.id}" data-key="mail-${m.id}" class="${m.read ? '' : 'new'}" aria-pressed="${m === open}">${face(m.from)}<span><b>${esc(m.from)}</b><i>${dayName(k, m.day)}</i></span><strong>${esc(m.subject)}</strong><small>${m.job ? `${k.money(m.job.pay)}${m.job.rush ? ', rush' : ''} · ` : ''}${esc(m.text.slice(0, 60))}</small></button></li>`).join('') || '<li class="none">Nothing here.</li>'}</ul>
@@ -88,7 +89,7 @@ function loft(k) {
   const { state } = k; const full = state.jobs.length >= R.maxJobs(state);
   const top = '<div class="lofttop"><b>loft finds</b><span>One person\'s junk is another person\'s junk.</span></div>';
   if (R.levelOf(state) < 2) return `${top}<div class="empty"><p>Sellers only answer shops with a bit of a name.</p><p class="soft">Come back at level 2.</p></div>`;
-  return `${top}${state.market.map((l) => { const worth = R.resale(state, l.pc); const c = [l.pc.parts.cpu, l.pc.parts.gpu].map((p) => PARTS[p.id].name); return `<article class="ad">${pic(k.photoPc(l, l.pc), 'Photo of the PC')}<div><h3>PC, ${c[0]}, ${c[1]}</h3><p class="who">${face(l.seller)}<b>${esc(l.seller)}</b><small>listed ${dayName(k, l.arrived).toLowerCase()}</small></p><p class="says">“${esc(l.note)}”</p>
+  return `${top}${state.market.map((l) => { const worth = R.resale(state, l.pc); const c = [l.pc.parts.cpu, l.pc.parts.gpu].map((p) => PARTS[p?.id]?.name || 'no graphics card'); return `<article class="ad">${pic(k.photoPc(l, l.pc), 'Photo of the PC')}<div><h3>PC, ${c[0]}, ${c[1]}</h3><p class="who">${face(l.seller)}<b>${esc(l.seller)}</b><small>listed ${dayName(k, l.arrived).toLowerCase()}</small></p><p class="says">“${esc(l.note)}”</p>
     <ul><li>${R.ramGb(l.pc)} GB memory</li><li>${PARTS[l.pc.parts.ssd.id].name}</li><li>${PARTS[l.pc.parts.case.id].name} case</li></ul>${R.owns(state, 'eye') ? `<p class="yes">${k.wrongText(R.faultCount(l.pc))}</p>` : ''}</div>
     <aside><span class="price">${k.money(l.price)}</span><small>Working ones go for about ${k.money(worth)}.</small><button class="main" data-act="used" data-id="${l.id}" data-key="used-${l.id}" ${full || state.cash < l.price ? 'disabled' : ''}>Buy now</button>${full ? '<small class="bad">No room in the shop.</small>' : state.cash < l.price ? '<small class="bad">Not enough money.</small>' : '<small>No returns. No promises.</small>'}</aside></article>`; }).join('') || '<div class="empty"><p>Nothing in the loft today.</p></div>'}`;
 }
@@ -126,12 +127,13 @@ const HEADLINES = [
   ['The shop you can trust with your PC', 'Readers have written in, and for once it was not about the bins.'], ['Everybody is talking about the shop with the red door', 'The queue on Saturday reached the bakery. The bakery is delighted.'], ['Best in the city, and it is on our street', 'We asked who the best was. Nobody even stopped to think.'],
 ];
 function news(k) {
-  const { state } = k; const rank = R.rankOf(state); const next = RANKS[rank + 1]; const special = DAYS[state.event?.id]; const [title, text] = special ? [special.title, special.text] : HEADLINES[rank];
+  const { state } = k; const fame = R.popularity(state); const big = Object.values(CONTRACTS).find((c) => c.popular > fame || c.level > R.levelOf(state)); const rank = R.rankOf(state); const next = RANKS[rank + 1]; const special = DAYS[state.event?.id]; const [title, text] = special ? [special.title, special.text] : HEADLINES[rank];
   const last = state.finale === FINALE.length ? 'A former owner was seen leaving the shop with the red door on Tuesday. He was smiling. Witnesses are certain.'
     : state.finale ? `A retired repairer has ordered three PCs for a children's workroom. ${state.finale} of 3 are done, we hear.` : next ? 'SEEN: older gentleman, round glasses, looking in at the window of his old shop. He only ever comes back for the best.' : R.levelOf(state) < FINALE_LEVEL ? 'SEEN: older gentleman, round glasses, outside the shop again. “Nearly,” he told us. We do not know what he meant.' : 'SEEN: older gentleman, round glasses, carrying three empty boxes.';
   const all = state.ratings; const avg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0; const older = all.length - state.reviews.length;
   return `<div class="paper"><header><h1>The Corner Lamp</h1><p>Day ${state.day} · Tomorrow: ${R.raining(state, state.day + 1) ? 'rain, bring a coat' : 'dry, more or less'} · Free, and worth it</p></header>
-    <section class="lead"><div><h2>${title}</h2><p>${text}</p></div><div class="rank"><small>Our readers call it</small><b>${RANKS[rank].name}</b>${next ? `<progress max="${next.at - RANKS[rank].at}" value="${state.rep - RANKS[rank].at}" aria-label="Reputation"></progress><small>${next.at - state.rep} more good words until “${next.name}”</small>` : '<small>There is nowhere higher to go.</small>'}</div></section>
+    <section class="lead"><div><h2>${title}</h2><p>${text}</p></div><div class="rank"><small>Our readers call it</small><b>${RANKS[rank].name}</b>${next ? `<progress max="${next.at - RANKS[rank].at}" value="${state.rep - RANKS[rank].at}" aria-label="Reputation"></progress><small>${next.at - state.rep} more good words until “${next.name}”</small>` : '<small>There is nowhere higher to go.</small>'}
+      <small class="fame">Popularity, from your latest reviews</small><b>${fame} of 100</b><progress max="100" value="${fame}" aria-label="Popularity"></progress><small>${POPULAR.findLast(([at]) => fame >= at)[1]} ${big ? big.popular > fame ? `${big.client} only works with shops above ${big.popular}.` : `${big.client} would like to work with you, once your shop reaches level ${big.level}.` : 'The largest clients have your number.'}</small></div></section>
     <div class="cols"><section><h3>Reader reviews</h3>${all.length ? `<p class="avg"><b>${avg.toFixed(1)}</b>${stars(Math.round(avg))}<small>${k.many(all.length, 'review')}</small></p>` : ''}${[...state.reviews].reverse().slice(0, 12).map((r) => `<blockquote>${stars(r.stars)}<p>${esc(r.text)}</p><footer>${esc(r.name)}, ${dayName(k, r.day).toLowerCase()}</footer></blockquote>`).join('')}${older > 0 ? `<p class="soft">And ${k.many(older, 'older review')} with stars but no words.</p>` : all.length ? '' : '<p>Nobody has written in yet.</p>'}</section>
     <section><h3>The Lamp Awards</h3>${achievements(k)}
     <h3>Small ads</h3><p class="small">${last}</p></section></div></div>`;

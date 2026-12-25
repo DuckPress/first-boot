@@ -5,10 +5,11 @@ import { TREE } from './tree.js';
 import { HOLES, ROUTED, holesOf, routeOf, neatness, untie, runNeatly } from './cables.js';
 import { FITTINGS, LOOKS, PLACES } from './fittings.js';
 import { DAYS, SCHOOL } from './days.js';
+import { CONTRACTS, OFFER_DAYS, CLIENT_WORDS } from './contracts.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
 import { NOTES, SYMPTOMS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS } from './people.js';
 import { THEMES, ledSlots, ledKey, whyNoPlug } from './style.js';
-import { screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
+import { assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
 export * from './jobs.js';
 
 export const SLOTS = {
@@ -42,6 +43,7 @@ export const CABLES = {
   cpu:  { from: 'psu', to: 'board', name: 'processor power cable' },
   gpu:  { from: 'psu', to: 'gpu', name: 'graphics power cable' },
   fan:  { from: 'cooler', to: 'board', name: 'cooler cable' },
+  riser: { from: 'gpu', to: 'board', name: 'riser cable' }, // comes with a case that hangs the card somewhere else
   // Water loops only. The third tube goes by way of the graphics card when that has a water block.
   tube1: { from: 'cooler', to: 'cooler', name: 'tube from the pump to the processor', tube: true },
   tube2: { from: 'cooler', to: 'cooler', name: 'tube to the radiator', tube: true },
@@ -58,7 +60,7 @@ export const BILL_EVERY = 7;
 export const OVERDRAFT = -500;
 export const OPEN = 9 * 60;
 export const CLOSE = 18 * 60;
-export const MINUTES_PER_SECOND = (CLOSE - OPEN) / 480; // a working day lasts eight real minutes
+export const MINUTES_PER_SECOND = (CLOSE - OPEN) / 720; // a working day lasts twelve real minutes
 export const DELIVERY = { slow: { name: 'Next day', price: 10 }, fast: { name: 'Right now', price: 40 } };
 
 export const owns = (state, id) => state.tools.includes(id); // tools and skills share one list
@@ -74,7 +76,7 @@ export function emptyPc() {
 
 export function neededCables(pc) {
   const loop = part(pc, 'cooler')?.loop; const wet = part(pc, 'gpu')?.water;
-  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
+  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
 }
 export const looseLights = (pc) => ledSlots(pc).filter((s) => !pc.cables[ledKey(s)] && !whyNoPlug(pc, s));
 export const allPlugged = (pc) => neededCables(pc).every((c) => pc.cables[c]) && !looseLights(pc).length;
@@ -82,6 +84,8 @@ export const allPlugged = (pc) => neededCables(pc).every((c) => pc.cables[c]) &&
 // How tall the cooler ends up. A fan pushed up by tall memory counts too.
 const TOWERS = ['tower', 'dual', 'arch'];
 const coolerHeight = (p, tall) => p.height + (TOWERS.includes(p.shape) ? Math.max(0, tall - 45) : 0);
+// In a sandwich, a thick card pushes the wall towards the cooler.
+const coolerRoom = (box, card) => (box.wall && card ? Math.min(box.maxCooler, box.wall - card.thick) : box.maxCooler);
 const tallest = (pc) => Math.max(0, ...['ram1', 'ram2'].map((s) => part(pc, s)?.tall || 0));
 export const RADIATOR_AT = { top: 'at the top', front: 'at the front', low: 'down low' };
 export const RAD_DEPTH = 55; // a front radiator and its fans take this much away from the graphics card
@@ -111,18 +115,20 @@ export function whyNotFit(pc, id, slot) {
   if ((slot === 'cpu' || slot === 'cooler') && chip?.socket === 'F3' && lid && !lid.wide) return `${lid.name} is too small to cover ${chip.name}.`;
   const card = slot === 'gpu' ? p : part(pc, 'gpu'); const psu = slot === 'psu' ? p : part(pc, 'psu');
   if ((slot === 'gpu' || slot === 'psu') && card?.thick > thickest(box, psu)) return `${card.name} is ${card.thick - thickest(box, psu)} mm too thick for ${box.name}${box.thickBig && !psu.small ? ' over a standard power supply' : ''}.`;
+  if (p.type === 'fan' && box.places?.length === 0) return `${box.name} is too slim for fans.`;
   if (p.type === 'fan' && box.places && !box.places.includes(slot)) return `${box.name} has no place for a ${SLOTS[slot].name}.`;
   if (slot === 'cpu' && p.socket !== board.socket) return `${p.name} needs socket ${p.socket}. ${board.name} has ${board.socket}.`;
   if (p.type === 'ram' && p.ram !== board.ram) return `${board.name} takes ${board.ram}, not ${p.ram}.`;
   const at = pc.parts.cooler?.at;
   const room = box?.maxGpu - (at === 'front' || at === 'low' ? RAD_DEPTH : 0);
   if (slot === 'gpu' && p.length > room) return `${p.name} is ${p.length - room} mm too long for ${box.name}${room < box.maxGpu ? ' with that radiator' : ''}.`;
+  if (slot === 'gpu' && box.wall && lid && !lid.rad && coolerHeight(lid, tallest(pc)) > coolerRoom(box, p)) return `${p.name} pushes the wall ${coolerHeight(lid, tallest(pc)) - coolerRoom(box, p)} mm too far towards ${lid.name}.`;
   if (slot === 'gpu' && p.water && !part(pc, 'cooler')?.loop) return `${p.name} has no fans. It needs a water loop.`;
   if (slot === 'cooler' && p.rad) { const spots = radiatorSpots(pc, p); if (spots.top && spots.front) return spots.top; }
   const cooler = slot === 'cooler' ? p : part(pc, 'cooler'); const tall = Math.max(tallest(pc), p.tall || 0);
   if ((slot === 'cooler' || p.type === 'ram') && cooler && !cooler.rad) {
-    const over = coolerHeight(cooler, tall) - box.maxCooler;
-    if (over > 0) return `${cooler.name} would be ${over} mm too tall for ${box.name}${coolerHeight(cooler, tall) > cooler.height ? ' over that memory' : ''}.`;
+    const space = coolerRoom(box, part(pc, 'gpu')); const over = coolerHeight(cooler, tall) - space;
+    if (over > 0) return `${cooler.name} would be ${over} mm too tall for ${box.name}${coolerHeight(cooler, tall) > cooler.height ? ' over that memory' : space < box.maxCooler ? ' beside that card' : ''}.`;
   }
   if (p.type === 'ram' && at === 'top' && p.tall > 50) return `${p.name} would hit the radiator.`;
   if ((slot === 'fan3' && at === 'top') || ((slot === 'fan1' || slot === 'fan2') && (at === 'front' || at === 'low'))) return 'The radiator is in the way.';
@@ -134,7 +140,7 @@ export function whyNotFit(pc, id, slot) {
 export function suits(pc, id) {
   const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves' }[PARTS[id].type] || PARTS[id].type;
   if (slot === 'strip1') return !pc.parts.board || !whyNoPlug({ ...pc, parts: { ...pc.parts, strip1: { id } } }, 'strip1');
-  if (slot === 'fan1') return true; // a fan can always take the place of another, and every case has that one
+  if (slot === 'fan1') return part(pc, 'case')?.places?.length !== 0; // a fan can always take the place of another, but the slimmest cases have none
   if (SLOTS[slot].needs && !pc.parts[SLOTS[slot].needs]) return true;
   const { [slot]: _, ...parts } = pc.parts;
   if (!['case', 'board'].includes(slot)) return !whyNotFit({ ...pc, parts }, id, slot);
@@ -184,7 +190,7 @@ export function boot(pc) {
   if (bad('cpu') || !pc.cables.cpu) return stop('cpu', 'The fans spin. The CPU light stays on.');
   const sticks = ['ram1', 'ram2'].filter((s) => pc.parts[s]);
   if (!sticks.length || sticks.some((s) => pc.parts[s].broken)) return stop('dram', 'The fans spin. The CPU light goes out, and the DRAM light stays on.');
-  if (!canDraw(pc) || pc.parts.gpu?.broken || (part(pc, 'gpu')?.watts > 75 && !pc.cables.gpu)) return stop('vga', 'It sounds alive, but the screen is black. The VGA light stays on.');
+  if (!canDraw(pc) || pc.parts.gpu?.broken || neededCables(pc).some((c) => ['gpu', 'riser'].includes(c) && !pc.cables[c])) return stop('vga', 'It sounds alive, but the screen is black. The VGA light stays on.');
   if (bad('ssd')) return stop('boot', 'White text on a black screen: “No boot device found.” The BOOT light stays on.');
   const cooler = part(pc, 'cooler');
   if (cooler?.loop && pc.coolant.level && pc.parts.cooler.screws.includes(false)) return stop('leak', 'A coloured drop falls on the graphics card. Everything switches off.');
@@ -217,8 +223,12 @@ function removeBlock(pc, slot) {
   return onTop.length ? 'Something is still attached to it.' : '';
 }
 
+// A sandwich has the card and its plugs on the other side of the wall.
+export const twoSided = (pc) => part(pc, 'case')?.shape === 'sandwich';
+const behind = ({ kind, slot }) => (slot === 'gpu' && kind !== 'pick' && kind !== 'route') || slot === 'riser';
 // Everything the player can touch right now. The 3D view highlights these and nothing else.
-export function targets(pc, mode, held) {
+export const targets = (pc, mode, held) => everything(pc, mode, held).filter((t) => !twoSided(pc) || t.slot === 'panel' || behind(t) === !!pc.turned);
+function everything(pc, mode, held) {
   const list = [];
   const add = (kind, slot, i, label) => list.push({ kind, slot, i, label });
   const cooler = part(pc, 'cooler');
@@ -384,7 +394,7 @@ export function solder(state, item, i) {
 
 // ---------- Rescuing files ----------
 
-export const RESCUE_TIME = 60; // minutes the rig needs for one drive
+export const RESCUE_TIME = 40; // minutes the rig needs for one drive, a little under a real one
 export const reading = (state, item) => item.until > state.time;
 export const isDeadDrive = (item) => !!item.keep && item.broken && PARTS[item.id].type === 'ssd';
 export function startRescue(state, item) {
@@ -438,6 +448,11 @@ function dropUnknown(state) {
   for (const kind of Object.keys(LOOKS)) if (FITTINGS[state.fit[kind]]?.kind !== kind) state.fit[kind] = newFit()[kind];
   if (!DAYS[state.event?.id]) state.event = null;
   if (!(state.school?.by > 0)) state.school = null;
+  // A project whose parts have left the game cannot be finished, so it is called off. So are PCs that belong to no project.
+  const known = (kit) => !!kit && Object.values(kit).every((id) => PARTS[id]);
+  state.mails = state.mails.filter((m) => m.kind !== 'offer' || (CONTRACTS[m.offer?.kind] && known(m.offer.kit)));
+  const batch = [...state.inbox, ...state.jobs].filter((j) => j.type === 'contract');
+  if (state.contract ? !(CONTRACTS[state.contract.kind] && state.contract.by > 0 && batch.every((j) => j.contract === state.contract.by && known(j.goals.kit))) : batch.length) callOff(state);
   if (!state.jobs.some((j) => j.id === state.bench)) state.bench = state.jobs[0]?.id ?? null;
   return state;
 }
@@ -518,13 +533,14 @@ export function fromFile(text, rng = Math.random) {
     const { firstBoot, shop } = JSON.parse(text);
     if (firstBoot !== 1 || shop?.v !== 2 || !plain(shop)) return null;
     const model = newGame(rng);
-    for (const key of Object.keys(model)) if (!['bench', 'event', 'school'].includes(key) && kind(shop[key]) !== kind(model[key])) return null;
+    for (const key of Object.keys(model)) if (!['bench', 'event', 'school', 'contract'].includes(key) && kind(shop[key]) !== kind(model[key])) return null;
     const state = upgradeSave(shop, rng);
     const shaped = (list, shape) => list.every((x) => Object.entries(shape).every(([key, type]) => typeof x?.[key] === type));
     if (!shaped(state.mails, { id: 'number', day: 'number', kind: 'string', from: 'string', subject: 'string', text: 'string' }) || !shaped(state.ledger, { day: 'number', amount: 'number', kind: 'string', text: 'string' })
-      || !shaped(state.reviews, { day: 'number', stars: 'number', name: 'string', text: 'string' }) || !state.reviews.every((r) => [1, 2, 3, 4, 5].includes(r.stars))
-      || !shaped(state.market, { id: 'number', price: 'number', arrived: 'number', seller: 'string', note: 'string' }) || !state.market.every(({ pc }) => WHOLE.every((s) => pc.parts[s])) || !shaped(state.display, { subject: 'string' })
+      || !shaped(state.reviews, { day: 'number', stars: 'number', name: 'string', text: 'string' }) || ![...state.ratings, ...state.reviews.map((r) => r.stars)].every((stars) => [1, 2, 3, 4, 5].includes(stars))
+      || !shaped(state.market, { id: 'number', price: 'number', arrived: 'number', seller: 'string', note: 'string' }) || !state.market.every(({ pc }) => WHOLE.every((s) => pc.parts[s] || (s === 'gpu' && canDraw(pc)))) || !shaped(state.display, { subject: 'string' })
       || !shaped([...state.inbox, ...state.callers.map((c) => c.job)], { subject: 'string', days: 'number', arrived: 'number' })) return null;
+    if (!shaped(state.mails.filter((m) => m.offer).map((m) => m.offer), { pcs: 'number', days: 'number', pay: 'number', bonus: 'number' }) || (state.contract && !shaped([state.contract], { done: 'number', total: 'number', by: 'number', bonus: 'number' }))) return null;
     // A scan that makes no sense is forgotten, and can be run again.
     for (const { pc } of [...state.inbox, ...state.jobs, ...state.market, ...state.callers.map((c) => c.job)]) if (pc.found && !(Array.isArray(pc.found) && shaped(pc.found, { name: 'string', where: 'string', opened: 'string', own: 'boolean' }))) pc.found = null;
     for (const key of ['tally', 'today']) for (const part of Object.keys(model[key])) if (typeof state[key][part] !== 'number') return null;
@@ -543,8 +559,8 @@ function pay(state, amount, text, kind) {
   state.cash += amount;
   state.ledger = [...state.ledger, { day: state.day, amount, text, kind }].slice(-200);
 }
-function post(state, kind, from, subject, text) {
-  state.mails = [...state.mails, { id: state.nextId++, day: state.day, kind, from, subject, text, read: false }].slice(-30);
+function post(state, kind, from, subject, text, more = {}) {
+  state.mails = [...state.mails, { id: state.nextId++, day: state.day, kind, from, subject, text, read: false, ...more }].slice(-30);
 }
 function wordsFrom(state, { name, stars, style = 0, finale }) {
   if (finale) return FINALE[finale - 1].thanks || 'It started. I heard it start.';
@@ -615,10 +631,15 @@ export function cleanUp(job, chosen) {
 
 // Everything a shop is known for. An older shop starts from the stars it already has.
 const newName = (ratings = []) => ({
-  event: null, pastDays: [], school: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
-  tally: { served: ratings.length, streak: 0, best: 0, counter: 0, rush: 0, flips: 0, style: 0, loops: 0, mend: 0, rescue: 0, tune: 0, keys: 0, neat: 0 },
+  event: null, pastDays: [], school: null, contract: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
+  tally: { served: ratings.length, streak: 0, best: 0, counter: 0, rush: 0, flips: 0, style: 0, loops: 0, mend: 0, rescue: 0, tune: 0, keys: 0, neat: 0, contracts: 0 },
 });
 export const rankOf = (state) => RANKS.filter((r) => state.rep >= r.at).length - 1;
+// How popular the shop is, from 0 to 100, by its latest reviews. The rank is for ever, but this can fall again.
+const LATEST = 30; const WORTH = [0, 0, 15, 40, 75, 100]; // what one to five stars are worth
+export function popularity(state) {
+  return Math.round(state.ratings.slice(-LATEST).reduce((sum, stars) => sum + WORTH[stars], 0) / LATEST); // a handful of reviews is not a name yet
+}
 // Pays out every goal that has been reached since last time, and returns them.
 export function award(state) {
   const won = Object.keys(GOALS).filter((id) => !state.goals.includes(id) && GOALS[id].now(state) >= GOALS[id].of);
@@ -634,13 +655,13 @@ const COLLECT_IN = 4; // minutes until the customer comes for a finished PC
 
 // One to three people a day bring a PC in themselves. More come to a shop with a name.
 function planCallers(state, rng) {
-  const rank = rankOf(state); const level = levelOf(state);
-  // The first days bring one visitor each, and never before you have had time to look round.
-  const count = state.day <= 4 ? 1 : 1 + (rng() < 0.3 + rank * 0.15 ? 1 : 0) + (rank >= 3 && rng() < 0.5 ? 1 : 0) + (DAYS[state.event?.id]?.visitors || 0);
+  const fame = popularity(state); const level = levelOf(state);
+  // The first days bring one visitor each, once you have had a minute to look round.
+  const count = state.day <= 4 ? 1 : 1 + (rng() < 0.3 + fame / 160 ? 1 : 0) + (fame >= 75 && rng() < 0.5 ? 1 : 0) + (DAYS[state.event?.id]?.visitors || 0);
   const open = openJobs(state).filter((t) => t !== 'build' && !JOBS[t].mail); // nobody carries in a PC that does not exist yet
   state.callers = [];
   for (let i = 0; i < count; i++) {
-    const at = Math.round((state.day <= 2 ? OPEN + 120 : OPEN + 30) + ((i + rng()) * (state.day <= 2 ? 240 : 390)) / count);
+    const at = Math.round((state.day <= 2 ? OPEN + 60 : OPEN + 30) + ((i + rng()) * (state.day <= 2 ? 150 : 390)) / count);
     state.callers.push({ at, came: false, job: makeJob(state, likely(state, open, rng), rng, !state.relaxed && at < OPEN + 90, true) });
   }
   const ready = state.finale > 0 || (rankOf(state) === RANKS.length - 1 && level >= FINALE_LEVEL);
@@ -701,7 +722,8 @@ export function accept(state, id) {
   const i = state.inbox.findIndex((j) => j.id === id);
   if (rushMissed(state, state.inbox[i])) return 'Too late for that one. They found someone else.';
   const [job] = state.inbox.splice(i, 1);
-  job.due = state.day + jobDays(state, job);
+  job.due = job.contract || state.day + jobDays(state, job);
+  if (job.goals.kit) state.items.push(...Object.values(job.goals.kit).map((id) => ({ id, broken: false, used: false, keep: job.id }))); // their parts come with it
   pay(state, job.deposit, `Deposit from ${job.name}`, 'jobs'); // customers pay for parts up front, so big builds are always affordable
   state.jobs.push(job);
   state.bench ??= job.id;
@@ -799,6 +821,7 @@ export const canDisplay = (state) => state.display.length < showPlaces(state);
 // A finished PC of your own goes in the window. It can be sold from there on any later day.
 export function putInWindow(state, job) {
   if (!['flip', 'free'].includes(job.type) || !canDisplay(state) || checklist(job).some((c) => c.must && !c.ok)) return false;
+  job.pc.turned = false;
   state.display.push({ pc: job.pc, subject: job.subject || job.name, paid: job.paid || 0, xp: job.xp });
   if (state.free) scrapFree(state, job); else dropJob(state, job);
   return true;
@@ -865,6 +888,7 @@ export function finish(state, job) {
   const list = checklist(job);
   if (list.some((c) => c.must && !c.ok)) return null;
   if (job.type === 'flip') { dropJob(state, job); return sellPc(state, job.pc, job.paid, job.xp); }
+  if (job.type === 'contract') return deliver(state, job);
   const late = Math.max(0, -daysLeft(state, job));
   const missed = rushMissed(state, job);
   const stars = Math.max(1, (list.every((c) => c.ok) ? 5 : 4) - late - (missed ? 1 : 0) - (job.lost ? 1 : 0));
@@ -904,6 +928,44 @@ function settle(state, done) {
   return { ...done, level: levelOf(state) > levelBefore ? levelOf(state) : 0 };
 }
 
+// ---------- Projects for system integrators ----------
+
+// Every so often a client writes to a shop that people speak well of. One project at a time is plenty.
+export const standing = (state, mail) => !!mail.offer && !mail.signed && state.day - mail.day < OFFER_DAYS;
+function offerProject(state, rng) {
+  if (state.contract || state.mails.some((m) => standing(state, m)) || rng() > 0.3) return;
+  const could = Object.keys(CONTRACTS).filter((id) => levelOf(state) >= CONTRACTS[id].level && popularity(state) >= CONTRACTS[id].popular).slice(-2); // the largest ones they trust the shop with
+  if (!could.length) return;
+  const kind = pick(could, rng); const c = CONTRACTS[kind]; const pc = assemble(levelOf(state), rng, c.wish); if (!pc) return;
+  post(state, 'offer', c.client, c.title, c.text, { offer: { kind, kit: partIds(pc), pcs: c.pcs, days: c.days, pay: round5(c.each + partsCost(pc) * 0.06), bonus: c.bonus } });
+}
+export function whyNotSign(state, mail) { return state.contract ? `Finish the work for ${CONTRACTS[state.contract.kind].client} first.` : standing(state, mail) ? '' : 'They have found somebody else.'; }
+export function sign(state, id) {
+  const mail = state.mails.find((m) => m.id === id); const why = whyNotSign(state, mail); if (why) return why;
+  const { kind, kit, pcs, days, pay: each, bonus } = mail.offer; const c = CONTRACTS[kind]; mail.signed = true;
+  state.contract = { kind, done: 0, total: pcs, by: state.day + days, bonus };
+  for (let i = 1; i <= pcs; i++) state.inbox.push({ id: state.nextId++, type: 'contract', contract: state.contract.by, name: c.client, subject: `${c.name}, PC ${i} of ${pcs}`, text: `One of ${pcs}, all the same. The parts are in the box, and they are counted. The work is done when all of them are, by the end of day ${state.contract.by}.`, goals: { kit: { ...kit } }, plan: {}, pay: each, refund: 0, deposit: 0, xp: 70 + c.level * 10, days, arrived: state.day, before: {}, brokenBefore: [], pc: emptyPc() });
+  return '';
+}
+// The box goes back to them with everything that came in it.
+function sendBox(state, job) { state.items = state.items.filter((i) => i.keep !== job.id); dropJob(state, job); }
+// The same for a PC that is not finished, but whatever you put in yourself is yours to keep.
+function putAside(state, job) { state.items.push(...Object.values(job.pc.parts).filter((p) => !p.keep).map(loose)); sendBox(state, job); }
+function callOff(state) {
+  for (const j of state.jobs.filter((x) => x.type === 'contract')) putAside(state, j);
+  state.inbox = state.inbox.filter((j) => j.type !== 'contract'); state.contract = null;
+}
+function deliver(state, job) {
+  const levelBefore = levelOf(state); const c = state.contract; const { client } = CONTRACTS[c.kind];
+  sendBox(state, job); c.done += 1; pay(state, job.pay, `${client}, PC ${c.done} of ${c.total}`, 'jobs'); state.xp += job.xp; state.today.done += 1; state.tally.served += 1;
+  const d = { type: 'contract', name: client, pay: job.pay, xp: job.xp, done: c.done, total: c.total, bonus: 0, words: '' };
+  if (c.done === c.total) {
+    d.bonus = c.bonus; d.words = CLIENT_WORDS.done[state.tally.contracts % CLIENT_WORDS.done.length]; pay(state, c.bonus, `${client}, project finished`, 'jobs');
+    state.tally.contracts += 1; state.contract = null; rate(state, { name: client }, 5, d.words);
+  }
+  return { ...d, level: levelOf(state) > levelBefore ? levelOf(state) : 0 };
+}
+
 // What a customer is owed for parts that are no longer in their PC. A broken part counts as theirs only where it was broken already.
 // The price is never lower for a broken part, or giving up would be a free way to test one.
 export function missingParts({ pc, before, brokenBefore = [] }) {
@@ -918,6 +980,7 @@ const allYours = (job) => job.type === 'flip' || !Object.keys(job.before).length
 export const leftInside = (job) => (allYours(job) ? [] : Object.values(job.pc.parts).filter((p) => !p.used));
 // The way out of a job you cannot afford or fix, so the shop never gets stuck. Your own PCs are broken up for parts.
 export function giveUp(state, job) {
+  if (job.type === 'contract') { putAside(state, job); state.inbox.push(Object.assign(job, { pc: emptyPc(), due: undefined })); return; }
   if (allYours(job)) state.items.push(...Object.values(job.pc.parts).map(loose));
   if (job.type !== 'flip') { pay(state, -(job.deposit + missingParts(job)), `Refund to ${job.name}`, 'jobs'); rate(state, job, 1, wordsFrom(state, { name: job.name, stars: 1 })); }
   dropJob(state, job);
@@ -948,7 +1011,8 @@ export function endDay(state, rng = Math.random) {
   state.orders = [];
   if (state.day % BILL_EVERY === 0) { news.bill = rentOf(state); pay(state, -news.bill, 'Rent and power', 'rent'); post(state, 'bank', 'Piggybank', 'Rent and power paid', `$${news.bill} has left your account for rent and power. The next one is due on day ${state.day + BILL_EVERY}.`); }
   if (state.school && state.day > state.school.by) state.school = null;
-  state.inbox = state.inbox.filter((j) => !j.rush && (j.school ? !!state.school : state.day - j.arrived < 3));
+  if (state.contract && state.day > state.contract.by) { const { client } = CONTRACTS[state.contract.kind]; news.contract = client; callOff(state); rate(state, { name: client }, 1, CLIENT_WORDS.late); }
+  state.inbox = state.inbox.filter((j) => !j.rush && (j.contract ? !!state.contract : j.school ? !!state.school : state.day - j.arrived < 3));
   const level = levelOf(state);
   planDay(state, rng);
   const open = openJobs(state);
@@ -959,13 +1023,14 @@ export function endDay(state, rng = Math.random) {
   if (!state.inbox.some((j) => j.type === 'virus' || j.type === 'dust')) add(pick(['virus', 'dust'], rng), false);
   const more = owns(state, 'word') ? 1 : 0;
   const wanted = 1 + Math.floor(rng() * 2) + (level >= 4 ? 1 : 0) + more;
-  for (let n = 0; n < wanted && state.inbox.length < 7 + more; n++) add(likely(state, pool, rng), !state.relaxed);
+  for (let n = 0; n < wanted && state.inbox.filter((j) => !j.contract).length < 7 + more; n++) add(likely(state, pool, rng), !state.relaxed);
   if (state.event?.id === 'school') schoolJobs(state, rng);
   state.market = state.market.filter((l) => state.day - l.arrived < 2);
   if (level >= 2 && state.market.length < 2) state.market.push(makeListing(state, rng));
   if (level >= 4 && state.market.length < 2 && rng() < 0.5) state.market.push(makeListing(state, rng));
   planCallers(state, rng);
   nightMail(state, rng);
+  offerProject(state, rng);
   state.today = { cash: state.cash, done: 0 };
   return news;
 }

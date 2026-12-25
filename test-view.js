@@ -43,6 +43,10 @@ function reachable(t) {
   for (let i = 0; i < position.count; i++) { assert(Number.isFinite(position.getX(i) + g.attributes.normal.getX(i))); assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1) < 1e-4); }
 }
 
+{ // A PC on display is melted down to a few shapes. It has to look the same, so not one corner may go missing.
+  const count = (whole) => { const v = createPcView(new THREE.Scene(), { desk: false, whole }); v.set({ ...R.withParts(R.randomPc(10, seeded(5), false), {}), on: true, heat: 50 }); const n = { shapes: 0, corners: 0 }; v.group.updateMatrixWorld(true); v.group.traverse((o) => { if (o.isMesh) { n.shapes++; n.corners += o.geometry.index?.count ?? o.geometry.attributes.position.count; } }); return { ...n, size: new THREE.Box3().setFromObject(v.group).getSize(new THREE.Vector3()).toArray().map((x) => x.toFixed(2)) }; };
+  const [parts, whole] = [false, true].map(count); assert.deepEqual([whole.corners, whole.size], [parts.corners, parts.size]); assert(whole.shapes < parts.shapes / 2, `${whole.shapes} of ${parts.shapes} shapes are left`);
+}
 { // Every tool can be held and every movement finishes, for both hands.
   const { createHands } = await import('./src/hands.js'); const { box, disc, drawItem } = await import('./src/models.js');
   const hands = createHands({ box, disc, drawItem, still: false, reflections: null }); hands.camera.aspect = 1.6;
@@ -74,9 +78,14 @@ function reachable(t) {
 
 const seen = new Set(); const kinds = new Set();
 // Draws the PC once for every new thing there is to do, and looks for each click spot.
+// A sandwich is looked at from both sides.
 function check(pc, mode, held, about) {
+  if (!R.twoSided(pc)) return checkSide(pc, mode, held, about);
+  return [false, true].flatMap((turned) => { pc.turned = turned; return checkSide(pc, mode, held, about); });
+}
+function checkSide(pc, mode, held, about) {
   const targets = R.targets(pc, mode, held);
-  const key = (t) => [t.kind, t.slot, t.i, held?.id ?? held?.coolant ?? held?.cable ?? held, JSON.stringify(pc.routes), pc.parts[t.slot]?.id, pc.parts.case?.id, pc.parts.cooler?.at].join();
+  const key = (t) => [t.kind, t.slot, t.i, held?.id ?? held?.coolant ?? held?.cable ?? held, JSON.stringify(pc.routes), pc.parts[t.slot]?.id, pc.parts.case?.id, pc.parts.cooler?.at, pc.turned].join();
   if (targets.every((t) => seen.has(key(t)))) return targets;
   view.set(pc, targets);
   world.updateMatrixWorld(true);
@@ -113,7 +122,7 @@ function rebuild(pc, items, about) {
   // Every cable, run every way it can go.
   for (const c of ['main', 'cpu', 'gpu']) if (pc.cables[c]) for (const i of [0, 1, 2, -1]) { const held = { cable: c }; assert(check(pc, 'cable', null, about).some((x) => x.kind === 'pick' && x.slot === c)); const t = check(pc, 'cable', held, about).find((x) => x.i === i); if (t) R.act(state, pc, t, held); }
   // Wherever a cable can be seen, a click takes that cable and not whatever is near it.
-  for (const c of ['main', 'cpu', 'gpu']) if (pc.cables[c]) { const targets = R.targets(pc, 'cable'); view.set(pc, targets); world.updateMatrixWorld(true); const path = new THREE.CatmullRomCurve3(cablePath(pc, c)); let hit = 0;
+  for (const c of ['main', 'cpu', 'gpu']) if (pc.cables[c]) { pc.turned = false; const targets = R.targets(pc, 'cable'); view.set(pc, targets); world.updateMatrixWorld(true); const path = new THREE.CatmullRomCurve3(cablePath(pc, c)); let hit = 0;
     for (let k = 0.05; k < 1; k += 0.05) { const p = view.group.localToWorld(path.getPointAt(k)).project(cameras[0]); ray.setFromCamera(new THREE.Vector2(p.x, p.y), cameras[0]); if (view.pick(ray)?.kind === 'pick') hit++; } assert(hit >= 18, `${about}: the ${c} cable can only be taken in ${hit} of 19 places`); }
   for (const kind of ['tie', 'untie', 'tie']) { const t = check(pc, 'cable', null, about).find((x) => x.kind === kind); if (t) R.act(state, pc, t); }
   while (R.canFill(pc)) { const held = { coolant: 'cyan' }; R.act(state, pc, check(pc, 'install', held, about).find((t) => t.kind === 'fill'), held); }
@@ -148,7 +157,8 @@ if (only !== 'parts') {
     const psu = new THREE.Box3().setFromObject(view.part('psu')).translate(lift.clone().negate());
     for (const slot of R.SLOT_IDS) { const g = view.part(slot); if (!g || slot === 'case' || R.DESK_SLOTS.includes(slot)) continue; looked++; const b = new THREE.Box3().setFromObject(g).translate(lift.clone().negate()); const p = PARTS[next.parts[slot].id];
       const out = Math.max(-2.62 - b.min.x, b.max.x - L.front - 0.02, L.bottom - 0.02 - b.min.y, b.max.y - L.top - 0.02, b.max.z - L.depth - 0.02); if (out > 0) sticks[`${p.name} out of ${PARTS[box].name}`] = out.toFixed(2);
-      if (slot === 'gpu' && !p.shape.startsWith('flag')) { const meet = psu.max.y - b.min.y; if (meet > 0.02 && b.min.x < psu.max.x) sticks[`${p.name} in the ${PARTS[next.parts.psu.id].name}, ${PARTS[box].name}`] = meet.toFixed(2); } }
+      if (L.slim) { for (const s of ['gpu', 'cooler', 'ram1', 'hub']) { const o = s !== slot && view.part(s); if (!o || ['strip1', 'strip2', 'strip3', 'cooler', 'cpu', 'board', 'ssd', 'panel'].includes(slot) || (s === 'cooler' && slot.startsWith('ram'))) continue; const c = new THREE.Box3().setFromObject(o).translate(lift.clone().negate()).expandByScalar(-0.03); if (c.intersectsBox(b)) sticks[`${p.name} in the ${PARTS[next.parts[s].id].name}, ${PARTS[box].name}`] = 'meets'; } const behind = -1.12 - L.back - b.min.z; if (behind > 0.02) sticks[`${p.name} out of the back of ${PARTS[box].name}`] = behind.toFixed(2); }
+      else if (slot === 'gpu' && !p.shape.startsWith('flag')) { const meet = psu.max.y - b.min.y; if (meet > 0.02 && b.min.x < psu.max.x) sticks[`${p.name} in the ${PARTS[next.parts.psu.id].name}, ${PARTS[box].name}`] = meet.toFixed(2); } }
   }
   assert.deepEqual(sticks, {}, 'parts stick out'); assert(looked > 1500, `only ${looked} parts looked at`);
 }

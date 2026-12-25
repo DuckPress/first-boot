@@ -24,7 +24,7 @@ export function mat(color, { tex, tone, rough = 0.62, metal = 0, bump = 0.6, til
   const marks = tex ? relief(tex, tone) : {};
   return new Surface({ color: tone === undefined ? color : 0xffffff, map, ...marks, normalScale: new THREE.Vector2(bump, bump), roughness: marks.roughnessMap ? Math.min(1, rough / EVEN) : rough, metalness: metal, ...rest });
 }
-function finish(m, color, look) {
+export function finish(m, color, look) {
   const { tex, tone, rough = 0.62, metal = 0, bump = 0.6, tile, fit, round, keep, ...rest } = look;
   if (!keep && !Object.keys(rest).length) Object.assign(m.userData, { finish: JSON.stringify([tex, tone, rough, metal, bump]), color: tone === undefined ? color : 0xffffff });
   m.castShadow = m.receiveShadow = true;
@@ -75,15 +75,16 @@ function shared(key) {
   m.color.set(0xffffff); m.vertexColors = true; m.userData.shared = true;
   return (finishes[key] = m);
 }
-export function bake(group) {
+// `again` also melts down what was baked before, for a group that will never be taken apart.
+export function bake(group, again = false) {
   group.updateMatrixWorld(true);
   const back = group.matrixWorld.clone().invert();
   const piles = new Map(); const spent = [];
   const walk = (o) => {
     for (const c of o.children) {
-      if (c.name === 'rotor') bake(c);
+      if (c.name === 'rotor') bake(c, again);
       else if (c.userData.go === undefined && c.name !== 'keep') {
-        if (c.isMesh && c.userData.finish) { if (!piles.has(c.userData.finish)) piles.set(c.userData.finish, []); piles.get(c.userData.finish).push(c); spent.push(c); }
+        const kind = c.userData.finish || (again && c.userData.baked); if (c.isMesh && kind) { if (!piles.has(kind)) piles.set(kind, []); piles.get(kind).push(c); spent.push(c); }
         walk(c);
       }
     }
@@ -94,6 +95,7 @@ export function bake(group) {
     const shapes = meshes.map((m) => {
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
       g.applyMatrix4(back.clone().multiply(m.matrixWorld));
+      if (m.userData.baked) return g; // it has its colours already
       color.set(m.userData.color);
       const n = g.attributes.position.count; const c = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) color.toArray(c, i * 3);
@@ -101,11 +103,11 @@ export function bake(group) {
       return g;
     });
     const whole = new THREE.Mesh(mergeGeometries(shapes), shared(key));
-    whole.castShadow = meshes.some((m) => m.castShadow); whole.receiveShadow = true;
+    whole.userData.baked = key; whole.castShadow = meshes.some((m) => m.castShadow); whole.receiveShadow = true;
     group.add(whole);
     for (const s of shapes) s.dispose();
   }
-  for (const m of spent) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+  for (const m of spent) { m.removeFromParent(); if (!m.geometry.userData.shared) m.geometry.dispose(); if (!m.material.userData.shared) m.material.dispose(); }
   if (group.name === 'rotor') group.traverse((o) => { o.castShadow = false; }); // the frame throws the shadow, so spinning costs nothing
   return group;
 }
@@ -439,17 +441,9 @@ export const DRAW = {
   sleeve(g, p) { box(g, 0.04, 0.12, 0.44, 0xd9dfe3, 0, 0, 0, plain); for (let i = 0; i < 7; i++) for (const y of [-0.03, 0.03]) { const m = disc(g, 0.026, 0.16, p.color, 0, y, -0.18 + i * 0.06, 8, { rough: 0.9 }); m.rotation.set(0, 0, Math.PI / 2); } },
 };
 
-const caseLook = (p) => ({ rough: 0.45, metal: p.look > 1 ? 0.3 : 0.05 });
-export function drawCase(g, p, closed) {
-  const { top, bottom, front, depth, wide, high, midX, midY, holes } = layout(p); const deep = depth + 1.12; const midZ = (depth - 1.12) / 2 - 0.02;
-  const c = p.color; const look = caseLook(p); const steel = p.look === 1 ? METAL : { rough: 0.6, metal: 0.4 }; const inner = p.look === 1 ? 0x9aa4ab : new THREE.Color(c).multiplyScalar(0.62).getHex();
-  box(g, wide, high, 0.06, inner, midX, midY, -1.12, steel);
-  for (const [id, [x, y]] of Object.entries(holes)) if (id !== 'corner' || !p.plainBack) box(g, id === 'corner' ? 0.6 : 0.3, id === 'corner' ? 0.3 : 0.75, 0.02, 0x0b0d0e, x, y, -1.085, { rough: 1, round: 0.01 }); // cable holes
-  for (const y of [top + 0.02, bottom - 0.02]) box(g, wide + 0.06, 0.1, deep + 0.02, c, midX, y, midZ, look);
-  box(g, 0.08, high, deep - 0.02, inner, -2.55, midY, midZ, steel); for (let i = 0; i < 6; i++) box(g, 0.02, 0.06, 0.9, 0x0b0d0e, -2.5, -0.5 - i * 0.16, 0.1, plain); for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.9, 0x0b0d0e, -2.5, 1.9 - i * 0.14, 0.35, plain);
-  for (let i = 0; -2 + i * 0.32 < front - 0.9; i++) box(g, 0.1, 0.02, 1.1, 0x0b0d0e, -2 + i * 0.32, top + 0.06, 0, plain); // vents on top
-  // The front, which gives each case its face
-  // It is drawn at full size, and squeezed to fit.
+// The face of a case, drawn at full size and squeezed to fit.
+function drawFront(g, p, { front, midY, high }, deep, midZ) {
+  const c = p.color; const look = caseLook(p);
   const f = new THREE.Group(); f.position.set(front - 2.55, midY, midZ); f.scale.set(1, high / 5.3, deep / 2.28); g.add(f);
   const face = (w, h, d, color, y, z, l, x = 2.6) => box(f, w, h, d, color, x, y, z, l);
   face(0.1, 5.3, 2.3, p.front === 'wood' ? 0x24211f : c, 0, 0, look);
@@ -459,12 +453,41 @@ export function drawCase(g, p, closed) {
   if (p.front === 'padded') { for (const y of [-1.7, 0, 1.7]) face(0.14, 1.62, 2.1, new THREE.Color(c).multiplyScalar(0.8).getHex(), y, 0, { rough: 1, round: 0.07 }, 2.68); }
   if (p.front === 'wood') { face(0.1, 3.7, 2.2, 0xffffff, 0.7, 0, { tex: 'wood', tone: 0x8a5a38, tile: 3, rough: 0.5 }, 2.68); face(0.04, 0.05, 2.2, 0xc99a2e, -1.2, 0, SHINE, 2.68); for (let i = 0; i < 6; i++) face(0.03, 0.06, 1.8, 0x0b0d0e, -1.45 - i * 0.18, 0, plain, 2.66); }
   if (p.front === 'smoked') { box(f, 0.05, 5, 2.1, 0x2a3138, 2.69, 0, 0, { transparent: true, opacity: 0.82, rough: 0.06, metal: 0.4 }); for (const z of [-1.1, 1.1]) face(0.12, 5.2, 0.08, c, 0, z, look, 2.68); }
+}
+// The slim ones: a wall with the board on it, and a sandwich goes on behind that wall.
+function drawSlim(g, p, closed) {
+  const L = layout(p); const { top, bottom, front, depth, back, wide, high, midX, midY, midZ, holes } = L; const deep = depth + 1.12 + back; const look = caseLook(p); const c = p.color;
+  const steel = { rough: 0.6, metal: 0.4 }; const inner = new THREE.Color(c).multiplyScalar(0.62).getHex(); const gap = back ? 0.24 : 0;
+  box(g, wide - gap, high, 0.05, inner, midX - gap / 2, midY, -1.12, steel);
+  for (const [id, [x, y]] of Object.entries(holes)) for (const z of back ? [-1.09, -1.15] : [-1.09]) box(g, id === 'corner' ? 0.6 : 0.3, id === 'corner' ? 0.28 : 0.7, 0.015, 0x0b0d0e, x, y, z, { rough: 1, round: 0 });
+  for (const y of [top + 0.02, bottom - 0.02]) box(g, wide + 0.06, 0.08, deep, c, midX, y, midZ, look);
+  box(g, 0.07, high, deep, inner, -2.56, midY, midZ, steel);
+  for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, Math.min(0.7, depth + 0.7), 0x0b0d0e, -2.515, 1.85 - i * 0.14, -0.5, plain);
+  for (let i = 0; -2 + i * 0.3 < front - 0.6; i++) box(g, 0.1, 0.02, deep * 0.55, 0x0b0d0e, -2 + i * 0.3, top + 0.06, midZ, plain);
+  drawFront(g, p, L, deep, midZ);
+  for (const x of [-2, front - 0.55]) box(g, 0.6, 0.16, deep * 0.85, 0x1c2125, x, bottom - 0.14, midZ, { rough: 0.9 });
+  disc(g, 0.08, 0.05, 0xf4f6f7, front - 0.3, top + 0.08, midZ, 18).rotation.x = 0; // power button
+  if (closed) for (const z of back ? [depth - 0.03, -1.12 - back + 0.03] : [depth - 0.03]) box(g, wide, high, 0.05, c, midX, midY, z, look);
+}
+const caseLook = (p) => ({ rough: 0.45, metal: p.look > 1 ? 0.3 : 0.05 });
+export function drawCase(g, p, closed) {
+  if (p.shape) return drawSlim(g, p, closed);
+  const { top, bottom, front, depth, wide, high, midX, midY, holes } = layout(p); const deep = depth + 1.12; const midZ = (depth - 1.12) / 2 - 0.02;
+  const c = p.color; const look = caseLook(p); const steel = p.look === 1 ? METAL : { rough: 0.6, metal: 0.4 }; const inner = p.look === 1 ? 0x9aa4ab : new THREE.Color(c).multiplyScalar(0.62).getHex();
+  box(g, wide, high, 0.06, inner, midX, midY, -1.12, steel);
+  for (const [id, [x, y]] of Object.entries(holes)) if (id !== 'corner' || !p.plainBack) box(g, id === 'corner' ? 0.6 : 0.3, id === 'corner' ? 0.3 : 0.75, 0.02, 0x0b0d0e, x, y, -1.085, { rough: 1, round: 0.01 }); // cable holes
+  for (const y of [top + 0.02, bottom - 0.02]) box(g, wide + 0.06, 0.1, deep + 0.02, c, midX, y, midZ, look);
+  box(g, 0.08, high, deep - 0.02, inner, -2.55, midY, midZ, steel); for (let i = 0; i < 6; i++) box(g, 0.02, 0.06, 0.9, 0x0b0d0e, -2.5, -0.5 - i * 0.16, 0.1, plain); for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.9, 0x0b0d0e, -2.5, 1.9 - i * 0.14, 0.35, plain);
+  for (let i = 0; -2 + i * 0.32 < front - 0.9; i++) box(g, 0.1, 0.02, 1.1, 0x0b0d0e, -2 + i * 0.32, top + 0.06, 0, plain); // vents on top
+  drawFront(g, p, { front, midY, high }, deep, midZ);
   for (const x of [-2, front - 0.55]) box(g, 0.6, 0.16, 1.9, 0x1c2125, x, bottom - 0.14, 0, { rough: 0.9 });
   disc(g, 0.09, 0.05, 0xf4f6f7, front - 0.35, top + 0.08, 0.6, 18).rotation.x = 0; // power button
   if (p.handle) { for (const x of [-1.7, front - 0.95]) box(g, 0.12, 0.42, 0.3, c, x, top + 0.26, 0, look); box(g, front + 0.87, 0.12, 0.34, 0xe2683c, (front - 2.65) / 2, top + 0.5, 0, { rough: 0.8, round: 0.05 }); }
   if (closed) box(g, wide, high, 0.06, c, midX, midY, depth - 0.03, look);
 }
-export function drawPanel(g, p) {
+// A sandwich opens on both sides at once.
+export function drawPanel(whole, p) { drawSheet(whole, p); const { back, depth } = layout(p); if (back) { const g = new THREE.Group(); g.position.z = -(depth + 1.12 + back); g.rotation.y = Math.PI; whole.add(g); drawSheet(g, p); } }
+function drawSheet(g, p) {
   const { wide, high } = layout(p);
   box(g, wide - 0.38, high - 0.35, 0.04, 0xbfe3ea, 0, 0, 0, { transparent: true, opacity: 0.1, rough: 0.05, depthWrite: false }).castShadow = false;
   // A black sheet that only adds light gives the glass its reflections back.
@@ -479,7 +502,7 @@ export function model(slot, id, at, plan = ANY, kb = null) {
   const p = PARTS[id];
   if (p?.type === 'keyboard') return keyboardModel(kb || p.kb);
   if (slot === 'case') return cast(`case ${id}`, (g) => drawCase(g, p));
-  if (slot === 'shelf') return cast(`shelf ${id}`, (g) => { const L = layout(p); const c = new THREE.Group(); c.position.set(-L.midX, -2.65 - L.bottom, 0); g.add(c); drawCase(c, p, true); }); // small ones stand on their feet too
+  if (slot === 'shelf') return cast(`shelf ${id}`, (g) => { const L = layout(p); const c = new THREE.Group(); c.position.set(-L.midX, -2.65 - L.bottom, -L.midZ); g.add(c); drawCase(c, p, true); }); // small ones stand on their feet too
   if (slot === 'panel') return cast(`panel ${id}`, (g) => drawPanel(g, p));
   return cast(`${id} ${at || ''} ${p.type === 'fan' || p.type === 'strip' ? slot : ''} ${p.rad || p.type === 'strip' ? plan.key : ''}`, (g) => (p.type === 'cooler' ? DRAW.cooler(g, p, id, at, plan) : DRAW[p.type](g, { ...p, id }, id, slot, plan)));
 }
@@ -488,10 +511,11 @@ export function drawItem(g, id) { g.add(id === 'panel' ? model('panel', 'crate')
 
 // ---------- Cables and tubes ----------
 
-const cardEnd = (pc) => { const p = PARTS[pc.parts.gpu?.id]; const [x, y, z] = layoutOf(pc).slots.gpu.at; return p ? V(x + mm(p.length) * 0.62 + (p.water ? 0.5 : 0), y - 0.09, z + mm(p.high)) : V(0, 0, 0); };
+const cardEnd = (pc) => { const p = PARTS[pc.parts.gpu?.id]; const { at, rot = [0, 0, 0] } = layoutOf(pc).slots.gpu; return p ? V(mm(p.length) * 0.62 + (p.water ? 0.5 : 0), -0.09, mm(p.high)).applyEuler(new THREE.Euler(...rot)).add(V(...at)) : V(0, 0, 0); };
 const cooler = (pc) => PARTS[pc.parts.cooler?.id];
 export function cablePath(pc, id) {
   const L = layoutOf(pc); const [cx, cy] = L.slots.cooler.at;
+  if (id !== 'fan' && L.slim) return slimPath(L, id, routeOf(pc, id), cardEnd(pc));
   if (id !== 'fan') {
     const card = cardEnd(pc); const from = routeOf(pc, id); const end = { main: V(...L.plugs.main, -0.72), cpu: V(-1.78, 1.9, -0.72), gpu: card }[id];
     const out = L.psuRight + 0.16; const floor = L.slots.psu.at[1]; const right = L.holes.upper[0] + 0.33; // just past the power supply, and past the holes
@@ -508,6 +532,27 @@ export function cablePath(pc, id) {
   }
   const at = pc.parts.cooler?.at;
   return [at ? V(cx + 0.33, cy + 0.35, -0.45) : V(cx + 0.43, cy + 0.5, 0), V(cx + 0.48, cy + 0.75, -0.4), V(cx + 0.37, cy + 0.86, -0.72)];
+}
+// In the slim cases the power supply stands next to the board. In a sandwich, the card's cable goes on through the wall, or round the end of it.
+function slimPath(L, id, from, card) {
+  const start = { main: V(0.18, 1.35, -0.5), cpu: V(0.18, 1.75, -0.45), gpu: V(0.5, 0.48, -0.55) }[id]; const end = { main: V(...L.plugs.main, -0.72), cpu: V(-1.78, 1.9, -0.72), gpu: card }[id];
+  const hole = L.holes[from]; const far = L.back && id === 'gpu';
+  if (far) return from === 'loose' ? [start, V(1.2, 0.34, -0.5), V(1.5, 0.3, -0.8), V(1.5, 0.3, -1.4), V(Math.min(1.2, card.x + 0.6), card.y - 0.16, card.z - 0.3), end] : [start, V(hole[0] + 0.25, hole[1], -0.75), V(...hole, -1.1), V(hole[0], hole[1] - 0.05, -1.4), V(card.x + 0.3, Math.min(card.y - 0.1, hole[1]), card.z - 0.25), end];
+  const way = {
+    main: { loose: [V(0, 1.4, -0.2), V(-0.35, 1.25, -0.35)], upper: [V(-0.4, 1.3, -0.75)], lower: [V(-0.28, 0.8, -0.6), V(-0.45, 1.05, -0.5)], corner: [V(-1.2, 2.1, -0.55), V(-0.72, 1.7, -0.42)] },
+    cpu: { loose: [V(-0.2, 2.1, -0.2), V(-1.2, 2.15, -0.3)], upper: [V(-0.35, 1.85, -0.7), V(-0.95, 2.12, -0.5)], lower: [V(-0.28, 0.95, -0.45), V(-0.38, 1.95, -0.35), V(-1.1, 2.13, -0.4)], corner: [V(-1.77, 2.08, -0.85)] },
+    gpu: { loose: [V(0.35, 0.25, -0.15), V(card.x + 0.35, card.y + 0.3, -0.25)], upper: [V(0, 1.05, -0.45), V(0.05, 0.4, -0.35), V(card.x + 0.3, card.y + 0.28, -0.45)], lower: [V(-0.12, 0.3, -0.7), V(card.x + 0.2, card.y + 0.22, -0.7)], corner: [V(-0.6, 2.1, -0.4), V(0.02, 1.2, -0.25), V(card.x + 0.35, card.y + 0.3, -0.35)] },
+  }[id][from];
+  return [hole ? V(...hole, -1.05) : start, ...way, end];
+}
+// The flat cable between a board and a card that hangs somewhere else. Where it has come loose, its end sticks out.
+export function riser(parent, L, tight, color = 0x15181b) {
+  const [x, y, z] = L.riser; const base = L.slots.gpu.at[1];
+  const line = L.sandwich ? [[0.14, -1.0], [0.1, -1.16], [base - 0.05, -1.16], ...(tight ? [[base + 0.05, -1.2]] : [[y, -1.3], [y, z]])] : [...(tight ? [[0.12, -0.86], [0.04, -0.98]] : [[y, z], [y, -0.7], [-0.02, -1.03]]), [base - 0.05, -1.05], [base - 0.06, -0.99]];
+  const g = new THREE.Group(); parent.add(g); const ends = [];
+  for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; const dy = b[0] - a[0]; const dz = b[1] - a[1]; const m = box(g, 0.92, 0.025, Math.hypot(dy, dz) + 0.02, color, x, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { rough: 0.75, round: 0 }); m.rotation.x = -Math.atan2(dy, dz); }
+  if (!tight) ends.push(box(g, 1, 0.09, 0.16, 0x2f6fb0, x, y, z, { rough: 0.5 }));
+  return ends[0];
 }
 const near = (v, dx, dy, dz) => V(v.x + dx, v.y + dy, v.z + dz);
 // Hard tubes run straight and turn in short curves, as real bent ones do.
