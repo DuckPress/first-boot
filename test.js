@@ -172,6 +172,7 @@ for (const type of ['build', 'replace']) {
   assert.deepEqual([R.deliveryPrice(full, 'slow'), R.deliveryPrice(full, 'fast'), R.deliveryPrice(plain, 'slow'), R.deliveryPrice(plain, 'fast')], [0, 20, 10, 40]);
   assert(R.sellPrice(full, { id: 'tiger90' }) < R.partPrice(full, 'tiger90'), 'buying and selling back makes money');
   const pc = R.randomPc(9, rng); assert(R.resale(full, pc) > R.resale(plain, pc)); assert.equal(R.faultCount(pc), 0);
+  pc.paste = false; const dry = R.boot(pc); pc.paste = true; delete pc.cables.fan; const still = R.boot(pc); assert.deepEqual([dry.light, still.light], ['heat', 'heat']); assert.notEqual(dry.text, still.text, 'paste seems to do nothing while the cooler is unplugged'); pc.cables.fan = true; assert(R.boot(pc).ok);
   delete pc.cables.main; pc.parts.gpu.broken = true; pc.paste = false; assert.equal(R.faultCount(pc), 3); assert.equal(R.faultCount(R.emptyPc()), 7);
   const pay = {}; for (const [k, state] of Object.entries({ plain, full })) {
     const job = R.makeJob(state, 'virus', seeded(5)); state.inbox.push(job); R.accept(state, job.id); assert.equal(job.due - state.day, k === 'full' ? 3 : 2);

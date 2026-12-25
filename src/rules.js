@@ -204,7 +204,9 @@ export function boot(pc) {
   if (cooler?.rad && pc.parts.cooler.at === 'low') return stop('heat', 'You hear gurgling, like a drain. The processor climbs past 105 °C and everything switches off.');
   if (cooler?.loop && pc.coolant.murky) return stop('heat', 'It warms up slowly, minute by minute, until the processor passes 105 °C. The coolant looks like pond water.');
   if (cooler?.loop && (pc.coolant.level < FULL || neededCables(pc).some((c) => CABLES[c].tube && !pc.cables[c]))) return stop('heat', 'The pump whines, dry. The processor passes 105 °C and everything switches off.');
-  if (bad('cooler') || !pc.paste || !pc.cables.fan || temperature(pc) > 100) return stop('heat', 'A picture appears. A minute later the processor passes 105 °C and everything switches off.');
+  // Taking the cooler off to add paste unplugs it too. In the same words as missing paste, it would seem that the paste had done nothing.
+  if (cooler && (pc.parts.cooler.broken || !pc.cables.fan)) return stop('heat', 'A picture appears, but nothing turns on the cooler. A minute later the processor passes 105 °C and everything switches off.');
+  if (!cooler || !pc.paste || temperature(pc) > 100) return stop('heat', 'A picture appears. A minute later the processor passes 105 °C and everything switches off.');
   if (load(pc) > part(pc, 'psu').watts) return stop('trip', 'It starts, a game begins to load, and the whole PC cuts out.');
   return { ok: true, light: 'ok', text: '' };
 }
