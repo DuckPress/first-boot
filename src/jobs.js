@@ -408,7 +408,7 @@ export const openJobs = (state) => JOB_TYPES.filter((t) => JOBS[t].level <= leve
 const CAN_RUSH = ['virus', 'dust', 'tuneup', 'diagnose', 'replace'];
 
 function chooseCustomer(state, type, rng) {
-  const around = [...state.inbox, ...state.jobs, ...state.pickups, ...state.callers.map((c) => c.job)].map((j) => j.name);
+  const around = [...state.inbox, ...state.jobs, ...state.pickups, ...state.callers.map((c) => c.job), ...(state.later || []).map((c) => c.job)].map((j) => j.name);
   const regulars = Object.keys(REGULARS).filter((n) => REGULARS[n].likes.includes(type) && !around.includes(n) && (state.regulars[n]?.bad || 0) < 2);
   if (regulars.length && rng() < 0.4) return pick(regulars, rng);
   return pick(NAMES.filter((n) => !around.includes(n)), rng);

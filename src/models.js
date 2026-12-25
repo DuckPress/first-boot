@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PARTS, sizeOf } from './parts.js';
 import { routeOf } from './cables.js';
 import { layout, layoutOf } from './layout.js';
+import { detour } from './detour.js';
 import { keyboardModel, drawMouse, drawHeadset } from './deskware.js';
 import { texture, scaleUv } from './textures.js';
 import { Surface, relief, EVEN } from './surfaces.js';
@@ -478,7 +479,7 @@ export function drawCase(g, p, closed) {
   for (const [id, [x, y]] of Object.entries(holes)) if (id !== 'corner' || !p.plainBack) box(g, id === 'corner' ? 0.6 : 0.3, id === 'corner' ? 0.3 : 0.75, 0.02, 0x0b0d0e, x, y, -1.085, { rough: 1, round: 0.01 }); // cable holes
   for (const y of [top + 0.02, bottom - 0.02]) box(g, wide + 0.06, 0.1, deep + 0.02, c, midX, y, midZ, look);
   box(g, 0.08, high, deep - 0.02, inner, -2.55, midY, midZ, steel); for (let i = 0; i < 6; i++) box(g, 0.02, 0.06, 0.9, 0x0b0d0e, -2.5, -0.5 - i * 0.16, 0.1, plain); for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.9, 0x0b0d0e, -2.5, 1.9 - i * 0.14, 0.35, plain);
-  for (let i = 0; -2 + i * 0.32 < front - 0.9; i++) box(g, 0.1, 0.02, 1.1, 0x0b0d0e, -2 + i * 0.32, top + 0.06, 0, plain); // vents on top
+  for (let i = 0; -2 + i * 0.32 < front - 0.9; i++) box(g, 0.1, 0.02, 1.1, 0x0b0d0e, -2 + i * 0.32, top + 0.07, 0, plain); // vents on top, standing just proud of the lid
   drawFront(g, p, { front, midY, high }, deep, midZ);
   for (const x of [-2, front - 0.55]) box(g, 0.6, 0.16, 1.9, 0x1c2125, x, bottom - 0.14, 0, { rough: 0.9 });
   disc(g, 0.09, 0.05, 0xf4f6f7, front - 0.35, top + 0.08, 0.6, 18).rotation.x = 0; // power button
@@ -513,7 +514,30 @@ export function drawItem(g, id) { g.add(id === 'panel' ? model('panel', 'crate')
 
 const cardEnd = (pc) => { const p = PARTS[pc.parts.gpu?.id]; const { at, rot = [0, 0, 0] } = layoutOf(pc).slots.gpu; return p ? V(mm(p.length) * 0.62 + (p.water ? 0.5 : 0), -0.09, mm(p.high)).applyEuler(new THREE.Euler(...rot)).add(V(...at)) : V(0, 0, 0); };
 const cooler = (pc) => PARTS[pc.parts.cooler?.id];
+// What a power cable has to go round. A liquid cooler sprawls over the whole case, so only its pump, radiator and tank count.
+const IN_THE_WAY = ['board', 'psu', 'gpu', 'cooler', 'ram1', 'ram2', 'ssd', 'hub', 'fan1', 'fan2', 'fan3', 'strip1', 'strip2', 'strip3'];
+function obstacles(pc, L) {
+  return IN_THE_WAY.filter((s) => pc.parts[s]).flatMap((s) => {
+    const { id, at } = pc.parts[s]; const p = PARTS[id]; const place = L.slots[s]; const [x, y, z] = place.at;
+    const around = (cx, cy, cz, w, h, d) => ({ min: [cx - w / 2, cy - h / 2, cz - d / 2], max: [cx + w / 2, cy + h / 2, cz + d / 2] });
+    if (p.rad && s === 'cooler') { const r = radiatorBox(p.rad, at, L); return [around(x, y, z + mm(p.height) / 2, 0.94, 0.94, mm(p.height)), around(r.x, r.y, r.z, ...r.size), ...(p.loop ? [around(TANK.x, TANK.y - 0.2, TANK.z, 0.88, 1.8, 0.88)] : [])]; }
+    const g = model(s, id, at, L); g.position.set(x, y, z); if (place.rot) g.rotation.set(...place.rot); g.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(g); return [{ min: b.min.toArray(), max: b.max.toArray() }];
+  });
+}
+// The way a power cable runs: the way it would like to go, led round the parts. Kept, because each is asked for several times.
+const runs = new Map();
 export function cablePath(pc, id) {
+  if (id === 'fan') return wishedPath(pc, id);
+  const key = [id, routeOf(pc, id), layoutOf(pc).key, ...['case', ...IN_THE_WAY].map((s) => `${pc.parts[s]?.id} ${pc.parts[s]?.at}`)].join();
+  if (!runs.has(key)) {
+    if (runs.size > 90) runs.clear();
+    const L = layoutOf(pc); const room = { min: [-2.42, L.bottom + 0.12, -1.12 - L.back], max: [L.front - 0.08, L.top - 0.1, L.depth - 0.1] };
+    runs.set(key, detour(wishedPath(pc, id).map((v) => v.toArray()), obstacles(pc, L), room).map((v) => V(...v)));
+  }
+  return runs.get(key);
+}
+function wishedPath(pc, id) {
   const L = layoutOf(pc); const [cx, cy] = L.slots.cooler.at;
   if (id !== 'fan' && L.slim) return slimPath(L, id, routeOf(pc, id), cardEnd(pc));
   if (id !== 'fan') {
@@ -541,7 +565,7 @@ function slimPath(L, id, from, card) {
   const way = {
     main: { loose: [V(0, 1.4, -0.2), V(-0.35, 1.25, -0.35)], upper: [V(-0.4, 1.3, -0.75)], lower: [V(-0.28, 0.8, -0.6), V(-0.45, 1.05, -0.5)], corner: [V(-1.2, 2.1, -0.55), V(-0.72, 1.7, -0.42)] },
     cpu: { loose: [V(-0.2, 2.1, -0.2), V(-1.2, 2.15, -0.3)], upper: [V(-0.35, 1.85, -0.7), V(-0.95, 2.12, -0.5)], lower: [V(-0.28, 0.95, -0.45), V(-0.38, 1.95, -0.35), V(-1.1, 2.13, -0.4)], corner: [V(-1.77, 2.08, -0.85)] },
-    gpu: { loose: [V(0.35, 0.25, -0.15), V(card.x + 0.35, card.y + 0.3, -0.25)], upper: [V(0, 1.05, -0.45), V(0.05, 0.4, -0.35), V(card.x + 0.3, card.y + 0.28, -0.45)], lower: [V(-0.12, 0.3, -0.7), V(card.x + 0.2, card.y + 0.22, -0.7)], corner: [V(-0.6, 2.1, -0.4), V(0.02, 1.2, -0.25), V(card.x + 0.35, card.y + 0.3, -0.35)] },
+    gpu: { loose: [V(0.35, 0.25, -0.15), V(card.x + 0.35, card.y + 0.3, -0.25)], upper: [V(0, 1.05, -0.45), V(0.05, 0.4, -0.35), V(card.x + 0.3, card.y + 0.28, -0.45)], lower: [V(-0.12, 0.3, -0.7), V(card.x + 0.2, card.y + 0.22, -0.7)], corner: [V(-0.6, 2.1, -0.4), V(0.06, 1.75, -0.25), V(0.1, 1.2, -0.2), V(card.x + 0.35, card.y + 0.3, -0.35)] },
   }[id][from];
   return [hole ? V(...hole, -1.05) : start, ...way, end];
 }

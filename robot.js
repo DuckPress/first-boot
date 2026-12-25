@@ -17,11 +17,13 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
     did(t.kind);
     return R.act(state, pc, t, held);
   };
+  const unpack = () => { for (const { id } of [...state.boxes]) { did('box'); R.openBox(state, id); } };
   if (job.goals.desk || job.goals.keys) { // nothing to open, only things to put on the mat
     if (job.goals.keys) { assert.equal(R.buildKeyboard(state, job.best), ''); did('keys'); go('install', state.items.at(-1), (t) => t.slot === 'keyboard'); }
-    else { did('order', 1); assert.equal(R.buy(state, Object.values(plan), 'fast'), ''); for (const [slot, id] of Object.entries(plan)) go('install', state.items.find((i) => i.id === id && !i.used && !i.keep), (t) => t.slot === slot); }
+    else { did('order', 1); assert.equal(R.buy(state, Object.values(plan), 'fast'), ''); unpack(); for (const [slot, id] of Object.entries(plan)) go('install', state.items.find((i) => i.id === id && !i.used && !i.keep), (t) => t.slot === slot); }
     const undone = R.checklist(job).filter((c) => !c.ok); assert(!undone.length, `${job.type}: ${undone.map((c) => c.text)}`); return;
   }
+  if (kit) unpack();
   const all = (mode, kind) => { while (look(mode, null, (t) => t.kind === kind)) go(mode, null, (t) => t.kind === kind); };
   const take = (slot) => {
     const above = R.SLOT_IDS.filter((s) => R.SLOTS[s].needs === slot && pc.parts[s]).flatMap(take);
@@ -53,7 +55,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   if (wanted.length) {
     const ids = Object.fromEntries(wanted.map((s) => [s, plan[s] || pc.parts[s].id]));
     did('order', wanted.length);
-    assert.equal(R.buy(state, Object.values(ids), 'fast'), '');
+    assert.equal(R.buy(state, Object.values(ids), 'fast'), ''); unpack();
     for (const s of wanted) if (pc.parts[s]) for (const u of take(s)) out[u.slot] = u.item;
     for (const s of R.SLOT_IDS) {
       if (ids[s]) fit(s, state.items.find((i) => i.id === ids[s] && !i.used && !i.broken && !i.keep));

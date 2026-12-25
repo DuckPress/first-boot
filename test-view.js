@@ -57,16 +57,36 @@ function reachable(t) {
 }
 { // People come in, wait, react and leave, and take their PC only when they should.
   const { createVisitors } = await import('./src/visitor.js'); const { NAMES, REGULARS } = await import('./src/people.js');
-  let door = false; const people = createVisitors(new THREE.Scene(), { still: false, onDoor(o) { door = o; }, onMove() {} });
+  let door = false; let hellos = 0; const people = createVisitors(new THREE.Scene(), { still: false, onDoor(o) { door = o; }, onMove() {}, onEnter() { hellos++; } });
   const wait = (s) => { let opened = false; for (let i = 0; i < s * 30; i++) { people.update(1 / 30, new THREE.Vector3(0, 2, 5)); opened ||= door; } return opened; };
   for (const name of ['R.', ...Object.keys(REGULARS), ...NAMES.slice(0, 12)]) {
-    people.set({ key: `in${name}`, name, box: 'gust', bringing: true }); assert(!people.ready()); assert(wait(6), 'nobody opened the door'); assert(people.ready(), `${name} never reached the counter`); assert(!door, 'the door was left open');
-    people.talk(1); people.takesPc(false); people.set(null); assert(wait(7)); assert.equal(people.group.children.length, 0, `${name} left something behind`);
-    people.set({ key: `out${name}`, name, box: 'gust', bringing: false }); assert.equal(people.group.children.length, 2); wait(6); people.react('happy'); wait(1); people.set(null); wait(8); assert.equal(people.group.children.length, 0);
+    people.set({ key: `in${name}`, name, box: 'gust', bringing: true }); assert(!people.ready()); hellos = 0; assert(!wait(1.5), 'the door opens before they have come up the street'); assert(wait(6), 'nobody opened the door'); assert.equal(hellos, 1, `${name} was greeted ${hellos} times`); assert(people.ready(), `${name} never reached the counter`); assert(!door, 'the door was left open');
+    people.talk(1); people.takesPc(false); people.set(null); assert(wait(9)); assert.equal(people.group.children.length, 0, `${name} left something behind`);
+    people.set({ key: `out${name}`, name, box: 'gust', bringing: false }); assert.equal(people.group.children.length, 2); wait(6); people.react('happy'); wait(1); people.set(null); wait(10); assert.equal(people.group.children.length, 0);
   }
-  people.set({ key: 'a', name: 'Kofi', box: 'gust', bringing: true }); wait(1); people.set({ key: 'b', name: 'Mei', box: 'crate', bringing: false }, true); wait(6); assert(people.ready()); people.set(null, true); assert.equal(people.group.children.length, 0);
+  people.set({ key: 'a', name: 'Kofi', box: 'gust', bringing: true }); wait(1); people.set({ key: 'b', name: 'Mei', box: 'crate', bringing: false }, true); wait(8); assert(people.ready()); people.set(null, true); assert.equal(people.group.children.length, 0);
 }
 
+{ // The street: a few large shapes, lit windows only after dark, and nothing out there that the mouse can hit. The way out is a real hole in the wall.
+  const { createRoom, FLOOR } = await import('./src/room.js'); const { createStreet } = await import('./src/street.js'); const out = new THREE.Scene(); const street = createStreet(out, { floor: FLOOR, wall: 17, window: 6, door: 7.5 }); const shapes = []; out.traverse((o) => { if (o.isMesh) shapes.push(o); });
+  assert(shapes.length <= 8, `${shapes.length} shapes in the street`); for (const { geometry: { attributes: { color, position } } } of shapes) { assert(position.array.every(Number.isFinite)); if (color) assert(color.array.every((c) => c >= 0 && c < 1.4), 'a colour out of range'); }
+  const lights = shapes.find((m) => m.material.blending === THREE.AdditiveBlending).material.color; const sky = { sun: new THREE.Color(1, 1, 1), over: new THREE.Color(0.4, 0.6, 0.8), wet: false, level: 1 };
+  street.set({ ...sky, light: 1 }); assert.equal(lights.r, 0, 'the lamps burn by day'); street.set({ ...sky, light: 0.12 }); assert(lights.r > 0.6, 'the street is dark at night'); assert.equal(new THREE.Raycaster(new THREE.Vector3(0, 2, 6), new THREE.Vector3(-1, 0, 0)).intersectObject(out, true).length, 0);
+  const shop = new THREE.Scene(); const room = createRoom(shop); shop.updateMatrixWorld(true); const wallAt = (z, y) => new THREE.Raycaster(new THREE.Vector3(10, FLOOR + y, z), new THREE.Vector3(1, 0, 0)).intersectObject(room.looks, true).length; assert.equal(wallAt(7.5, 5), 0, 'the door opens on a wall'); for (const [z, y] of [[4, 5], [11, 5], [7.5, 12]]) assert(wallAt(z, y), 'there is a hole beside the door');
+}
+{ // Everybody has a whole body: no colour is missing, both hands go where they are told, the feet stay on the floor, and the mouse can find them.
+  const { createPerson } = await import('./src/person.js'); const { NAMES, REGULARS } = await import('./src/people.js'); const at = new THREE.Vector3();
+  const worn = new Set(); const { PLAN } = await import('./src/bodies.js');
+  for (const name of ['R.', ...Object.keys(REGULARS), ...NAMES.slice(0, 40)]) {
+    const p = createPerson(name); worn.add(p.kind); const world = new THREE.Scene(); world.add(p.g); p.g.position.set(3, 0, 2); p.g.rotation.y = 1; const mesh = p.g.getObjectByProperty('isSkinnedMesh', true); const bone = (n) => mesh.skeleton.bones.find((b) => b.name === n);
+    assert(mesh.geometry.attributes.color.array.every((c) => c >= 0 && c <= 1), `${name} has a hole in their clothes`); assert.equal(p.brows.length, 2);
+    for (let t = 0; t < 1.7; t += 0.1) { p.stand(t, t, 1); world.updateMatrixWorld(true); const low = Math.min(...['L', 'R'].map((s) => bone(`Foot${s}`).getWorldPosition(at).y)); assert(low > -0.2 && low < 1.1, `${name} leaves the floor: ${low}`); }
+    p.stand(0.3, 0, 0); world.updateMatrixWorld(true); for (const [side, s] of [['L', 1], ['R', -1]]) { const to = new THREE.Vector3(s * 1.36, 4.85, 1.2); p.reach(side, to, new THREE.Vector3(s, -0.7, -0.3), 1); const off = bone(`Wrist${side}`).getWorldPosition(at).distanceTo(p.g.localToWorld(to.clone())); assert(off < 0.45, `${name} cannot reach the PC: ${off.toFixed(2)}`); }
+    p.look(0.5, 0.1); p.speak(1, 0.5); p.g.traverse((o) => { for (const n of o.matrixWorld.elements) assert(Number.isFinite(n), `${name} fell apart`); });
+    assert(new THREE.Raycaster(new THREE.Vector3(3, 5, 12), new THREE.Vector3(0, 0, -1)).intersectObject(p.g, true).length, `${name} cannot be spoken to`); p.dispose();
+  }
+  assert.deepEqual([...worn].sort(), Object.keys(PLAN.bodies).sort(), 'a body that nobody wears');
+}
 { // The softer shadows are spliced into three.js, so an update of three.js must not quietly drop them.
   const { softenShadows } = await import('./src/effects.js'); const { Surface } = await import('./src/surfaces.js');
   softenShadows(); const { shadowmap_pars_fragment: shadows, lights_fragment_begin: lights } = THREE.ShaderChunk;
@@ -74,6 +94,21 @@ function reachable(t) {
   // Parts that are lit up to be clicked are copies, and must keep the same worn surface.
   const copy = new Surface({ roughness: 0.3 }).clone(); assert(copy instanceof Surface); const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; copy.onBeforeCompile(shader);
   assert(shader.vertexShader.includes('vSpot = position') && shader.fragmentShader.includes('float smear'), 'surfaces are evenly shiny again');
+}
+
+{ // A cable goes round what is in its way, keeps its two ends, and stays in the room it has.
+  const { detour } = await import('./src/detour.js'); const box = { min: [-1, -1, -1], max: [1, 1, 1] }; const room = { min: [-3, -3, -1.2], max: [3, 3, 3] }; const inside = (p) => p.every((v, i) => v > box.min[i] && v < box.max[i]);
+  const way = detour([[0, -2, 0], [0, 0, 0], [0, 2, 0]], [box], room); assert.deepEqual([way[0], way.at(-1)], [[0, -2, 0], [0, 2, 0]]); assert(!way.some(inside), 'it goes straight through'); assert(way.every((p) => p[2] > -1.2), 'it squeezes in behind');
+  const plug = detour([[0, -2, 0], [0, 0, 0.9]], [box], room); assert.deepEqual(plug.at(-1), [0, 0, 0.9]); assert.equal(plug.filter(inside).length, 1, 'a plug is reached from the nearest side');
+  const free = detour([[2, -2, 0], [2, 0, 0], [2, 2, 0]], [box], room); assert(free.every((p) => Math.abs(p[0] - 2) < 1e-9), 'a cable with nothing in its way was moved');
+}
+{ // Drawing a PC again must not let go of its materials: the graphics card would build their shaders again, and every click would freeze the game.
+  const v = createPcView(new THREE.Scene()); const pc = R.randomPc(5, seeded(3)); v.set(pc, R.targets(pc, 'remove')); let gone = 0; v.group.traverse((o) => o.material?.addEventListener('dispose', () => { gone++; }));
+  const shapes = () => { const list = new Set(); v.group.traverse((o) => { if (o.isMesh && o.visible) list.add(o.geometry); }); return list; }; v.set(pc, R.targets(pc, 'cable')); assert.equal(gone, 0, 'materials were thrown away'); const first = shapes(); v.set(pc, R.targets(pc, 'cable')); const fresh = [...shapes()].filter((g) => !first.has(g)).length; assert(fresh < 6, `${fresh} shapes were made anew for a PC that had not changed`);
+}
+{ // The vents stand proud of the lid. At the same height the two flicker through each other.
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) { const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js'); const g = model('case', id); g.updateMatrixWorld(true); const { top, midX, midZ } = layout(PARTS[id]);
+    const down = (x) => new THREE.Raycaster(new THREE.Vector3(x, top + 2, midZ), new THREE.Vector3(0, -1, 0)).intersectObject(g, true).find((h) => h.point.y < top + 0.2)?.point.y; const heights = Array.from({ length: 60 }, (_, i) => down(midX - 0.9 + i * 0.02)).filter(Boolean); assert(Math.max(...heights) - Math.min(...heights) > 0.005, `the vents of ${id} are level with its lid`); }
 }
 
 const seen = new Set(); const kinds = new Set();
@@ -149,17 +184,23 @@ for (const [id, p] of Object.entries(PARTS)) {
 }
 // Smaller cases: PCs of every kind are taken apart and rebuilt in each, and nothing sticks out through a wall or into the power supply.
 if (only !== 'parts') {
-  const { layoutOf } = await import('./src/layout.js'); const sticks = {}; let looked = 0;
+  const { layoutOf } = await import('./src/layout.js'); const { ROUTED, holesOf } = await import('./src/cables.js'); const sticks = {}; let looked = 0; let wires = 0; let crossed = 0;
   for (const box of Object.keys(PARTS).filter((id) => PARTS[id].type === 'case')) for (let i = 0, made = 0; i < 4000 && made < 14; i++) {
     const pc = R.randomPc(1 + (i % 10), rng); const small = PARTS[box].small || i % 2; const next = pc.parts.case.id === box ? pc : R.withParts(pc, { case: box, ...(small && PARTS[box].size === 'ITX' ? { psu: ['brick450s', 'hush650s', 'brick850s'][i % 3] } : {}), ...(PARTS[box].size === 'ITX' ? { board: PARTS[pc.parts.cpu.id].socket === 'E1' ? 'slatei' : ['flinti', 'veili'][i % 2], fan1: i % 3 ? 'whiff' : null, fan2: null, fan3: i % 3 || !PARTS[box].places.includes('fan3') ? null : 'whiff', strip1: 'glowline', strip2: 'glowline', strip3: 'glowline', hub: 'hub' } : {}) });
     if (!next) continue; made++; if (made < 5) round(JSON.parse(JSON.stringify(next)), `${box} ${i}`);
     next.panel = { on: true, screws: [true, true] }; view.set(next); world.updateMatrixWorld(true); const L = layoutOf(next); const lift = view.group.position;
     const psu = new THREE.Box3().setFromObject(view.part('psu')).translate(lift.clone().negate());
+    // Whichever way a power cable runs, it goes round the parts. Its ends may touch what they are plugged into.
+    const solid = ['gpu', 'cooler', 'psu', 'ram1', 'ram2', 'fan1', 'fan2', 'fan3', 'hub', 'ssd'].flatMap((s) => { const list = []; view.part(s)?.traverse((o) => { if (o.isMesh) { o.userData.of = s; list.push(o); } }); return list; });
+    for (const c of ROUTED) if (next.cables[c]) for (const r of ['loose', ...holesOf(next)]) { wires++; const path = new THREE.CatmullRomCurve3(cablePath({ ...next, routes: { [c]: r } }, c)); const long = path.getLength(); const at = path.getSpacedPoints(60).map((v) => v.clone().add(lift));
+      if (at.some((v, k) => { if (!k) return false; const way = v.clone().sub(at[k - 1]); const far = way.length(); ray.set(at[k - 1], way.normalize()); ray.far = far; const [first, last] = [(k * long) / 60 < 0.25, long - (k * long) / 60 < 0.35]; return ray.intersectObjects(solid, false).some(({ object: { userData: { of } } }) => !(first && of === 'psu') && !(last && of === c)); })) crossed++; }
+    ray.far = Infinity;
     for (const slot of R.SLOT_IDS) { const g = view.part(slot); if (!g || slot === 'case' || R.DESK_SLOTS.includes(slot)) continue; looked++; const b = new THREE.Box3().setFromObject(g).translate(lift.clone().negate()); const p = PARTS[next.parts[slot].id];
       const out = Math.max(-2.62 - b.min.x, b.max.x - L.front - 0.02, L.bottom - 0.02 - b.min.y, b.max.y - L.top - 0.02, b.max.z - L.depth - 0.02); if (out > 0) sticks[`${p.name} out of ${PARTS[box].name}`] = out.toFixed(2);
       if (L.slim) { for (const s of ['gpu', 'cooler', 'ram1', 'hub']) { const o = s !== slot && view.part(s); if (!o || ['strip1', 'strip2', 'strip3', 'cooler', 'cpu', 'board', 'ssd', 'panel'].includes(slot) || (s === 'cooler' && slot.startsWith('ram'))) continue; const c = new THREE.Box3().setFromObject(o).translate(lift.clone().negate()).expandByScalar(-0.03); if (c.intersectsBox(b)) sticks[`${p.name} in the ${PARTS[next.parts[s].id].name}, ${PARTS[box].name}`] = 'meets'; } const behind = -1.12 - L.back - b.min.z; if (behind > 0.02) sticks[`${p.name} out of the back of ${PARTS[box].name}`] = behind.toFixed(2); }
       else if (slot === 'gpu' && !p.shape.startsWith('flag')) { const meet = psu.max.y - b.min.y; if (meet > 0.02 && b.min.x < psu.max.x) sticks[`${p.name} in the ${PARTS[next.parts.psu.id].name}, ${PARTS[box].name}`] = meet.toFixed(2); } }
   }
+  assert(crossed <= wires / 200, `${crossed} of ${wires} cables run through a part`);
   assert.deepEqual(sticks, {}, 'parts stick out'); assert(looked > 1500, `only ${looked} parts looked at`);
 }
 // What lies in front of the PC can be put down and taken away, with a case of any size behind it or none at all.

@@ -14,7 +14,7 @@ const PLAYERS = {
   average: { slow: 1.6, think: 35, slip: 0.22, wrong: 0.12, spare: 250 },
   new: { slow: 2.6, think: 85, slip: 0.4, wrong: 0.28, spare: 350 },
 };
-const SECONDS = { screw: 1.7, part: 2.4, slot: 2.6, cable: 1.9, tie: 2, dust: 1.1, paste: 2.4, fill: 2, drain: 2, solder: 4, tune: 45, keys: 60, pick: 1.8, route: 1.8, untie: 1.8 }; // the rescue rig moves the clock by itself
+const SECONDS = { screw: 1.7, part: 2.4, slot: 2.6, cable: 1.9, tie: 2, dust: 1.1, paste: 2.4, fill: 2, drain: 2, solder: 4, tune: 45, keys: 60, box: 5, pick: 1.8, route: 1.8, untie: 1.8 }; // the rescue rig moves the clock by itself
 const SKILLS = ['ear', 'charm', 'word', 'trade', 'eye', 'neat', 'patience', 'salvage', 'bulk', 'prep', 'restorer', 'stylist'];
 
 function game(kind, seed) {
@@ -37,6 +37,7 @@ function game(kind, seed) {
     }
   }
   function takeMail() {
+    R.bringMail(s);
     for (const m of s.mails) if (m.offer && !R.whyNotSign(s, m)) { spend(12); R.sign(s, m.id); log.signed++; }
     while (places() && s.inbox.length) {
       const worth = (j) => (j.pay - j.deposit + (j.contract ? s.contract.bonus / s.contract.total : 0) + (j.rush ? j.rush.extra : 0)) / (j.type === 'build' ? 3 : j.contract ? 1.5 : j.type === 'loop' ? 5 : 1.4);
@@ -90,8 +91,8 @@ function game(kind, seed) {
       if (now.length) { const j = now[0]; if (j.night) send(j); else work(j); continue; }
       const old = s.market.find((l) => places() && s.cash > l.price + who.spare + 200);
       if (old && s.jobs.length < R.maxJobs(s) - 1) { spend(15); R.buyUsed(s, old.id); ready.set(old.id, s.day); const own = s.jobs.find((j) => j.id === old.id); own.vague = true; own.due = null; continue; }
-      const next = s.callers[0]?.at ?? s.pickups[0]?.at; // nothing to do but wait for the door, or go home
-      if (next && next < R.CLOSE - 30) { gone += Math.max(1, next - s.time); s.time = Math.max(s.time + 1, next); continue; }
+      const next = Math.min(...[s.callers[0]?.at ?? s.pickups[0]?.at, places() ? s.later[0]?.at : undefined].filter((x) => x !== undefined), Infinity); // nothing to do but wait for the door, or go home
+      if (next < R.CLOSE - 30) { gone += Math.max(1, next - s.time); s.time = Math.max(s.time + 1, next); continue; }
       gone += R.CLOSE - s.time; break;
     }
     log.real += (Math.min(s.time, R.CLOSE + 60) - R.OPEN - gone * 0.75) / R.MINUTES_PER_SECOND + 25; // most people skip some of the waiting

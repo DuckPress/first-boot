@@ -45,12 +45,15 @@ const RAYS = `${PLACE}
   const int STEPS = 20;
   void main() {
     vec3 far = ( toWorld * vec4( place( vUv ), 1.0 ) ).xyz - eye;
-    if ( eye.x + far.x < wall ) far *= ( wall - eye.x ) / far.x; // the air outside the window is not dusty
+    // Someone who stands at the window looks out of it, and past the dust.
+    float dust = eye.x + far.x < wall - 0.5 ? mix( 0.22, 0.75, smoothstep( 4.0, 20.0, eye.x - wall ) ) : 1.0;
+    if ( eye.x + far.x < wall ) far *= ( wall - eye.x ) / far.x; // the air outside is not dusty
+    if ( eye.x + far.x > - wall ) far *= ( - wall - eye.x ) / far.x; // nor is it beyond the door, in the wall across
     float len = length( far ); vec3 way = far / len; len = min( len, 32.0 );
     float start = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); float lit = 0.0;
     for ( int i = 0; i < STEPS; i ++ ) { vec4 c = toSun * vec4( eye + way * len * ( float( i ) + start ) / float( STEPS ), 1.0 ); lit += textureLod( tSun, vec3( c.xy / c.w, c.z / c.w - 0.002 ), 0.0 ); }
     float toward = dot( way, sunWay ); // dust glows most when you look towards the light
-    gl_FragColor = vec4( vec3( min( 1.0, lit / float( STEPS ) * len * 0.05 * ( 0.6 + 0.5 * max( 0.0, toward ) ) ) ), 1.0 );
+    gl_FragColor = vec4( vec3( min( 1.0, lit / float( STEPS ) * len * 0.05 * ( 0.6 + 0.5 * max( 0.0, toward ) ) ) * dust ), 1.0 );
   }`;
 // Lamps and lit screens make their own light, so they are left alone.
 const APPLY = `

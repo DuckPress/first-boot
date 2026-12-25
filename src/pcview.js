@@ -11,8 +11,20 @@ import { BOARD_Z, bake, cast, finish, box, disc, mat, model, cablePath, tubePath
 
 const HIGHLIGHT = 0xffc83d;
 const RANK = { screw: 0, cable: 0, dust: 0, route: 0, pick: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
-// Copies of moulded parts share their shapes and materials, so only what belongs to this PC may go.
-export const free = (group) => group.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); if (!o.material?.userData.shared) o.material?.dispose(); });
+// Copies of moulded parts share their shapes, so only what belongs to this PC may go. Materials are left to the browser: they hold nothing
+// on the graphics card but a claim on their shader, and when the last claim goes, the next click has to wait for that shader to be built again.
+export const free = (group) => group.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); });
+// A PC is drawn again after every screw. Most of its small shapes come out just as they were, so those are kept: sending a hundred of them
+// to the graphics card once more took longer than drawing the whole shop.
+const kept = new Map();
+function keepShapes(group) {
+  group.traverse((o) => {
+    const g = o.geometry; const p = g?.parameters; if (!p || !o.visible || g.userData.shared || o.material.map) return;
+    const way = p.path && p.path.points; if (p.path && !way) return;
+    const key = `${g.type} ${JSON.stringify({ ...p, path: way && way.map((v) => v.toArray().map((n) => n.toFixed(4))) })}`; const old = kept.get(key);
+    if (old) { g.dispose(); o.geometry = old; } else if (kept.size < 700) { g.userData.shared = true; kept.set(key, g); }
+  });
+}
 const same = (a, b) => a && b && a.kind === b.kind && a.slot === b.slot && a.i === b.i;
 
 // `lit` lets glowing parts light up the case. It costs a real light, so only the PC on the bench has one.
@@ -146,7 +158,11 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       else strand(0.065, 0x15181b, { rough: 0.8 });
       const end = path.getPointAt(1);
       if (tube && !t) continue;
-      if (move) { const many = Math.ceil(path.getLength() / 0.25); for (let k = 0; k <= many; k++) { const at = path.getPointAt(((k + (many >> 1)) % (many + 1)) / many); addHit(move, at.x, at.y, at.z, 0.32, 0.32, 0.32); } } // a cable can be taken anywhere along its length
+      if (move) { // A cable can be taken anywhere along its length. The first spot is the one the keyboard uses, so it is the one furthest from the other cables.
+        const many = Math.ceil(path.getLength() / 0.25); const spots = Array.from({ length: many + 1 }, (_, k) => path.getPointAt(k / many)); const others = ROUTED.filter((o) => o !== id && pc.cables[o]).flatMap((o) => cablePath(pc, o));
+        const clear = (v, k) => Math.min(1, ...others.map((o) => Math.hypot(o.x - v.x, o.y - v.y))) - Math.abs(k / many - 0.5) * 0.3; const best = spots.reduce((b, v, k) => (clear(v, k) > clear(spots[b], b) ? k : b), 0);
+        for (const at of [spots[best], ...spots.filter((_, k) => k !== best)]) addHit(move, at.x, at.y, at.z, 0.32, 0.32, 0.32);
+      }
       const plug = box(pcGroup, id === 'main' ? 0.14 : 0.2, id === 'main' ? 0.55 : 0.14, 0.18, set ? set.color : cheap ? 0xe9e4d8 : 0x15181b, end.x, end.y, end.z);
       if (t) { glow(plug, t); addHit(t, end.x, end.y, end.z + 0.1, 0.6, 0.6, 0.6); }
     }
@@ -191,7 +207,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     }
     for (const t of targets) console.assert(hits.some((h) => same(h.userData.target, t)), `Nothing to click for: ${t.label}`);
     if (pc.on) pcGroup.traverse((o) => { if (o.name === 'rotor') fans.push(o); });
-    lightUp(pc); if (melt) bake(pcGroup, true); face(side);
+    lightUp(pc); if (melt) bake(pcGroup, true); else keepShapes(pcGroup); face(side);
   }
 
   // ---------- Coloured light ----------

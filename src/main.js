@@ -8,7 +8,7 @@ import { createScene } from './scene.js';
 import { saving } from './saving.js';
 import { SIGNS } from './icons.js';
 import { createSound } from './sound.js';
-import { SKINS } from './visitor.js';
+import { SKINS } from './person.js';
 import { FITTINGS } from './fittings.js';
 import { DAYS, SCHOOL } from './days.js';
 import { CONTRACTS } from './contracts.js';
@@ -101,12 +101,15 @@ const scene = createScene($('view'), {
   onAct: doTarget,
   onMiss(slot) { const why = job() && R.whyNotTouch(job().pc, ui.mode, slot); if (why) toast(why); },
   onHover: showTip,
-  onLook(place) { $('prompt').innerHTML = place && state ? `<kbd>E</kbd> ${placeName(place)}` : ''; $('cross').classList.toggle('on', !!place); },
+  // Once only: whoever switches high quality back on has made up their mind.
+  onSlow() { if (prefs.eased) return; prefs.eased = true; prefs.high = false; applyPrefs(); setTimeout(toast, 1500, 'High quality graphics are too slow here, so they are off now. You can switch them back on in Settings.'); },
+  onLook(place) { $('prompt').innerHTML = place && state ? (place.startsWith('box:') ? `Hold <kbd>E</kbd> to open the box from ${state.boxes.find((b) => `box:${b.id}` === place)?.shop}` : `<kbd>E</kbd> ${placeName(place)}`) : ''; $('cross').classList.toggle('on', !!place); },
   onGo(seen) {
     const place = onShelf(seen);
     if (place === 'far') toast('Too far away.');
     else if (place === 'computer') { if (R.powerOut(state)) toast('The screen is black. So is everything else.'); else go('computer'); }
-    else if (place === 'door') { if (state.free) leave(); else closeShop(); }
+    else if (place === 'door') { if (state.free) leave(); else goHome(); }
+    else if (place.startsWith('box:')) unpack(Number(place.slice(4)));
     else if (place === 'counter') { if (ui.guest && scene.guestReady()) talk(); else toast(ui.guest ? 'Give them a second.' : 'Nobody here at the moment.'); }
     else if (place === 'keys') keymat();
     else if (place.startsWith('note:')) readNote(place.slice(5));
@@ -117,9 +120,27 @@ const scene = createScene($('view'), {
     else toast('Nothing here yet.');
   },
   onPause: pause,
-  onFrame: tick,
+  onFrame(dt) { develop(); tick(dt); },
+  onEnter() { if (ui.hello && inShop()) { SOUNDS.bell(); toast(ui.hello); } ui.hello = ''; },
   onSound: (name) => SOUNDS[name](state?.fit.floor),
 });
+// Taking a picture of a part takes a moment, and a page can need a dozen. So a page gets empty frames first, and one is filled for every picture drawn.
+const EMPTY = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'/%3E"; const wanted = new Set();
+function photo(id) { if (scene.hasPhoto(id)) return scene.photo(id); wanted.add(id); return `${EMPTY}#${id}`; }
+function develop() {
+  for (const id of wanted) {
+    wanted.delete(id); const frames = document.querySelectorAll(`img[src$="#${id}"]`); if (!frames.length) continue; // that page has been closed
+    const src = scene.photo(id); for (const i of frames) i.src = src;
+    return;
+  }
+}
+// The box is open, so its parts are in the stock. This shows what was in it.
+function unpack(id) {
+  const box = R.openBox(state, id); if (!box) return;
+  render();
+  const kinds = [...new Set(box.parts)];
+  dialog(`<h2>${box.shop}</h2><p>${box.keep ? 'Everything in here has to end up in their PC.' : 'Fresh cardboard, and that smell.'}</p><div class="unpacked">${kinds.map((p) => { const n = box.parts.filter((x) => x === p).length; return `<figure><img src="${photo(p)}" alt=""><figcaption>${n > 1 ? `${n} × ` : ''}${PARTS[p].name}</figcaption></figure>`; }).join('')}</div>`, [['ok', 'Put it in stock']], 'box');
+}
 const owner = (j) => (j.type === 'free' ? R.nameOf(j) : j.type === 'flip' ? `The ${j.subject}` : `${j.name}'s PC`);
 // The second bench takes the first PC in the queue, and the shelf takes the rest.
 function waiting() {
@@ -149,7 +170,7 @@ function doTarget(t) {
   if (t.kind === 'part') scene.slide(t.slot, true);
   const out = R.act(state, pc, t, held);
   SOUNDS[t.kind]();
-  quiet();
+  if (!pc.on) quiet();
   if (t.kind === 'slot') {
     ui.held = null;
     // Memory and fans usually go in several at a time, so pick up the next matching one, but never one that is known to be faulty.
@@ -205,16 +226,17 @@ $('view').addEventListener('keydown', (e) => {
 $('view').addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') scene.stopHold(); });
 
 function draw() {
-  if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); scene.setRoom({ pcs: [], boxes: 0 }); hear(); return; }
+  if (state) for (const x of [...state.jobs, ...state.callers.map((c) => c.job), ...state.later.map((c) => c.job), ...state.inbox]) scene.prepare(x.pc); // so that nobody waits for them later
+  if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
   const j = job();
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
   scene.setPc(j?.pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus);
   scene.lookAtMat(!!(j?.goals.desk || j?.goals.keys));
   applyHands(); scene.setDeskKeys(state.desk || KB.OFFICE);
   scene.setHoldTime(R.owns(state, 'quick') ? 0.2 : 0.55);
-  const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id });
+  const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id, name: x.name });
   scene.dress(state.fit); scene.setRank(R.rankOf(state));
-  scene.setRoom({ keepsake: state.keepsake, dark: R.powerOut(state), pcs: rest.map(closed), spare: spare && closed(spare), boxes: state.orders.length, shown: state.display.map((d) => { d.pc.heat = 50; return d.pc; }) });
+  scene.setRoom({ keepsake: state.keepsake, dark: R.powerOut(state), pcs: rest.map(closed), spare: spare && closed(spare), boxes: state.boxes.map(({ id, shop }) => ({ id, shop })), shown: state.display.map((d) => { d.pc.heat = 50; return d.pc; }) });
   hear();
   const { held } = ui;
   if (ui.view !== 'bench') scene.setTool('none');
@@ -340,7 +362,9 @@ function styleHtml(j) {
   return `<div class="style"><b>${t.name}: ${s.total} of 100</b>${row('Colours', s.colours, 40)}${row('Lights', s.lights, 25)}${row('Tidiness', s.tidy, 20)}${row('Finish', s.finish, 15)}</div>`;
 }
 const wrongText = (n) => (n ? `You notice ${many(n, 'thing')} wrong.` : 'Nothing seems broken or unplugged.');
-const condition = (i) => (i.keep ? `Belongs to ${state.jobs.find((j) => j.id === i.keep)?.name}` : !i.used ? 'New' : R.owns(state, 'tester') ? (i.broken ? 'Used, faulty' : 'Used, works') : 'Used, untested');
+const whose = (i) => state.jobs.find((j) => j.id === R.ownerOf(i))?.name || '';
+const whoseTag = (i) => `<span class="whose ${whose(i) ? 'theirs' : ''}">${whose(i) || 'Yours'}</span>`;
+const condition = (i) => (i.keep ? 'Goes back to its owner' : !i.used ? 'New' : R.owns(state, 'tester') ? (i.broken ? 'Used, faulty' : 'Used, works') : 'Used, untested');
 const inRig = (i) => (R.reading(state, i) ? `In the rescue rig${state.relaxed ? '' : ` until ${R.clockText(i.until)}`}` : '');
 function trayHtml(pc) {
   if (pc.panel.on) return '<p class="soft">The side panel is on.</p>';
@@ -350,12 +374,14 @@ function trayHtml(pc) {
   if (pc.parts.cpu && !pc.parts.cooler && !pc.paste) html += row('paste', 'Grey tube', 'Thermal paste', ui.held === 'paste', '');
   if (R.canFill(pc)) for (const [k, name] of Object.entries(R.COOLANTS)) html += row(`coolant-${k}`, `${name} coolant`, `Squeeze ${pc.coolant.level} of ${R.FULL}`, ui.held?.coolant === k, '');
   if (R.hasFitting(state, 'keymat') && !pc.parts.keyboard && (state.free || job().goals.keys)) html += '<button class="gear" data-act="keymat" data-key="keymat">Open the keyboard mat</button>';
-  if (state.free) return html + partsHtml({ pc, type: ui.dept || nextType(pc), held: ui.held, photo: scene.photo });
-  const rows = state.items.map((i, n) => ({ i, n, why: inRig(i) || (R.isElses(i, job()) ? `${condition(i)}.` : '') || R.whyNowhere(pc, i.id) })).sort((a, b) => !!a.why - !!b.why);
+  if (state.free) return html + partsHtml({ pc, type: ui.dept || nextType(pc), held: ui.held, photo });
+  const rows = state.items.map((i, n) => ({ i, n, why: inRig(i) || (R.isElses(i, job()) ? 'It belongs to another PC.' : '') || R.whyNowhere(pc, i.id) })).sort((a, b) => !!a.why - !!b.why);
   const use = (act, n, text) => `<button class="gear" data-act="${act}" data-id="${n}" data-key="${act}-${n}">${text}</button>`;
-  html += rows.map(({ i, n, why }) => row(n, PARTS[i.id].name, `${condition(i)}. ${specs(PARTS[i.id])}`, ui.held === i, why)
+  const part = ({ i, n, why }) => `<button class="item pictured ${why ? 'cannot' : 'fits'}" data-act="hold" data-id="${n}" data-key="hold-${n}" aria-pressed="${ui.held === i}" ${why ? 'aria-disabled="true"' : ''}><img src="${photo(i.id)}" alt="" draggable="false"><span><b>${PARTS[i.id].name}</b>${whoseTag(i)}<small>${why || `<em>Fits.</em> ${condition(i)}. ${specs(PARTS[i.id])}`}</small></span></button>`;
+  html += rows.map(({ i, n, why }) => part({ i, n, why })
     + (R.isBurnt(i) && R.hasFitting(state, 'solder') ? use('solder', n, 'Lay it on the soldering mat') : '') + (R.isDeadDrive(i) && i.until === undefined && R.hasFitting(state, 'rig') ? use('rig', n, 'Put it in the rescue rig') : '')).join('');
-  return html + (state.items.length ? '' : '<p class="soft">No parts in stock.</p>');
+  html += state.boxes.flatMap((b) => b.parts).map((id) => `<div class="item pictured cannot"><img src="${photo(id)}" alt=""><span><b>${PARTS[id].name}</b><small>In a box that is still taped up.</small></span></div>`).join('');
+  return html + (state.items.length || state.boxes.length ? '' : '<p class="soft">No parts in stock.</p>');
 }
 
 function cablesText(pc) {
@@ -428,7 +454,7 @@ function visit() {
   if (wrote) { scene.guestTakes(true); toast(`${wrote} could not wait any longer, and will send you an email.`); }
   if (gone) { scene.guestTakes(true); toast(`${gone} was in a hurry, and has taken the PC somewhere else.`); }
   if (left) { scene.guestTakes(true); scene.guestReact('cross'); toast(`${left} got tired of waiting and left.`); }
-  if (came) { SOUNDS.bell(); toast(caller ? `${caller.job.name} comes in, carrying a PC.` : `${pickup.name} is here for the PC.`); }
+  if (came) ui.hello = caller ? `${caller.job.name} comes in, carrying a PC.` : `${pickup.name} is here for the PC.`; // said when they reach the door
   ui.guest = caller ? { caller } : pickup ? { pickup } : null;
   const who = caller?.job || pickup;
   scene.setGuest(who ? { key: caller ? `in${who.id}` : `out${who.name}${who.at}`, name: who.name, box: caller ? who.pc.parts.case.id : who.box, bringing: !!caller } : null);
@@ -472,7 +498,7 @@ function photoRoom(fit, nextDoor) {
   if (!roomShots.has(key)) { if (roomShots.size > 30) roomShots.clear(); roomShots.set(key, scene.photoRoom(fit, 520, 260, nextDoor)); }
   return roomShots.get(key);
 }
-const kit = () => ({ state, ui, prefs, pc: job()?.pc, money, many, payText, condition, wrongText, showText, photo: scene.photo, photoPc: scene.photoPc, photoRoom, stations: sound.stations });
+const kit = () => ({ state, ui, prefs, pc: job()?.pc, money, many, payText, condition, whose, whoseTag, wrongText, showText, photo, photoPc: scene.photoPc, photoRoom, stations: sound.stations });
 function renderComputer() {
   const el = $('computer'); el.hidden = ui.view !== 'computer';
   if (el.hidden) return;
@@ -495,10 +521,10 @@ function render() {
   const at = document.activeElement; const key = at?.dataset?.key; const caret = ['search', 'text'].includes(at?.type) ? at.selectionStart : null;
   const pc = ui.view !== 'title' && job()?.pc;
   if (pc && !ui.busy && pc.on !== (ui.cl.shows === 'desk') && (pc.on || ui.cl.shows === 'desk')) ui.cl = { ...freshClient(), open: ui.cl.open && pc.on, shows: pc.on ? 'desk' : 'dark' };
+  if (inShop() && !state.free) celebrate(); // it can pay, so it comes before the cash is shown
   renderTitle(); renderTop(); renderJob(); renderPanel(); renderClient(); renderComputer();
   const again = key && (document.querySelector(`#client:not([hidden]) [data-key="${key}"], #computer:not([hidden]) [data-key="${key}"]`) || document.querySelector(`[data-key="${key}"]`));
   if (again) { again.focus({ preventScroll: true }); if (caret !== null) again.setSelectionRange(caret, caret); }
-  if (inShop() && !state.free) celebrate();
   draw();
   if (inShop()) store();
 }
@@ -528,6 +554,7 @@ function tick(dt) {
   shownMinute = minute;
   electricity();
   visit();
+  const mail = R.bringMail(state); if (mail.length) { SOUNDS.page(); toast(`New email from ${mail[0].name}: ${mail[0].subject}`); render(); }
   for (const i of state.items) if (i.until && !R.reading(state, i)) { i.until = 0; SOUNDS.bell(); toast('The rescue rig beeps. It has read the whole drive.'); render(); }
   // Without a clock, the day never moves on and the wall shows the real time.
   if (state.relaxed) { const real = new Date(); scene.setClock(11.5, real.getHours() + real.getMinutes() / 60); return; }
@@ -550,12 +577,18 @@ function electricity() {
   render();
 }
 let skip = false;
-const skipper = (e) => { if (ui.view === 'night') { e.preventDefault(); skip = true; } };
+const skipper = (e) => { if (ui.view === 'night' && !$('morning')?.onclick) { e.preventDefault(); skip = true; } }; // once the button is there, keys belong to it
 addEventListener('keydown', skipper); addEventListener('pointerdown', skipper);
 // Runs `step` from 0 to 1. A key press or click jumps to the end.
 async function play(seconds, step = () => {}) {
   const start = performance.now();
   for (let k = 0; k < 1;) { k = skip ? 1 : Math.min((performance.now() - start) / 1000 / seconds, 1); step(k); if (k < 1) await wait(16); }
+}
+// Going home by the door ends the day, so it asks first. At closing time nobody is asked.
+async function goHome() {
+  const late = state.jobs.filter((j) => j.type !== 'flip' && (R.daysLeft(state, j) <= 0 || (j.rush && !R.rushMissed(state, j))));
+  const left = [...late.map((j) => `${j.name}'s PC is due today`), ...(ui.guest ? [`${(ui.guest.pickup || ui.guest.caller.job).name} is at the counter`] : []), ...(state.boxes.length ? [state.boxes.length === 1 ? 'One box is still taped up' : `${state.boxes.length} boxes are still taped up`] : [])];
+  if (await dialog(`<h2>Go home for the day?</h2><p>${state.relaxed ? '' : `It is ${R.clockText(state.time)}. `}The next thing you see will be tomorrow morning.</p>${left.length ? `<ul>${left.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}`, [['', 'Stay'], ['yes', 'Go home']])) closeShop();
 }
 async function closeShop() {
   if (!mine()) return movedAway();
@@ -578,7 +611,7 @@ async function closeShop() {
   await play(0.6);
   const late = state.jobs.filter((j) => j.type !== 'flip' && R.daysLeft(state, j) <= 0);
   $('night').innerHTML = `<div><p class="soft">${forced ? 'Closing time' : 'You lock up'}</p><h2>Day ${day}</h2><p class="big ${news.earned < 0 ? 'low' : ''}">${news.earned < 0 ? '' : '+'}${money(news.earned)} <small>in the till</small></p>
-    <ul><li>${many(news.done, 'PC')} finished</li>${news.handed.map((d) => `<li>${d.name} collected a PC at the door: ${money(d.due)}, ${d.stars} ★</li>`).join('')}${news.level ? `<li>You reached level ${news.level}</li>` : ''}${news.contract ? `<li class="low">${news.contract} could not wait any longer, and took the project back</li>` : ''}${news.puddles ? '<li class="low">There is a puddle on the shelf. A loop has run dry.</li>' : ''}${news.collected.map((c) => `<li class="low">${c.name} got tired of waiting and took the PC back${c.cost > 0 ? `: ${money(-c.cost)}` : ''}</li>`).join('')}${news.bill ? `<li>Rent and power: ${money(-news.bill)}</li>` : ''}<li>${many(news.mail, 'new email')} for the morning</li>${news.delivered ? `<li>${many(news.delivered, 'part')} on the doorstep</li>` : ''}${late.map((j) => `<li class="low">${owner(j)}: ${dueText(j).replace(/^./, (c) => c.toLowerCase())}</li>`).join('')}</ul>
+    <ul><li>${many(news.done, 'PC')} finished</li>${news.handed.map((d) => `<li>${d.name} collected a PC at the door: ${money(d.due)}, ${d.stars} ★</li>`).join('')}${news.level ? `<li>You reached level ${news.level}</li>` : ''}${news.contract ? `<li class="low">${news.contract} could not wait any longer, and took the project back</li>` : ''}${news.puddles ? '<li class="low">There is a puddle on the shelf. A loop has run dry.</li>' : ''}${news.collected.map((c) => `<li class="low">${c.name} got tired of waiting and took the PC back${c.cost > 0 ? `: ${money(-c.cost)}` : ''}</li>`).join('')}${news.bill ? `<li>Rent and power: ${money(-news.bill)}</li>` : ''}<li>${many(news.mail, 'new email')} for the morning</li>${news.delivered ? `<li>${many(news.delivered, 'part')} delivered, by the window</li>` : ''}${late.map((j) => `<li class="low">${owner(j)}: ${dueText(j).replace(/^./, (c) => c.toLowerCase())}</li>`).join('')}</ul>
     <button class="main" id="morning">Open up on day ${state.day}</button></div>`;
   $('night').classList.add('on');
   $('morning').focus({ preventScroll: true });
@@ -850,13 +883,13 @@ const ACTIONS = {
     if (ui.held === item) ui.held = null; SOUNDS.slot(); toast(`The rig starts to read. ${R.rigDone(state, item)}`); render();
   },
   turn() { const { pc } = job(); if (!R.twoSided(pc)) return; pc.turned = !pc.turned; ui.focus = null; SOUNDS.part(); render(); },
-  mode(id) { ui.mode = id; ui.held = null; ui.focus = null; if (job().pc.on) { job().pc.on = false; quiet(); } render(); },
+  mode(id) { ui.mode = id; ui.held = null; ui.focus = null; render(); },
   hold(id) {
     if (id.startsWith('coolant-')) { const coolant = id.slice(8); ui.held = ui.held?.coolant === coolant ? null : { coolant }; ui.focus = null; return render(); }
     const item = id === 'panel' || id === 'paste' ? id : state.items[id];
     const { pc } = job();
     if (item.id && inRig(item)) return toast(`${inRig(item)}.`);
-    if (R.isElses(item, job())) return toast(`${condition(item)}.`);
+    if (R.isElses(item, job())) return toast(`That belongs to ${whose(item)}.`);
     if (item.id) { const why = R.whyNowhere(pc, item.id); if (why) return toast(why); }
     ui.held = ui.held === item ? null : item; ui.focus = null;
     otherSide(); render();
@@ -881,7 +914,7 @@ const ACTIONS = {
   type: (id) => { ui.type = id; Object.assign(ui.shop, { find: '', at: '', page: '' }); render(); },
   add: (id) => { ui.basket.push(id); SOUNDS.cable(); render(); },
   drop: (id) => { ui.basket.splice(ui.basket.indexOf(id), 1); render(); },
-  buy(speed) { const why = R.buy(state, ui.basket, speed); if (why) return toast(why); ui.basket = []; SOUNDS[speed === 'fast' ? 'bell' : 'cable'](); toast(speed === 'fast' ? 'A courier drops the parts in your stock.' : 'Ordered for tomorrow.'); render(); },
+  buy(speed) { const why = R.buy(state, ui.basket, speed); if (why) return toast(why); ui.basket = []; SOUNDS[speed === 'fast' ? 'bell' : 'cable'](); toast(speed === 'fast' ? 'A courier leaves a box by the window.' : 'Ordered for tomorrow.'); render(); },
   sell(id) { const item = state.items[id]; if (ui.held === item) ui.held = null; R.sell(state, item); SOUNDS.cable(); render(); },
   fit(id) { const isNew = !R.hasFitting(state, id); const why = R.fitOut(state, id); if (why) return toast(why); SOUNDS[isNew ? 'hammer' : 'click'](); if (isNew && FITTINGS[id].kind === 'gear' && !state.free) toast('Word gets out fast. Somebody has written to you about it.'); render(); },
   show() { const j = job(); if (!R.putInWindow(state, j)) return; SOUNDS.good(); toBench(state.bench); toast(showText(state.display.at(-1))); if (state.jobs.length) render(); else go('room'); },
@@ -948,5 +981,10 @@ handleDrags($('computer'), () => ui);
 addEventListener('resize', () => { if (state && ['computer', 'bench'].includes(ui.view)) render(); });
 
 applyPrefs();
+{ // Everything that can be seen on a PC, shown to the graphics card while the title is up.
+  const sample = R.withParts(R.randomPc(1, Math.random, false), { case: 'crate', board: 'moss', cpu: 'ember5', ram1: 'swift16', cooler: 'tower', gpu: 'pika60', psu: 'brick550' }) || R.randomPc(3, Math.random, false); sample.panel = { on: false, screws: [true, true] }; sample.dust = sample.dust.map(() => true); sample.tidy = false;
+  const open = structuredClone(sample); delete open.parts.gpu; delete open.cables.gpu; const card = { id: 'pika60', used: false, broken: false };
+  scene.warm([[sample, R.targets(sample, 'clean')], [sample, R.targets(sample, 'remove')], [sample, R.targets(sample, 'cable')], [open, R.targets(open, 'install', card)], [{ ...demo, panel: { on: false, screws: [true, true] } }, []]]);
+}
 toTitle();
 if (lost) dialog('<h2>Your shop could not be opened</h2><p>The save is damaged. A copy has been kept in this browser, and you can start a new shop.</p>');

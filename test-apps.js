@@ -36,7 +36,7 @@ function look(html, where) {
 
 const kit = (state, ui, pc, station) => ({
   state, ui, pc, prefs: { music: true, sound: true, volume: 0.5, station }, money: (n) => `$${n}`, many: (n, w) => `${n} ${w}`,
-  payText: () => 'Pays', condition: (x) => (x.used ? 'Used, faulty' : 'New'), wrongText: () => 'Two things', showText: () => 'Nice',
+  payText: () => 'Pays', condition: (x) => (x.used ? 'Used, faulty' : 'New'), whose: () => 'Mei', whoseTag: () => '<span>Mei</span>', wrongText: () => 'Two things', showText: () => 'Nice',
   photo: () => 'x', photoPc: () => 'x', photoRoom: () => 'x', stations: [{ name: 'a', about: 'b', art: ['#000', '#fff'] }],
 });
 
@@ -71,7 +71,7 @@ for (let i = 0; i < 24; i++) {
   ui.site = 'school'; for (const id of Object.keys(TREE)) { ui.node = id; look(appHtml.web(k), id); }
   for (const id of Object.keys(FITTINGS)) { ui.planAt = id; look(appHtml.plan(k), id); }
   ui.shelfAt = 'pika60-1-'; look(appHtml.stock(k), 'shelf'); look(achievements(k), 'achievements');
-  s.items.push({ id: 'pika60', used: true, broken: true, keep: 7 }); ui.shelfAt = i % 2 ? 'pika60-1-1-7' : 'pika60-1--7'; const theirs = appHtml.stock(k); look(theirs, "a customer's part"); assert(theirs.includes('Not yours to sell') && !theirs.includes('data-act="sell"'));
+  s.items.push({ id: 'pika60', used: true, broken: true, keep: 7 }); ui.shelfAt = i % 2 ? 'pika60-1-1-k7' : 'pika60-1--k7'; const theirs = appHtml.stock(k); look(theirs, "a customer's part"); assert(theirs.includes('Not yours to sell') && !theirs.includes('data-act="sell"'));
 }
 
 // Free build: a PC put together from nothing, part by part, with both cards drawn at every step.
@@ -80,7 +80,7 @@ for (let i = 0; i < 24; i++) {
   for (const id of ['plan', 'hum']) D.openApp(ui, id); const desk = D.desktopHtml(k); look(desk, 'free desktop'); assert(!desk.includes('app-mail') && !desk.includes('Sell for'), 'free build still has mail or money');
   const [job] = s.jobs; const { pc } = job; const draw = (type, held) => { look(F.cardHtml({ state: s, job, money: k.money, tick: '', shut: false }), 'free card'); look(F.partsHtml({ pc, type, held, photo: () => 'x' }), `free parts, ${type}`); };
   for (let step = 0; step < 8; step++) {
-    const type = F.nextType(pc); const fits = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].water && !PARTS[id].loop && R.SLOT_IDS.some((x) => R.SLOTS[x].type === type && !R.whyNotFit(pc, id, x))); const id = fits[Math.floor(rng() * fits.length)]; draw(type, { id });
+    const type = F.nextType(pc); const fits = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].water && !PARTS[id].loop && R.SLOT_IDS.some((x) => R.SLOTS[x].type === type && !R.whyNotFit(pc, id, x))); if (!fits.length) break; /* a slim case has no room for fans */ const id = fits[Math.floor(rng() * fits.length)]; draw(type, { id });
     if (type === 'cooler') R.act(s, pc, R.targets(pc, 'install', 'paste').find((t) => t.kind === 'paste'), 'paste');
     pc.turned = R.twoSided(pc) && type === 'gpu'; const held = { id, broken: false, used: false }; R.act(s, pc, R.targets(pc, 'install', held).find((t) => t.kind === 'slot'), held); assert.equal(s.items.length, 0);
   }

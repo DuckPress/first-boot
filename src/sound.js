@@ -72,6 +72,7 @@ export function createSound(prefs) {
     fill() { bubbles(6, 170, 330); }, drain() { bubbles(9, 110, 240); puff(700, 700, { loud: 0.05, rise: 0.1, to: 350 }); },
     gurgle() { bubbles(14, 90, 210); },
     paste() { puff(650, 220, { type: 'lowpass', loud: 0.28, rise: 0.06, to: 260 }); },
+    tape() { puff(2100, 520, { loud: 0.2, to: 3600, q: 2 }); },
     page() { puff(1500, 190, { loud: 0.13, to: 4200, rise: 0.05 }); },
     good() { [523, 659, 784].forEach((f, i) => tone(f, 420, { at: i * 0.1, loud: 0.075, type: 'triangle' })); },
     bad() { tone(196, 300, { loud: 0.12, type: 'triangle' }); tone(147, 520, { at: 0.17, loud: 0.12, type: 'triangle' }); },

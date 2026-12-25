@@ -7,6 +7,7 @@ import { REACH, SOFT } from './effects.js';
 import { free } from './pcview.js';
 import { keyboardModel } from './deskware.js';
 import { saving } from './saving.js';
+import { createStreet } from './street.js';
 
 export const FLOOR = -6.2;
 const WOOD = { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 };
@@ -23,7 +24,7 @@ const DAY = [
 export function createRoom(scene) {
   const room = new THREE.Group();
   scene.add(room);
-  const WIN = { y0: -1.6, y1: 6.2, z0: 1.8, z1: 10.2 };
+  const WIN = { y0: -1.6, y1: 6.2, z0: 1.8, z1: 10.2 }; const DOOR = { z: 7.5, half: 2.35, high: 10.45 };
   box(room, 36, 0.2, 21, 0xffffff, 0, 9.5, 5, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 }); // ceiling
   // Walls, floor and lampshades are drawn again whenever the player changes them.
   const looks = new THREE.Group(); scene.add(looks);
@@ -33,7 +34,8 @@ export function createRoom(scene) {
     const { tex, tile, rough } = FITTINGS[floor];
     box(looks, 36, 0.2, 21, 0xffffff, 0, FLOOR - 0.1, 5, { tex, tile, rough, bump: floor === 'boards' ? 1.4 : 0.5, round: 0 });
     wall(36, 16, 0.3, 0, 1.6, -5.15);
-    wall(0.3, 16, 21, 17.15, 1.6, 5);
+    // The wall with the door in it, with a real way out.
+    { const [z0, z1, top] = [DOOR.z - DOOR.half, DOOR.z + DOOR.half, FLOOR + DOOR.high]; wall(0.3, 16, z0 + 5.5, 17.15, 1.6, (z0 - 5.5) / 2); wall(0.3, 16, 15.5 - z1, 17.15, 1.6, (z1 + 15.5) / 2); wall(0.3, 9.6 - top, z1 - z0, 17.15, (9.6 + top) / 2, DOOR.z); }
     if (!owned.includes('annex')) wall(36, 16, 0.3, 0, 1.6, 15.15); else {
       // An archway through the back wall, and the empty shop behind it.
       wall(7, 16, 0.3, -14.5, 1.6, 15.15); wall(24, 16, 0.3, 6, 1.6, 15.15); wall(5, 5.4, 0.3, -8.5, 6.9, 15.15);
@@ -75,14 +77,12 @@ export function createRoom(scene) {
   for (let i = 0; i < 16; i++) { const a = i * 2.4; const l = box(room, 0.12, 1 + (i % 4) * 0.22, 0.03, i % 3 ? 0x4c7d43 : 0x6b9a4f, -16.4 + Math.cos(a) * 0.32, WIN.y0 + 1.1, 3.1 + Math.sin(a) * 0.32, { rough: 0.8 }); l.rotation.set(Math.sin(a) * 0.55, a, -Math.cos(a) * 0.55); }
 
   const flat = (w, h, material, x, y, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material); m.position.set(x, y, z); m.rotation.y = turn; room.add(m); return m; };
-  const sky = flat(260, 90, new THREE.MeshBasicMaterial({ toneMapped: false }), -40, 6, midZ, Math.PI / 2);
-  const town = flat(70, 22, new THREE.MeshBasicMaterial({ map: texture('town'), transparent: true, toneMapped: false }), -36, 4, midZ, Math.PI / 2);
-  const townlights = flat(70, 22, new THREE.MeshBasicMaterial({ map: texture('townlights'), transparent: true, opacity: 0, toneMapped: false }), -35.8, 4, midZ, Math.PI / 2);
+  const street = createStreet(scene, { floor: FLOOR, wall: 17, window: midZ, door: DOOR.z });
 
-  const rain = flat(30, 26, new THREE.MeshBasicMaterial({ map: texture('rain').clone(), transparent: true, toneMapped: false, depthWrite: false }), -21, 3, midZ, Math.PI / 2);
-  rain.material.map.repeat.set(3, 1.4); rain.visible = false;
+  const rain = new THREE.Group(); room.add(rain); rain.visible = false; const drops = new THREE.MeshBasicMaterial({ map: texture('rain').clone(), transparent: true, toneMapped: false, depthWrite: false }); drops.map.repeat.set(16, 3);
+  for (const [x, z] of [[-19, midZ], [-26, midZ], [20, DOOR.z], [28, DOOR.z]]) { const m = flat(150, 56, drops, x, 14, z, x < 0 ? Math.PI / 2 : -Math.PI / 2); m.raycast = () => {}; rain.add(m); }
 
-  for (const [w, d, x, z] of [[36, 0.12, 0, -4.94], [36, 0.12, 0, 14.94], [0.12, 21, 16.94, 5], [0.12, 21, -16.94, 5]]) box(room, w, 0.6, d, 0xefe9db, x, FLOOR + 0.3, z, TRIM);
+  for (const [w, d, x, z] of [[36, 0.12, 0, -4.94], [36, 0.12, 0, 14.94], [0.12, 10.4, 16.94, -0.3], [0.12, 5.4, 16.94, 12.8], [0.12, 21, -16.94, 5]]) box(room, w, 0.6, d, 0xefe9db, x, FLOOR + 0.3, z, TRIM);
 
   // Soft dark patches where furniture meets the floor.
   const patches = [];
@@ -131,14 +131,14 @@ export function createRoom(scene) {
   box(shelf, 6.4, 0.2, 0.1, 0xffffff, 0, 2, -1.2, DARK);
 
   const door = group('door', 16.95, FLOOR, 7.5);
-  const outdoors = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 10.4), new THREE.MeshBasicMaterial({ toneMapped: false })); outdoors.rotation.y = -Math.PI / 2; outdoors.position.set(-0.01, 5.2, 0); door.add(outdoors);
   for (const z of [-2.55, 2.55]) box(door, 0.3, 10.9, 0.5, 0xefe9db, -0.02, 5.45, z, TRIM);
   box(door, 0.3, 0.5, 5.6, 0xefe9db, -0.02, 10.75, 0, TRIM);
   // The door itself hangs on hinges, so people can come in.
   const leaf = new THREE.Group(); leaf.name = 'keep'; leaf.position.set(-0.1, 0, -2.3); door.add(leaf);
-  box(leaf, 0.16, 10.4, 4.6, 0xffffff, 0, 5.2, 2.3, { tex: 'wood', tone: 0x8a3f2c, tile: 6, rough: 0.5 });
+  for (const [h, d, y, z] of [[6.3, 4.6, 3.15, 2.3], [1.1, 4.6, 9.85, 2.3], [3, 0.8, 7.8, 0.4], [3, 0.8, 7.8, 4.2]]) box(leaf, 0.16, h, d, 0xffffff, 0, y, z, { tex: 'wood', tone: 0x8a3f2c, tile: 6, rough: 0.5, round: 0 });
+  for (const [h, d, y, z] of [[0.16, 3.2, 6.34, 2.3], [0.16, 3.2, 9.26, 2.3], [3, 0.16, 7.8, 0.84], [3, 0.16, 7.8, 3.76]]) box(leaf, 0.26, h, d, 0x6e2f20, 0, y, z, { rough: 0.5, round: 0 });
   for (const y of [2.1, 4.1]) box(leaf, 0.22, 1.5, 3.4, 0xffffff, 0, y, 2.3, { tex: 'wood', tone: 0x793524, tile: 6, rough: 0.5 });
-  const pane = box(leaf, 0.22, 3, 3, 0x9fc4cc, 0, 7.8, 2.3, { rough: 0.25, emissive: 0x9fc4cc, emissiveIntensity: 0.4 });
+  { const pane = box(leaf, 0.04, 3, 3, 0xdfeef0, 0, 7.8, 2.3, { rough: 0.08, transparent: true, opacity: 0.14, depthWrite: false, round: 0 }); pane.castShadow = false; }
   disc(leaf, 0.18, 0.3, 0xd9a530, -0.2, 4.9, 4.1, 18, { metal: 0.9, rough: 0.25 }).rotation.set(0, 0, Math.PI / 2);
 
   // The counter, with a till, a bell and somewhere to put a PC down.
@@ -157,9 +157,8 @@ export function createRoom(scene) {
 
   const picture = (name, x, w = 3.4, h = 4.65) => { const g = new THREE.Group(); g.name = 'keep'; g.position.set(x, 3, 14.94); room.add(g); box(g, w + 0.24, h + 0.24, 0.1, 0x20262b, 0, 0, 0); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture(name), roughness: 0.9 })); m.position.z = -0.07; m.rotation.y = Math.PI; m.receiveShadow = true; g.add(m); return g; };
   const poster = picture('poster1', -6.5); picture('poster2', -1.4);
-  // Old radiator, boxes in the corner
+  // Old radiator
   for (let i = 0; i < 12; i++) box(room, 0.28, 2.6, 0.5, 0xeee8da, 4 + i * 0.36, FLOOR + 1.7, 14.6, { rough: 0.4, round: 0.1 });
-  for (const [x, y, z, s] of [[-14.6, 0.9, 13.2, 1.8], [-14.4, 2.45, 13.3, 1.3], [-12.4, 0.7, 13.5, 1.4]]) { box(room, s * 1.1, s, s, 0xffffff, x, FLOOR + y, z, { tex: 'card', tile: 2, rough: 0.95, round: 0.03 }); box(room, 0.3, s + 0.01, s + 0.01, 0xd8b98a, x, FLOOR + y, z, { round: 0.03 }); }
 
   // Wall clock
   const clock = new THREE.Group(); clock.position.set(6.2, 5.9, -4.9); room.add(clock);
@@ -173,7 +172,7 @@ export function createRoom(scene) {
   const loose = [
     note('toolwall', room, 2.85, 6.2, -4.8), note('window', room, -16.9, 0.5, 11.2, 0, Math.PI / 2), note('poster', poster, -2.05, -1.7, -0.09, 0, Math.PI, -0.1), note('door', room, 16.96, FLOOR + 6.5, 4.1, 0, -Math.PI / 2),
   ];
-  note('monitor', desk, 1.62, 0.1, -0.47); note('desk', desk, 3.1, -4.3, 0.6, 0, Math.PI / 2, -0.08);
+  note('monitor', desk, 2.19, -0.4, -0.47); note('desk', desk, 3.1, -4.3, 0.6, 0, Math.PI / 2, -0.08);
   note('bench', bench, -4.2, -2.33, 1.4, -Math.PI / 2, 0, 0.3); note('shelf', shelf, -2.3, 0.72, 1.32);
 
   // Bought later: a second bench by the back wall, and a plinth in the window.
@@ -248,19 +247,15 @@ export function createRoom(scene) {
   // Everything lit stays below 1, so only lamps are bright enough to glow. The camera exposure makes up for it.
   const DIM = 0.4;
   let hourNow = 9; let lampLevel = 1; let screenOn = true; let outside = 1; let wet = false;
-  const a = new THREE.Color(); const b = new THREE.Color();
+  const a = new THREE.Color(); const b = new THREE.Color(); const over = new THREE.Color();
   function relight() {
     const i = Math.max(1, DAY.findIndex(([h]) => h >= hourNow));
     const [h0, sky0, sun0, s0, g0] = DAY[i - 1]; const [h1, sky1, sun1, s1, g1] = DAY[i];
     const k = Math.min(1, Math.max(0, (hourNow - h0) / (h1 - h0))); const mix = (x, y) => x + (y - x) * k;
     const light = mix(g0, g1) * (wet ? 0.72 : 1);
-    sky.material.color.copy(a.set(sky0)).lerp(b.set(sky1), k);
-    if (wet) sky.material.color.lerp(b.set(0x78848c).multiplyScalar(light), 0.85);
-    sky.material.color.multiplyScalar(outside);
-    outdoors.material.color.copy(sky.material.color);
-    rain.material.color.setScalar((0.25 + light * 0.75) * outside);
-    town.material.color.setScalar((0.25 + light * 0.75) * outside);
-    townlights.material.opacity = Math.max(0, 1 - light * 2.2);
+    over.set(sky0).lerp(b.set(sky1), k); if (wet) over.lerp(b.set(0x78848c).multiplyScalar(light), 0.85);
+    street.set({ light, sun: a.set(sun0).lerp(b.set(sun1), k), over: over.multiplyScalar(outside), wet, level: outside });
+    drops.color.setScalar((0.25 + light * 0.75) * outside);
     sun.color.copy(a.set(sun0)).lerp(b.set(sun1), k); sun.intensity = mix(s0, s1) * DIM * (wet ? 0.06 : 1);
     // The sun crosses the window from one side to the other and sinks towards evening.
     const across = (hourNow - 13.5) / 6;
@@ -268,7 +263,6 @@ export function createRoom(scene) {
     hemi.intensity = (0.12 + light * 0.75 + lampLevel * (saving.on ? 0.75 : 0.3) * bright) * DIM; // without the ceiling lamps, this has to do their work
     scene.environmentIntensity = (0.05 + light * 0.2 + lampLevel * 0.12) * DIM;
     lamp.intensity = 175 * lampLevel * DIM;
-    pane.material.emissiveIntensity = 0.45 * light * DIM;
     monitor.material.emissiveIntensity = screenOn ? 0.36 : 0;
     strips.color.setHex(0xfff4e0).multiplyScalar(0.12 + 1.15 * lampLevel); sign.material.color.setHex(0xffc46b).multiplyScalar(screenOn ? 1.7 : 0.12);
     for (const l of ceiling) l.intensity = 48 * lampLevel * bright * DIM;
@@ -299,7 +293,7 @@ export function createRoom(scene) {
     // Swings the door towards open or shut. Says whether it moved.
     swing(open, dt) { const goal = open ? 1.75 : 0; const d = goal - leaf.rotation.y; if (Math.abs(d) < 0.002) return false; leaf.rotation.y += d * (1 - Math.exp(-dt * 6)); return true; },
     setRain(on) { wet = rain.visible = on; relight(); },
-    fall(by) { if (wet) rain.material.map.offset.y += by; },
+    fall(by) { if (wet) drops.map.offset.y += by; },
     // `light` is the hour that sets the daylight, `shown` is what the wall clock says.
     setClock(light, shown = light) { hourNow = light; hour.rotation.z = -(shown / 12) * Math.PI * 2; minute.rotation.z = -shown * Math.PI * 2; relight(); },
     setOutside(level) { outside = level; relight(); }, // the glow pass brightens the view, so the sky has to come down

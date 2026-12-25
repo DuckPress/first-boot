@@ -1,10 +1,10 @@
 # First Boot: handover for a new Claude
 
-Read this first, then the files it points to. Last updated 25 December 2026.
+Read this first, then the files it points to. Last updated 26 December 2026.
 
 ## What this is
 
-First Boot is a first-person PC repair game that runs in the browser. The player runs a small repair shop: read mail, serve people at the counter, open PCs, find faults, fit parts by hand, and send them back. The user asked for something like PC Building Simulator with simpler graphics. It uses three.js 0.188 and plain JavaScript modules, bundled by esbuild into `game.js`. There are no image or sound files: everything is drawn or synthesised in code.
+First Boot is a first-person PC repair game that runs in the browser. The player runs a small repair shop: read mail, serve people at the counter, open PCs, find faults, fit parts by hand, and send them back. The user asked for something like PC Building Simulator with simpler graphics. It uses three.js 0.188 and plain JavaScript modules, bundled by esbuild into `game.js`. There are no image or sound files: everything is drawn or synthesised in code, except the customers' bodies. Those come from Quaternius's CC0 packs and are packed into `src/bodies.js`.
 
 The folder is `Desktop\PC Workshop` (the old name). It is a git repository on `main`, and public at https://github.com/DuckPress/first-boot, so never commit anything private. Every push to `main` also updates the game people play at https://duckpress.github.io/first-boot/, so test and build first.
 
@@ -24,7 +24,7 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository on `m
 |---|---|
 | `npm run build` | Bundles `src/` into `game.js`. **Do this after every change to `src/`**, because the page loads `game.js` |
 | `npm test` | Builds `game.js`, then runs all the tests, one after another. The parts below do not build |
-| `node test.js 1/4` to `4/4`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts. Run all nine at once |
+| `node test.js 1/12` to `12/12`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts, any number of shares. Run them side by side, about ten at a time |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
@@ -37,6 +37,7 @@ Browser testing tips:
 - Delete any `tmp-*` file you make in the folder.
 - The pane stops at about 34 frames a second, whatever the game does. To compare speeds, set a 4K window size so that the graphics card is the limit.
 - Sounds can be measured without a speaker: run `src/sound.js` with an `OfflineAudioContext`, and start the sound half a second in, after the volume has faded up.
+- For Firefox there is Mozilla's own tool, `firefox` in the user's Claude settings (`@mozilla/firefox-mcp`). It opens a separate window with an empty profile. It clicks on buttons and presses keys, but cannot hold a mouse button or aim at a spot in the 3D view. On this PC Firefox runs on the weak Intel chip, which makes it a good test of a slow one.
 - Click with the real mouse at least once. A test can prove that a click spot exists, but not that people will click there.
 
 ## The code
@@ -52,14 +53,17 @@ Browser testing tips:
 | `src/client.js`, `framemark.js` | The customers' PCs: start-up, desktops, virus scan, benchmark flight, copying files back, the tuner |
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
 | `src/cables.js` | Which way each power cable runs, and how neat that is |
+| `src/detour.js` | Leads a power cable round the parts in its way |
 | `src/keyboards.js`, `keymat.js` | What keyboards are made of, where the keys are and how they sound; the mat where they are built |
 | `src/deskware.js` | Keyboards, mice and headphones in 3D |
 | `src/solder.js` | The soldering mat with its capacitors |
 | `src/freebuild.js` | The two cards used in free build mode |
 | `src/scene.js` | Camera, walking, mouse, the drawing loop, photos |
 | `src/room.js` | The workshop, the shop next door, daylight and lamps |
+| `src/street.js` | The street behind the window and the door, and the sky |
 | `src/pcview.js`, `models.js` | Draws one PC with its click spots; the shape of every part |
-| `src/hands.js`, `handshape.js`, `visitor.js` | The player's hands; the people |
+| `src/hands.js`, `handshape.js` | The player's hands |
+| `src/visitor.js`, `person.js`, `bodies.js` | Customers coming and going; one customer, with colours, face, walk and arms; their shapes, made by `tools/bodies.mjs` and never edited by hand |
 | `src/saving.js` | Whether compatibility mode is on. Everything that draws less looks at this |
 | `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading, sunbeams and soft shadows; wear and relief; painted textures; part photos |
 | `src/sound.js` | Every sound and the music |
@@ -92,12 +96,28 @@ Browser testing tips:
 - `leave()` in `main.js` is the only way to the title screen for a player. It stays in the shop when that could not be saved.
 - Text goes straight into the page. `fromFile()` refuses any shop file containing `<`, `>`, `"` or a backtick, so game text must never contain them.
 
+- Parts arrive in boxes: `state.boxes`, each with its `parts` and the `shop` or client it came from. `openBox()` is the only way they get into `state.items`. `state.orders` is a list of orders, each a list of parts.
+- Nothing may be seen for the first time in the middle of play. `scene.warm()` shows samples of every surface to the graphics card while the title is up, and `scene.prepare(pc)` builds the parts of a PC below the floor, one for each picture, overnight or at the desk. A new kind of surface belongs in `warm()`.
+- `keepShapes()` in `pcview.js` keeps the small shapes of the PC on the bench, so that a turned screw does not send a hundred of them to the graphics card again.
+- `createPace()` draws high quality a little smaller, down to 70%, but only when the graphics card itself is too slow. Firefox cannot tell the game how busy the card is, so there it never draws smaller. Instead `hopeless()` times the card on the title screen, and a card that could not reach 28 pictures a second loses high quality, once. Never make that switch during play: every surface is prepared again, which froze Firefox for almost 6 seconds.
+- Four PCs fit in a new shop. The shelf, the second bench and the annex add 1, 1 and 2, which makes eight, and there is room for no more.
+- Jobs come by mail all day. `state.later` holds them with their times, thought up in the morning, and `bringMail()` delivers them.
+- The street is eight shapes with light and shade painted into their corners once. No lamp in the shop shines on it: `relight()` hands it the colour of the day through `street.set()`. It has its own haze, because fog in three.js would change the shader of everything indoors too.
+- A customer's walk starts out on the pavement. The bell and the message come from `onEnter`, when they reach the door.
+- Boxes stand by the window, the one stretch of floor in full view from the door. In the way of the door or behind the workbench, nobody saw them.
+- `ownerOf(item)` says whose a part is. `keep` has to go back to its owner. `from` came out of a customer's PC: it cannot be sold or used elsewhere until that PC has gone home, and then it is yours.
+- `cablePath()` takes the way a cable would like to go and sends it through `detour()`. `test-view.js sizes` fails when more than 1 in 200 runs through a part.
+- `photo()` in `main.js` gives a page an empty frame first, and `develop()` fills one for every picture drawn. Never take many part photos at once.
+
 ### Storage keys
 `pc-workshop` (the shop), `pc-workshop-free` (free build), `pc-workshop-settings`, `pc-workshop-open` (which window has the shop), and `-damaged` copies of saves that would not open.
 
 ## Traps that have already caught me
 
 - **A `//` comment swallowing code** when lines are joined by a script. It broke the game twice. Rebuild and look at the game after scripted edits.
+- **Never dispose of a material when a PC is drawn again.** When the last material that uses a shader goes, three.js throws the shader away, and the next click waits about a quarter of a second for a new one. This was the lag at every action.
+- **Two faces at the same height flicker.** The vents were level with the lid.
+- **The browser pane sometimes pauses for exactly one second.** That is not the game. Time the work on the page's own thread instead.
 - **`effects.js` patches three.js's own shadow code.** A test fails if an update of three.js drops the patch.
 - **Graphics drivers often run both sides of a short `if`.** In shaders, skip work with loops of varying length instead.
 - **Shadow map size matters more than sample count.** Going from 4096 to 2048 took full HD from 45 to 61 frames a second.
@@ -127,16 +147,24 @@ All of this is built and passes its tests: 172 parts in three sizes and four soc
 12. Popularity from reviews, and projects for system integrators
 13. Compatibility mode, faster drawing and start-up, and free build locked until the ending
 
-**Pacing, from simulated players:** the ending comes after about 2.3 hours for a quick player, 4.4 for an average one and 7.0 for a new one. With the longer day, a quick player has nothing to do for about half of days 1 to 5. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
+**Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.6 for an average one and 7.3 for a new one. An average player does 4.9 jobs a day in the first five days, and has nothing to do for 16% of them. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
 
 **Never checked:**
+- Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts
 - A real person playing from day 1 to the ending. This is the biggest gap, and it grew on 25 December: nobody has played the new jobs, prices or minigames
 - Whether the sounds and music are pleasant, the keyboards above all. They were only measured
-- Other browsers, slower graphics cards, a real phone
+- Safari, very old graphics cards, a real phone. Firefox 162 was tested on 26 December on this PC's Intel graphics: 15 of 15 steps, 60 pictures a second in normal quality. Mouse capture there was not
 - Opening `index.html` by double-clicking it
 - A real download of a photo or a shop file
 - In a browser: the heatwave, storm, sale and school days, and the "cores" and "make it smaller" jobs. Their rules are tested
 - Names. Quick searches found nothing for most new ones, but these were never searched: Tangerine, Clatter, Murmur, Quickstep, Biscuit, Rook, Harpsichord, Wren, Tortoise, Herald, Switchboard, Cathedral, Speed Bump, Slippers, Blush, Tundra. Nothing has had a real trademark check
+
+**From the user's play test, 26 December 2026.** Agreed in four stages. All four are built. Claude played days 1 and 2 with a real mouse in the browser pane, before the last two:
+
+1. Fixes: lag, case vents, cables through parts, separate scrolling in the shop, the hidden sticky note, and a question before the day ends
+2. Boxes with tape to cut, an install list with pictures and colours, and owner tags on parts and waiting PCs
+3. Better customers: twelve bodies, liked by the user on trial. To add another, put all the .glb files in a folder, add a line to `BODIES` in `tools/bodies.mjs`, run it, and give any new role a colour in `person.js`. The files are not in the repository: the user allowed 12 CC0 ones from Quaternius's page on poly.pizza, because Google Drive refused the packs. Five of the women there are marked CC-BY, and were left out. Who gets which body is drawn from the name, and does not follow whether the name is a man's or a woman's
+4. A still 3D street behind the window and the door, following the time of day, with customers walking up from it. Passing people and cars may come later, if the user wants them
 
 ## Next goals
 

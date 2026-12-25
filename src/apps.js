@@ -68,7 +68,7 @@ function parts(k) {
     const rows = [...new Set(ui.basket)];
     return `${top}<div class="basket"><h2>Your basket</h2>${rows.map((id) => `<div class="row">${pic(k.photo(id))}<div><b>${PARTS[id].name}</b><small>${specs(PARTS[id])}</small></div><span>${ui.basket.filter((x) => x === id).length} × ${price(id)}</span><button data-act="drop" data-id="${id}" data-key="drop-${id}" aria-label="Remove one ${PARTS[id].name}">Remove</button></div>`).join('') || '<p>Nothing in here yet. Cardboard is standing by.</p>'}
       ${rows.length ? `<h3>Delivery</h3><div class="deliver">${Object.entries(R.DELIVERY).map(([w, d]) => `<button class="${w === 'slow' ? 'main' : ''}" data-act="buy" data-id="${w}" data-key="buy-${w}"><b>${d.name}</b><small>${R.deliveryPrice(state, w) ? `${k.money(R.deliveryPrice(state, w))} delivery` : 'Free delivery'}</small>Pay ${k.money(total + R.deliveryPrice(state, w))}</button>`).join('')}</div>` : ''}
-      ${state.orders.length ? `<p class="soft">On its way for tomorrow: ${state.orders.map((id) => PARTS[id].name).join(', ')}.</p>` : ''}</div>`;
+      ${state.orders.length ? `<p class="soft">On its way for tomorrow: ${state.orders.flat().map((id) => PARTS[id].name).join(', ')}.</p>` : ''}</div>`;
   }
   if (shop.at) {
     const p = PARTS[shop.at]; const like = Object.keys(PARTS).filter((id) => PARTS[id].type === p.type && !PARTS[id].made && id !== shop.at && PARTS[id].level <= level).sort((a, b) => Math.abs(PARTS[a].price - p.price) - Math.abs(PARTS[b].price - p.price)).slice(0, 4);
@@ -80,8 +80,8 @@ function parts(k) {
   const all = Object.keys(PARTS).filter((id) => { const p = PARTS[id]; return !p.made && (word ? `${p.name} ${TYPES[p.type]} ${specs(p)}`.toLowerCase().includes(word) : p.type === ui.type); });
   const found = all.filter((id) => !filter || R.suits(pc, id)); const hidden = all.length - found.length; // a job may need one of these, along with other new parts
   found.sort((a, b) => (PARTS[a].price - PARTS[b].price) * (shop.sort === 'high' ? -1 : 1));
-  return `${top}<div class="shop"><nav aria-label="Departments">${Object.entries(TYPES).map(([t, name]) => `<button data-act="type" data-id="${t}" data-key="type-${t}" aria-pressed="${!word && ui.type === t}">${name}</button>`).join('')}</nav>
-    <div><div class="tools"><b>${word ? `“${esc(shop.find)}”` : TYPES[ui.type]}</b><small>${k.many(found.length, 'item')}${hidden ? `, ${hidden} hidden` : ''}</small>${pc ? `<label><input type="checkbox" data-act="fits" data-key="fits" ${ui.fitsOnly ? 'checked' : ''}> Fits the PC on my bench</label>` : ''}<label>Sort <select data-act="sort" data-key="sort"><option value="low" ${shop.sort === 'low' ? 'selected' : ''}>Cheapest first</option><option value="high" ${shop.sort === 'high' ? 'selected' : ''}>Dearest first</option></select></label></div>
+  return `${top}<div class="shop"><nav aria-label="Departments" data-scroll="departments">${Object.entries(TYPES).map(([t, name]) => `<button data-act="type" data-id="${t}" data-key="type-${t}" aria-pressed="${!word && ui.type === t}">${name}</button>`).join('')}</nav>
+    <div data-scroll="${word ? 'found' : ui.type}"><div class="tools"><b>${word ? `“${esc(shop.find)}”` : TYPES[ui.type]}</b><small>${k.many(found.length, 'item')}${hidden ? `, ${hidden} hidden` : ''}</small>${pc ? `<label><input type="checkbox" data-act="fits" data-key="fits" ${ui.fitsOnly ? 'checked' : ''}> Fits the PC on my bench</label>` : ''}<label>Sort <select data-act="sort" data-key="sort"><option value="low" ${shop.sort === 'low' ? 'selected' : ''}>Cheapest first</option><option value="high" ${shop.sort === 'high' ? 'selected' : ''}>Dearest first</option></select></label></div>
     <div class="grid">${found.map(card).join('') || `<p>Nothing here ${filter ? 'fits that PC' : 'matches'}.${filter && ui.type === 'strip' ? ' There is nowhere on the board to plug a light in.' : ''}</p>`}</div></div></div>`;
 }
 
@@ -142,15 +142,15 @@ function news(k) {
 // ---------- Storeroom ----------
 export function shelves({ state }) {
   const known = R.owns(state, 'tester'); const out = new Map();
-  state.items.forEach((item, n) => { const key = [item.id, item.used ? 1 : 0, item.used && known ? (item.broken ? 1 : 0) : ''].join('-') + (item.keep ? `-${item.keep}` : '') + (item.kb ? `-${n}` : ''); if (!out.has(key)) out.set(key, { key, item, n, count: 0 }); out.get(key).count++; });
+  state.items.forEach((item, n) => { const key = [item.id, item.used ? 1 : 0, item.used && known ? (item.broken ? 1 : 0) : ''].join('-') + (R.ownerOf(item) ? `-${item.keep ? 'k' : 'f'}${R.ownerOf(item)}` : '') + (item.kb ? `-${n}` : ''); if (!out.has(key)) out.set(key, { key, item, n, count: 0 }); out.get(key).count++; });
   return [...out.values()].sort((a, b) => Object.keys(TYPES).indexOf(PARTS[a.item.id].type) - Object.keys(TYPES).indexOf(PARTS[b.item.id].type));
 }
 function stock(k) {
   const { state, ui } = k; const all = shelves(k); const kinds = [...new Set(all.map((s) => PARTS[s.item.id].type))]; const list = all.filter((s) => !kinds.includes(ui.kind) || PARTS[s.item.id].type === ui.kind); const at = all.find((s) => s.key === ui.shelfAt);
   return `<div class="stock"><nav aria-label="Shelves"><button data-act="kind" data-id="" data-key="kind-" aria-pressed="${!kinds.includes(ui.kind)}">Everything</button>${kinds.map((t) => `<button data-act="kind" data-id="${t}" data-key="kind-${t}" aria-pressed="${ui.kind === t}">${TYPES[t]}</button>`).join('')}</nav>
-    <div class="racks" data-scroll="racks">${list.map((s) => `<button data-act="shelfat" data-id="${s.key}" data-key="shelf-${s.key}" aria-pressed="${s === at}">${pic(k.photo(s.item.id))}${s.count > 1 ? `<em>×${s.count}</em>` : ''}<b>${PARTS[s.item.id].name}</b><small class="${k.condition(s.item).includes('faulty') ? 'bad' : ''}">${k.condition(s.item)}</small></button>`).join('') || '<div class="empty"><p>The shelves are bare.</p></div>'}
-    ${state.orders.length ? `<div class="van"><b>On the van for tomorrow</b><small>${state.orders.map((id) => PARTS[id].name).join(', ')}</small></div>` : ''}</div>
-    ${at ? `<aside>${pic(k.photo(at.item.id), PARTS[at.item.id].name)}<h3>${PARTS[at.item.id].name}</h3><p>${k.condition(at.item)}. ${specs(PARTS[at.item.id])}</p>${at.item.keep ? '<p class="soft">Not yours to sell.</p>' : `<button data-act="sell" data-id="${at.n}" data-key="sell-${at.key}">Sell one for ${k.money(R.sellPrice(state, at.item))}</button>`}</aside>` : ''}</div>`;
+    <div class="racks" data-scroll="racks">${list.map((s) => `<button data-act="shelfat" data-id="${s.key}" data-key="shelf-${s.key}" aria-pressed="${s === at}">${pic(k.photo(s.item.id))}${s.count > 1 ? `<em>×${s.count}</em>` : ''}<b>${PARTS[s.item.id].name}</b>${k.whoseTag(s.item)}<small class="${k.condition(s.item).includes('faulty') ? 'bad' : ''}">${k.condition(s.item)}</small></button>`).join('') || '<div class="empty"><p>The shelves are bare.</p></div>'}
+    ${state.boxes.length ? `<div class="van"><b>Still taped up, by the window</b><small>${state.boxes.flatMap((b) => b.parts).map((id) => PARTS[id].name).join(', ')}</small></div>` : ''}${state.orders.length ? `<div class="van"><b>On the van for tomorrow</b><small>${state.orders.flat().map((id) => PARTS[id].name).join(', ')}</small></div>` : ''}</div>
+    ${at ? `<aside>${pic(k.photo(at.item.id), PARTS[at.item.id].name)}<h3>${PARTS[at.item.id].name}</h3><p>${k.condition(at.item)}. ${specs(PARTS[at.item.id])}</p>${k.whoseTag(at.item)}${R.ownerOf(at.item) ? `<p class="soft">${at.item.keep ? 'Not yours to sell.' : `Not yours to sell until ${k.whose(at.item)} has the PC back.`}</p>` : `<button data-act="sell" data-id="${at.n}" data-key="sell-${at.key}">Sell one for ${k.money(R.sellPrice(state, at.item))}</button>`}</aside>` : ''}</div>`;
 }
 
 // ---------- Room planner ----------

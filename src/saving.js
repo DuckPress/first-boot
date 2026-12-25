@@ -15,3 +15,16 @@ export function createSharpness(most = 0.75, least = 0.45) {
     return now;
   };
 }
+
+// The same for high quality, but only when the graphics card is what holds it up: `work` is how long the card was busy with a picture, and `each`
+// how long it was until the next one. A screen or a browser that shows fewer pictures by itself is no reason to draw them smaller.
+export function createPace(least = 0.7) {
+  let now = 1; let count = 0; let sum = 0; let busy = 0; let calm = 0; let wait = 8;
+  return (each, work) => {
+    sum += each; busy += work; if (++count < 45) return now;
+    const [gap, load] = [sum / count, busy / count]; count = sum = busy = 0;
+    if (gap > 18.5 && load > gap * 0.7) { now = Math.max(least, Math.round((now - 0.1) * 100) / 100); wait = Math.min(wait * 2, 120); calm = 0; }
+    else if (load < Math.min(gap, 16.7) * 0.75 && now < 1 && ++calm >= wait) { now = Math.round((now + 0.1) * 100) / 100; calm = 0; }
+    return now;
+  };
+}

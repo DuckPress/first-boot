@@ -19,8 +19,8 @@ export const TREE = {
   restorer: { branch: 'nose', needs: 'eye', name: 'Restorer', text: 'Used PCs you repair sell for 10% more.' },
 
   charm:    { branch: 'shop', name: 'Warm welcome', text: 'Tips are half as big again.' },
-  shelf:    { branch: 'shop', needs: 'charm', name: 'Bigger shelf', price: 400, level: 4, text: 'Take five jobs at once, not three.' },
-  word:     { branch: 'shop', needs: 'charm', name: 'Word gets round', text: 'One more email every morning.' },
+  shelf:    { branch: 'shop', needs: 'charm', name: 'Bigger shelf', price: 400, level: 4, text: 'Take five jobs at once, not four.' },
+  word:     { branch: 'shop', needs: 'charm', name: 'Word gets round', text: 'One more email every day.' },
   patience: { branch: 'shop', needs: 'word', name: 'Patient customers', text: 'Every new job gets one more day, except rush jobs.' },
   trade:    { branch: 'shop', name: 'Trade account', text: 'Next-day delivery is free, and right now costs half.' },
   bulk:     { branch: 'shop', needs: 'trade', name: 'Bulk prices', text: 'New parts cost 5% less.' },

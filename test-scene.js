@@ -28,12 +28,12 @@ const { createScene, saving, createSharpness, R } = await import(`data:text/java
 function start() {
   const canvas = listens({ style: {}, width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, parentElement: { clientWidth: 1280, clientHeight: 720 }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), setPointerCapture() {}, releasePointerCapture() {} });
   canvas.getRootNode = () => globalThis.document; canvas.ownerDocument = globalThis.document;
-  const hovers = []; const done = []; const scene = createScene(canvas, { onAct: (t) => done.push(t), onMiss() {}, onHover: (h) => hovers.push(h), onGo() {}, onLook() {}, onPause() {}, onFrame() {}, onSound() {} });
+  const hovers = []; const done = []; const went = []; const looks = []; const slow = []; const scene = createScene(canvas, { onAct: (t) => done.push(t), onMiss() {}, onHover: (h) => hovers.push(h), onGo: (x) => went.push(x), onLook: (x) => looks.push(x), onPause() {}, onFrame() {}, onSound() {}, onSlow: () => slow.push(1) });
   let now = performance.now(); const run = (seconds, each = 1000 / 60) => { const from = card.pictures; for (let t = 0; t < seconds * 1000; t += each) card.loop(now += each); return card.pictures - from; };
   scene.setQuality(true); scene.dress({ paint: 'teal', floor: 'boards', lamps: 'shades', owned: [] });
   // Says whether the shadows had to be drawn again, which happens whenever something was built.
   const built = (change) => { run(1); card.shadowMap.needsUpdate = false; change(); run(0.1); return card.shadowMap.needsUpdate; };
-  return { scene, canvas, hovers, done, run, built };
+  return { scene, canvas, hovers, done, went, looks, slow, run, built };
 }
 let n = 5; const rng = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
 const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
@@ -42,7 +42,7 @@ const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
   const { scene, canvas, hovers, run, built } = start(); assert(card.shadowMap.enabled);
   scene.setView('bench', true); assert(run(1) >= 60, 'the bench is not drawn'); assert(built(() => scene.setPc(pc, same(), '', null)), 'the PC never arrived');
   assert(!built(() => scene.setPc(pc, same(), '', null)), 'the same PC was built again'); assert(built(() => { R.act({ tools: [], items: [] }, pc, same()[0]); scene.setPc(pc, same(), '', null); }), 'a turned screw does not show');
-  const room = { pcs: [{ id: 3, box: 'crate' }], boxes: 1, shown: [pc] }; assert(built(() => scene.setRoom(room))); assert(!built(() => scene.setRoom({ ...room, pcs: [{ id: 3, box: 'crate' }] })), 'the same room was built again'); assert(built(() => scene.setRoom({ ...room, boxes: 2 })), 'a new parcel does not show');
+  const room = { pcs: [{ id: 3, box: 'crate' }], boxes: [{ id: 1, shop: 'Parts & Parcel' }], shown: [pc] }; assert(built(() => scene.setRoom(room))); assert(!built(() => scene.setRoom({ ...room, pcs: [{ id: 3, box: 'crate' }] })), 'the same room was built again'); assert(built(() => scene.setRoom({ ...room, boxes: [...room.boxes, { id: 2, shop: 'Mei' }] })), 'a new parcel does not show');
   // However fast the mouse moves, it is looked up once for every picture.
   const at = scene.where(same()[0]); assert(at); hovers.length = 0; for (let i = 0; i < 20; i++) canvas.fire('pointermove', { clientX: at.x, clientY: at.y, buttons: 0, pointerType: 'mouse' }); run(0.01); assert.equal(hovers.length, 1); assert(hovers[0]?.target, 'the mouse does not find a screw');
   // At the desk a few pictures a second will do, but a photo paints over the screen, so the next one follows at once.
@@ -52,6 +52,15 @@ const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
   const { scene, done, run } = start(); scene.setView('bench', true); scene.setPc(pc, same(), '', null); run(1); const t = same().find((x) => x.kind === 'screw'); const { x, y } = scene.where(t);
   scene.startHold(t, x, y); run(1); assert.deepEqual(done, [t]); scene.startHold(t, x, y); run(0.1); scene.setView('door'); run(2); assert.equal(done.length, 1, 'a screw was turned after closing time');
 }
+{ // A box opens when E is held for a moment. Letting go too soon leaves it shut.
+  const { scene, canvas, went, looks, run } = start(); scene.setRoom({ pcs: [], boxes: [{ id: 4, shop: 'Mei' }, { id: 5, shop: 'Mei' }, { id: 6, shop: 'Mei' }], shown: [] }); scene.setView('room', true); run(0.5);
+  const keys = (type, code) => globalThis.fire(type, { code, key: code, preventDefault() {} }); let tries = 0; while (!looks.at(-1)?.startsWith('box:') && tries++ < 200) { keys('keydown', 'ArrowRight'); run(0.05); keys('keyup', 'ArrowRight'); run(0.1); }
+  assert.match(looks.at(-1) || '', /^box:/, 'the boxes cannot be found'); const seen = looks.at(-1); assert.notEqual(seen, 'box:4', 'a box under another one can be opened');
+  scene.use(); run(0.4); keys('keyup', 'KeyE'); run(2); assert.deepEqual(went, [], 'it opened after letting go'); scene.use(); run(1.2); assert.deepEqual(went, [seen]);
+  // The same with the mouse button, once the game has the mouse.
+  globalThis.document.pointerLockElement = canvas; const at = { clientX: 640, clientY: 360, pointerId: 1, pointerType: 'mouse', target: canvas }; went.length = 0;
+  canvas.fire('pointerdown', at); run(0.4); globalThis.fire('pointerup', at); run(2); assert.deepEqual(went, [], 'a short click opened it'); canvas.fire('pointerdown', at); run(1.2); globalThis.fire('pointerup', at); run(1); assert.deepEqual(went, [seen], 'the mouse button does not open it once'); globalThis.document.pointerLockElement = null;
+}
 { // Compatibility mode: no shadows, half the pictures, and a smaller one only while the device is struggling.
   saving.on = true; const { run, scene } = start(); assert.equal(card.shadowMap.enabled, false); assert.equal(card.ratio, 0.75); scene.setView('bench', true); const half = run(2) / 2; assert(half >= 50 && half <= 64, `${half / 2} pictures a second`); // the room and the hands are drawn apart
   run(4); run(6, 90); assert(card.ratio < 0.75, 'a slow device gets no help'); run(60); assert.equal(card.ratio, 0.75, 'the picture stays small for ever');
@@ -60,6 +69,17 @@ const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
   const next = createSharpness(); const play = (ms, times) => { let r; let changes = 0; let was = null; for (let i = 0; i < times; i++) { r = next(ms); if (was !== null && r !== was) changes++; was = r; } return [r, changes]; };
   for (let i = 0; i < 8; i++) next(200); assert.deepEqual(play(33, 600), [0.75, 0]); assert.equal(play(90, 2000)[0], 0.45); assert.equal(play(33, 40000)[0], 0.75);
   let changes = 0; for (let i = 0; i < 40; i++) { changes += play(33, 1200)[1]; changes += play(60, 60)[1]; } assert(changes < 30, `the size changed ${changes} times`);
+}
+{ // High quality draws smaller only when the graphics card is what holds it up, and goes back once there is room again.
+  const { createPace } = await import('./src/saving.js'); const play = (pace, each, work, times) => { let r; for (let i = 0; i < times; i++) r = pace(each, work); return r; };
+  assert.equal(play(createPace(), 29, 14, 3000), 1, 'a slow screen makes the picture small'); assert.equal(play(createPace(), 16.7, 9, 3000), 1); const p = createPace(); assert.equal(play(p, 26, 24, 45), 0.9); assert.equal(play(p, 26, 24, 3000), 0.7); assert.equal(play(p, 16.7, 9, 45 * 400), 1);
+}
+{ // High quality is given up on the title screen, for a card that stays too slow. Not for one that has to wake up first, and never during play.
+  saving.on = false; const real = performance.now; const tell = (view, cost) => { const { scene, run, slow } = start(); let t = 0; let n = 0; performance.now = () => t; card.getContext = () => ({ readPixels() { t += cost(n++); } }); scene.setView(view, true); scene.warm([]); run(1); performance.now = real; return slow.length; };
+  assert.equal(tell('title', (n) => (n < 20 ? 47 : 35)), 1, 'a slow card keeps high quality'); /* as measured in Firefox on Intel graphics */ assert.equal(tell('title', (n) => (n < 5 ? 59 : 11)), 0, 'a card that was asleep loses it'); assert.equal(tell('title', (n) => (n ? 11 : 1200)), 0); assert.equal(tell('bench', () => 47), 0, 'the quality changes during play');
+}
+{ // What has been shown to the graphics card once is not drawn below the floor again.
+  const { scene, run, built } = start(); scene.warm([[pc, same()]]); scene.prepare(pc); scene.setView('title', true); run(3); scene.prepare(pc); assert(!built(() => scene.prepare(pc)), 'the same parts were got ready twice');
 }
 console.log('scene.js draws what has changed, and no more');
 process.exit();

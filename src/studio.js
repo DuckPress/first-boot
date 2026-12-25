@@ -1,6 +1,7 @@
 // Takes the pictures for the parts shop, the storeroom and the marketplace from the same models you hold in your hands.
 import * as THREE from 'three';
 import { drawItem } from './models.js';
+import { PARTS } from './parts.js';
 import { createPcView, free } from './pcview.js';
 
 export function createStudio(renderer, reflections) {
@@ -22,7 +23,7 @@ export function createStudio(renderer, reflections) {
     const page = document.createElement('canvas'); page.width = w; page.height = h; const g = page.getContext('2d'); g.imageSmoothingQuality = 'high';
     g.drawImage(big, 0, big.height - ph, pw, ph, 0, 0, w, h);
     renderer.setScissorTest(false); renderer.setViewport(old); renderer.setClearColor(ink, alpha);
-    return page.toDataURL('image/jpeg', 0.86);
+    return page.toDataURL('image/jpeg', 0.9);
   }
   // Stands back just far enough to fit it all in, a little above and to the left.
   function frame(thing, w, h) {
@@ -34,20 +35,23 @@ export function createStudio(renderer, reflections) {
     camera.position.copy(middle).add(new THREE.Vector3(-0.42, 0.34, 1).normalize().multiplyScalar(far * 1.08)); camera.lookAt(middle);
   }
   const PAPER = 0xdfe5e9;
-  function photo(id, w = 220, h = 165) {
+  function photo(id, w = 480, h = 360) { // twice the size it is usually shown at, so it stays sharp on the product page
     if (!album.has(id)) {
       const g = new THREE.Group(); drawItem(g, id); scene.add(g);
+      if (PARTS[id]?.type === 'ram') { g.children[0].rotation.y = 1.2; g.rotation.z = Math.PI / 2 - 0.12; } // a stick on its edge is hardly there: lay it down and show its face
       g.traverse((o) => { if (o.name === 'lamp') o.material = new THREE.MeshBasicMaterial({ color: 0x59cfff }); });
       frame(g, w, h); album.set(id, snap(scene, camera, w, h, PAPER));
       scene.remove(g); free(g);
     }
     return album.get(id);
   }
-  function photoPc(owner, pc, w = 260, h = 220) {
+  function photoPc(owner, pc, w = 440, h = 372) {
     if (!pcs.has(owner)) {
       pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); pcs.set(owner, snap(scene, camera, w, h, PAPER)); pcView.set(null);
     }
     return pcs.get(owner);
   }
-  return { photo, photoPc, snap };
+  // Everything a picture of a part needs from the graphics card, asked for before the first one.
+  const warm = (g) => renderer.compile?.(g, camera, scene);
+  return { warm, photo, has: (id) => album.has(id), photoPc, snap };
 }

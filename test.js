@@ -19,10 +19,11 @@ const robot = (state, job) => play(state, job, { overnight: () => R.endDay(state
 
 const TOP = R.LEVELS.at(-1);
 const lights = new Set();
-const stateAt = (xp, more) => ({ ...R.newGame(rng), xp, cash: 9000, inbox: [], ...more });
+const stateAt = (xp, more) => ({ ...R.newGame(rng), xp, cash: 9000, inbox: [], later: [], ...more });
 const [share, shares] = (process.argv[2] || '1/1').split('/').map(Number);
-for (const xp of R.LEVELS.filter((_, i) => i % shares === share - 1)) {
-  for (const type of R.JOB_TYPES) {
+for (const [l, xp] of R.LEVELS.entries()) {
+  for (const [t, type] of R.JOB_TYPES.entries()) {
+    if ((l * 7 + t) % shares !== share - 1) continue;
     let profit = 0; let same = 0;
     const runs = 50;
     for (let i = 0; i < runs; i++) {
@@ -48,6 +49,7 @@ for (const xp of R.LEVELS.filter((_, i) => i % shares === share - 1)) {
     if (xp === R.LEVELS[8]) { console.log(`${type}: average profit $${Math.round(profit)}`); assert(same > runs * 0.6, `${type} hardly ever appears`); }
   }
 }
+for (let i = 0; i < 600 && lights.size < 7; i++) lights.add(R.boot(R.makeJob(stateAt(R.LEVELS[i % R.LEVELS.length]), 'diagnose', rng).pc).light); // a small share of the levels has not met them all
 assert.deepEqual([...lights].sort(), ['all', 'boot', 'cpu', 'dram', 'heat', 'none', 'vga'], 'a diagnose symptom never appears');
 
 if (share !== shares) { console.log(`Jobs ${share}/${shares} passed`); process.exit(); }
@@ -133,7 +135,7 @@ for (const type of ['build', 'replace']) {
 
 // Taking only the broken part and giving up does not pay either, and costs the same as a good one, so it gives nothing away.
 {
-  const state = stateAt(TOP, { tools: ['salvage'] }); let job; do job = R.makeJob(state, 'replace', rng); while (!job.pc.parts.gpu.broken);
+  const state = stateAt(TOP, { tools: ['salvage'] }); let job; do job = R.makeJob(state, 'replace', rng); while (!job.pc.parts.gpu?.broken); // some PCs have no card
   state.inbox.push(job); R.accept(state, job.id); const { cash } = state;
   job.pc.panel = { on: false, screws: [false, false] }; job.pc.parts.gpu.screws = [false];
   R.act(state, job.pc, R.targets(job.pc, 'remove').find((t) => t.slot === 'gpu' && t.kind === 'part'));
@@ -207,7 +209,7 @@ for (let i = 0, low = 0; i < 6000; i++) {
   assert.equal(R.fitOut(state, 'oak'), 'Needs level 6'); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, state.fit.paint, R.appeal(state)], [850, 'cream', 1]);
   assert.equal(R.fitOut(state, 'teal'), ''); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, R.appeal(state)], [850, 1], 'changing back costs money or appeal');
   state.xp = TOP; assert.equal(R.fitOut(state, 'oak'), 'You cannot afford that yet'); state.cash = 1e5;
-  const places = R.maxJobs(state); for (const id of Object.keys(FITTINGS)) assert.equal(R.fitOut(state, id), ''); assert.equal(R.maxJobs(state), places + 3);
+  const places = R.maxJobs(state); for (const id of Object.keys(FITTINGS)) assert.equal(R.fitOut(state, id), ''); assert.equal(R.maxJobs(state), places + 3); assert.equal(R.maxJobs({ ...state, tools: ['shelf'] }), 8, 'more PCs than there are places to put them'); assert.equal(R.maxJobs(stateAt(0)), 4);
   const pay = (s) => { const j = R.makeJob(s, 'virus', seeded(3)); return j.pay - j.deposit; }; assert(pay(state) > pay(stateAt(TOP)), 'appeal does not pay');
   // The window takes only finished PCs of your own, up to its limit, and each can be sold later for the usual price.
   const PLACES = R.showPlaces(state); assert.equal(PLACES, 6);
@@ -291,16 +293,17 @@ for (let run = 0; run < 25; run++) {
 
 // The bank: whatever happens in a shop, the entries add up to the change in cash.
 {
-  const state = R.newGame(rng); let start = state.cash; const sum = () => state.ledger.reduce((n, l) => n + l.amount, 0); state.xp = TOP;
+  const came = new Set(); const night = () => { for (const m of state.mails) came.add(m.kind); R.endDay(state, rng); for (const m of state.mails) came.add(m.kind); }; const state = R.newGame(rng); let start = state.cash; const sum = () => state.ledger.reduce((n, l) => n + l.amount, 0); state.xp = TOP;
   for (let d = 0; d < 25; d++) {
     for (const j of [...state.inbox]) if (state.inbox.includes(j) && state.jobs.length < R.maxJobs(state) && j.type !== 'loop' && !R.accept(state, j.id)) { const was = state.cash; if (d % 5 === 4) R.giveUp(state, j); else { state.cash += 5000; start += 5000; robot(state, j); R.finish(state, j); } assert(Number.isFinite(was)); }
     if (state.market[0] && state.cash > state.market[0].price) { R.buyUsed(state, state.market[0].id); const own = state.jobs.find((j) => j.type === 'flip'); if (own) { state.cash += 5000; start += 5000; robot(state, own); R.finish(state, own); } }
     R.award(state); R.upgrade(state, 'quick'); R.fitOut(state, 'cream'); if (state.items.length) R.sell(state, state.items[0]);
     assert.equal(state.ledger.length < 200 ? start + sum() : state.cash, state.cash, 'money moved without the bank knowing'); if (state.ledger.length >= 200) break;
-    R.endDay(state, rng);
+    night();
   }
   assert(state.ledger.every((l) => l.amount && l.text && !/undefined|NaN/.test(l.text))); assert(new Set(state.ledger.map((l) => l.kind)).size >= 5);
-  assert(state.mails.length <= 30 && ['receipt', 'bank', 'person', 'junk'].every((k) => state.mails.some((m) => m.kind === k)), 'a kind of mail never comes');
+  for (let d = 0; d < 60 && !came.has('junk'); d++) night(); // it only comes some nights
+  assert(state.mails.length <= 30 && ['receipt', 'bank', 'person', 'junk'].every((k) => came.has(k)), 'a kind of mail never comes');
   assert(state.reviews.length && state.reviews.every((r) => r.name && r.text && r.stars >= 1 && r.stars <= 5)); assert.equal(new Set([...state.mails, ...state.jobs, ...state.inbox].map((m) => m.id)).size, state.mails.length + state.jobs.length + state.inbox.length, 'two things share an id');
   const older = JSON.parse(JSON.stringify(state)); for (const k of ['ledger', 'mails', 'reviews']) delete older[k]; assert.deepEqual([R.upgradeSave(older).ledger, older.mails, older.reviews], [[], [], []]);
 }
@@ -440,12 +443,12 @@ for (const late of [false, true]) {
 
 // Mending: the customer's own part has to come back, a healthy capacitor costs money, and none of it can be sold or bought round.
 {
-  const start = () => { const s = stateAt(TOP); let j; do j = R.makeJob(s, 'mend', rng); while (j.goals.mend !== 'gpu'); s.inbox.push(j); R.accept(s, j.id); j.pc.panel = { on: false, screws: [false, false] }; for (let t; !s.items.length && (t = R.targets(j.pc, 'remove').find((x) => x.slot === 'gpu'));) R.act(s, j.pc, t); return [s, j, s.items[0]]; };
+  const start = () => { const s = stateAt(TOP); let j; do j = R.makeJob(s, 'mend', rng); while (j.goals.mend !== 'gpu' || R.twoSided(j.pc)); s.inbox.push(j); R.accept(s, j.id); j.pc.panel = { on: false, screws: [false, false] }; for (let t; !s.items.length && (t = R.targets(j.pc, 'remove').find((x) => x.slot === 'gpu'));) R.act(s, j.pc, t); return [s, j, s.items[0]]; };
   const [s, job, card] = start(); assert(card.broken && card.keep === job.id && R.isBurnt(card) && card.caps.length === 12);
   const { cash } = s; const fine = card.caps.findIndex((c) => !R.BAD_CAPS.includes(c)); assert.equal(R.solder(s, card, fine), false); assert.equal(s.cash, cash - R.CAP_PRICE); assert(card.broken);
   R.sell(s, card); assert.deepEqual([s.items.length, s.cash], [1, cash - R.CAP_PRICE], "a customer's part was sold");
   const mended = () => R.checklist(job).find((c) => c.text.startsWith('Their own')).ok; const place = (item) => R.act(s, job.pc, R.targets(job.pc, 'install', item).find((t) => t.slot === 'gpu'), item);
-  assert.equal(R.buy(s, [card.id], 'fast'), ''); place(s.items[1]); assert.equal(mended(), false, 'a new card passed for their own'); R.act(s, job.pc, R.targets(job.pc, 'remove').find((t) => t.slot === 'gpu'));
+  assert.equal(R.buy(s, [card.id], 'fast'), ''); R.openBox(s, s.boxes[0].id); place(s.items[1]); assert.equal(mended(), false, 'a new card passed for their own'); R.act(s, job.pc, R.targets(job.pc, 'remove').find((t) => t.slot === 'gpu'));
   card.caps.forEach((c, i) => { if (R.BAD_CAPS.includes(c)) assert.equal(R.solder(s, card, i), true); }); assert.equal(card.broken, false); assert.equal(s.cash < cash, true);
   place(card); assert.equal(mended(), true); assert.equal(R.missingParts(job), 0);
   const [s2, job2, card2] = start(); R.giveUp(s2, job2); assert.equal(card2.keep, undefined, 'a part still belongs to somebody who has been paid for it');
@@ -499,7 +502,7 @@ for (const late of [false, true]) {
 {
   const old = { v: 1, day: 9, cash: 812, xp: 430, ratings: [5, 4], inbox: [], jobs: [{}], items: [{ id: 'ember', broken: false, used: true }], orders: ['pika60'], tools: ['quick'], bench: 3, nextId: 20 };
   const state = R.upgradeSave(old, rng);
-  assert.deepEqual([state.v, state.day, state.cash, state.xp, state.jobs.length, state.inbox.length, state.tools[0]], [2, 9, 812, 430, 0, 3, 'quick']);
+  assert.deepEqual([state.v, state.day, state.cash, state.xp, state.jobs.length, state.inbox.length, state.tools[0]], [2, 9, 812, 430, 0, 2, 'quick']);
   const older = JSON.parse(JSON.stringify(state)); for (const j of older.inbox) for (const k of ['glow', 'coolant', 'tidy']) delete j.pc[k];
   assert.equal(R.upgradeSave(older).inbox[0].pc.coolant.level, 0, 'a shop from before water loops cannot be opened');
   assert.equal(R.upgradeSave(state), state); assert.equal(R.upgradeSave(null), null); assert.equal(R.upgradeSave({ v: 99 }), null);
@@ -560,6 +563,25 @@ for (const theme of Object.keys(THEMES)) {
   assert.deepEqual([job.pc.coolant.level, job.pc.coolant.tested], [0, false]);
 }
 
+// Parts come in boxes. Nothing is in the stock before its box has been cut open, and what a client sends stays theirs.
+{
+  const s = stateAt(TOP); s.cash = 1e4; s.items = []; assert.equal(R.buy(s, ['puck', 'pika60'], 'fast'), ''); assert.deepEqual([s.items.length, s.boxes.length, s.orders.length], [0, 1, 0]);
+  R.buy(s, ['gale'], 'slow'); R.buy(s, ['puck'], 'slow'); assert.equal(s.boxes.length, 1, 'a box came before the night'); s.jobs = []; R.endDay(s, rng); assert.deepEqual([s.boxes.length, s.orders.length, s.items.length], [3, 0, 0], 'one box for each order');
+  assert.deepEqual(R.openBox(s, s.boxes[0].id).parts, ['puck', 'pika60']); assert.deepEqual(s.items.map((i) => i.id), ['puck', 'pika60']); assert.equal(R.openBox(s, -1), null); assert.equal(s.boxes.length, 2);
+  const kit = { cpu: 'volt5', gpu: 'pika60' }; const job = { ...R.makeJob(s, 'dust', rng), name: 'Mei', goals: { kit } }; s.inbox.push(job); R.accept(s, job.id); const box = s.boxes.at(-1); assert.deepEqual([box.shop, box.keep], ['Mei', job.id]); R.openBox(s, box.id); assert.equal(s.items.filter((i) => i.keep === job.id).length, 2);
+  // Shops from before the boxes: one plain list on order, and no boxes at all.
+  const old = JSON.parse(JSON.stringify(s)); delete old.boxes; old.orders = ['gale', 'puck']; const file = R.fromFile(JSON.stringify({ firstBoot: 1, shop: old }), rng); assert.deepEqual([file?.orders, file?.boxes], [[['gale', 'puck']], []]);
+}
+// What comes out of a customer's PC is theirs until the PC has gone home. Your own parts stay yours, also after a visit to it.
+{
+  const s = stateAt(TOP); s.cash = 1e4; s.jobs = []; s.items = []; let job; do job = R.makeJob(s, 'dust', rng); while (!job.pc.parts.gpu || R.twoSided(job.pc)); s.inbox.push(job); R.accept(s, job.id); job.pc.panel = { on: false, screws: [false, false] };
+  const out = () => { for (let t; job.pc.parts.gpu && (t = R.targets(job.pc, 'remove').find((x) => x.slot === 'gpu'));) R.act(s, job.pc, t); return s.items.at(-1); };
+  const theirs = out(); assert.equal(R.ownerOf(theirs), job.id); const { cash } = s; R.sell(s, theirs); assert.deepEqual([s.cash, s.items.includes(theirs)], [cash, true], 'a part was sold before its PC went home'); assert(R.isElses(theirs, { id: -1 }) && !R.isElses(theirs, job));
+  const mine = { id: theirs.id, used: false, broken: false }; s.items.push(mine); R.act(s, job.pc, R.targets(job.pc, 'install', mine).find((t) => t.slot === 'gpu'), mine); assert.equal(R.ownerOf(out()), undefined, 'a new part became the customer\'s');
+  const old = JSON.parse(JSON.stringify(s)); for (const p of Object.values(old.jobs[0].pc.parts)) delete p.from; assert.equal(R.upgradeSave(old, rng).jobs[0].pc.parts.cpu.from, job.id, 'an older shop forgets whose parts they are');
+  R.giveUp(s, job); assert.equal(R.ownerOf(theirs), undefined); R.sell(s, theirs); assert(!s.items.includes(theirs), 'it should be yours by now');
+}
+
 // A part that has left the game takes its PC with it, and nothing else.
 {
   const state = stateAt(R.LEVELS[4]); for (const t of ['dust', 'virus', 'ram']) state.inbox.push(R.makeJob(state, t, rng)); R.endDay(state, rng); state.inbox = state.inbox.filter((j) => j.pc.parts.cpu);
@@ -567,7 +589,7 @@ for (const theme of Object.keys(THEMES)) {
   first.pc.parts.gpu = { id: 'gone', screws: [] }; state.jobs[0].pc.parts.cpu.id = 'gone';
   state.items.push({ id: 'gone' }, { id: 'pika60', used: true }); state.orders.push('gone', 'puck');
   const open = R.upgradeSave(JSON.parse(JSON.stringify(state)), rng);
-  assert.deepEqual([open.inbox.length, open.jobs.length, open.bench, open.items.length, open.orders], [safe, 0, null, 1, ['puck']]);
+  assert.deepEqual([open.inbox.length, open.jobs.length, open.bench, open.items.length, open.orders], [safe, 0, null, 1, [['puck']]]);
 }
 
 // "Fits" means the whole PC still goes together around a new case or board, and nothing that works is hidden.
@@ -657,15 +679,33 @@ for (const theme of Object.keys(THEMES)) {
   assert.equal(offered(Array(10).fill(5))[1], null, 'an unknown shop got a project'); assert.equal(offered(Array(30).fill(5), 100)[1], null, 'a beginner got a project');
   const [s, m] = offered(Array(30).fill(5)); assert(m); assert.equal(R.sign(s, m.id), ''); assert.notEqual(R.sign(s, m.id), '', 'signed twice'); const { total, by, bonus } = s.contract; const mine = () => s.inbox.filter((j) => j.contract); assert.equal(mine().length, total);
   assert.deepEqual(R.fromFile(R.toFile(s)), JSON.parse(JSON.stringify(s)), 'a project changed on its way through a file'); s.jobs = []; s.items = []; s.tools.push('shelf');
-  const [first] = mine(); assert.equal(R.accept(s, first.id), ''); const box = s.items.filter((i) => i.keep === first.id); assert.equal(box.length, Object.keys(first.goals.kit).length); const { cash } = s; R.sell(s, box[0]); assert.equal(s.cash, cash, 'their parts were sold');
-  R.giveUp(s, first); assert.deepEqual([s.items.length, s.jobs.length, mine().length, s.cash, s.ratings.length], [0, 0, total, cash, 30], 'putting one aside should cost nothing'); s.school = null;
+  const [first] = mine(); assert.equal(R.accept(s, first.id), ''); R.openBox(s, s.boxes.at(-1).id); const box = s.items.filter((i) => i.keep === first.id); assert.equal(box.length, Object.keys(first.goals.kit).length); const { cash } = s; R.sell(s, box[0]); assert.equal(s.cash, cash, 'their parts were sold');
+  R.giveUp(s, first); R.accept(s, first.id); assert.equal(s.boxes.length, 1); R.giveUp(s, first); assert.equal(s.boxes.length, 0, 'their box stayed behind'); assert.deepEqual([s.items.length, s.jobs.length, mine().length, s.cash, s.ratings.length], [0, 0, total, cash, 30], 'putting one aside should cost nothing'); s.school = null;
   let paid = 0; for (const j of mine()) { assert.equal(R.accept(s, j.id), ''); robot(s, j); const d = R.finish(s, j); paid += d.bonus; assert.equal(s.items.length, 0, 'something stayed behind'); } assert.deepEqual([paid, s.contract, s.tally.contracts, s.ratings.at(-1)], [bonus, null, 1, 5]); assert(by > s.day);
-  const [late, n] = offered(Array(30).fill(5)); R.sign(late, n.id); late.jobs = []; const [one] = late.inbox.filter((j) => j.contract); R.accept(late, one.id); let news; do news = R.endDay(late, rng); while (late.contract); assert(news.contract); assert.deepEqual([late.jobs.some((j) => j.contract), late.inbox.some((j) => j.contract), late.items.some((i) => i.keep), late.reviews.some((r) => r.stars === 1)], [false, false, false, true]);
+  const [late, n] = offered(Array(30).fill(5)); R.sign(late, n.id); late.jobs = []; const [one] = late.inbox.filter((j) => j.contract); R.accept(late, one.id); let news; do news = R.endDay(late, rng); while (late.contract); assert(news.contract); assert.deepEqual([late.jobs.some((j) => j.contract), late.inbox.some((j) => j.contract), [...late.items, ...late.boxes].some((i) => i.keep), late.reviews.some((r) => r.stars === 1)], [false, false, false, true]);
   // Parts you added yourself come back, when a PC is put aside and when the time is up. What is shipped goes with the client.
-  for (const end of ['aside', 'late']) { const [q, o] = offered(Array(30).fill(5)); R.sign(q, o.id); q.jobs = []; q.items = []; const j = q.inbox.find((x) => x.contract); R.accept(q, j.id); const box = q.items.pop(); j.pc.parts[Object.keys(j.goals.kit).find((x) => j.goals.kit[x] === box.id)] = { ...box, screws: [] }; j.pc.parts.hub = { id: 'hub', used: false, broken: false, screws: [] };
+  for (const end of ['aside', 'late']) { const [q, o] = offered(Array(30).fill(5)); R.sign(q, o.id); q.jobs = []; q.items = []; const j = q.inbox.find((x) => x.contract); R.accept(q, j.id); R.openBox(q, q.boxes.at(-1).id); const box = q.items.pop(); j.pc.parts[Object.keys(j.goals.kit).find((x) => j.goals.kit[x] === box.id)] = { ...box, screws: [] }; j.pc.parts.hub = { id: 'hub', used: false, broken: false, screws: [] };
     if (end === 'aside') R.giveUp(q, j); else while (q.contract) R.endDay(q, rng); assert.deepEqual(q.items.filter((i) => i.id === 'hub'), [{ id: 'hub', used: false, broken: false }], `your own part was lost: ${end}`); assert(!q.items.some((i) => i.keep), 'their parts were left behind'); }
   { const [q, o] = offered(Array(30).fill(5)); R.sign(q, o.id); q.jobs = []; R.accept(q, q.inbox.find((x) => x.contract).id); const f = JSON.parse(R.toFile(q)); f.shop.contract = null; const open = R.fromFile(JSON.stringify(f)); assert(!open.jobs.some((x) => x.contract) && !open.inbox.some((x) => x.contract), 'PCs of a project that does not exist'); }
   const [gone, g] = offered(Array(30).fill(5)); R.sign(gone, g.id); for (const j of gone.inbox) if (j.contract) j.goals.kit.cpu = 'gone'; assert.equal(R.upgradeSave(JSON.parse(JSON.stringify(gone))).contract, null, 'a project with parts that no longer exist goes on');
+}
+
+// Mail comes all day long: a few jobs in the morning, the rest spread out, never into a full box, and nothing is lost when you go home early.
+for (const xp of [0, R.LEVELS[4], TOP]) {
+  const s = stateAt(xp); let jobs = 0; let morning = 0; const days = 60;
+  for (let d = 0; d < days; d++) {
+    s.inbox = []; s.jobs = []; s.callers = []; R.endDay(s, rng); if (d % 2) morning += s.inbox.filter((j) => !j.contract && !j.school).length; const times = s.later.map((x) => x.at); assert.deepEqual(times, [...times].sort((a, b) => a - b)); assert(times.length >= 3 && times[0] > R.OPEN && times.at(-1) < R.CLOSE - 60);
+    assert.deepEqual(R.bringMail(s), [], 'mail came before its time'); if (d % 2) { jobs += times.length; continue; } // this day they go home early
+    for (s.time = R.OPEN; s.time < R.CLOSE; s.time += 30) { const come = R.bringMail(s); jobs += come.length; for (const j of come) assert(!R.rushMissed(s, j) && s.inbox.includes(j)); s.inbox = []; }
+  }
+  assert(jobs / days >= 3.3 && morning / (days / 2) < 4, `${jobs / days} jobs came during the day, and ${morning / (days / 2)} in the morning`); assert.equal(R.fromFile(R.toFile(s))?.later.length, s.later.length);
+}
+{ const s = stateAt(TOP); while (R.bringMail(s, true).length || s.inbox.length < 8) R.endDay(s, rng); assert(s.inbox.filter((j) => !j.contract && !j.school).length <= 8); }
+// The side panel comes off and goes back on while the PC runs. Anything else switches it off.
+{
+  const s = stateAt(TOP); let pc; do pc = R.randomPc(3, rng, false); while (R.twoSided(pc)); assert(R.pressPower(pc).ok); const go = (mode, want, held) => R.act(s, pc, R.targets(pc, mode, held).find(want), held);
+  while (pc.panel.on) go('remove', (t) => t.slot === 'panel'); assert(pc.on, 'taking the panel off cut the power'); go('install', (t) => t.slot === 'panel', 'panel'); for (let i = 0; i < 2; i++) go('install', (t) => t.kind === 'screw' && t.slot === 'panel'); assert(pc.on && pc.verified && pc.panel.on, 'fitting the panel cut the power');
+  while (pc.panel.on) go('remove', (t) => t.slot === 'panel'); go('remove', (t) => t.slot !== 'panel'); assert.equal(pc.on, false, 'somebody worked inside a running PC');
 }
 
 // Work can always be found without spending money.

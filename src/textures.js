@@ -8,6 +8,7 @@ const between = (a, b) => a + rnd() * (b - a);
 const css = (hex, alpha = 1) => `rgba(${hex >> 16},${(hex >> 8) & 255},${hex & 255},${alpha})`;
 const shade = (hex, by) => [16, 8, 0].reduce((n, s) => n | (Math.max(0, Math.min(255, ((hex >> s) & 255) * by)) << s), 0);
 
+export const SIGNS = ['Bakery', 'Books', 'Flowers', 'Tea room', 'Barber', 'Records', 'Shoes', 'Grocer'];
 function paint(w, h, draw, { color = true } = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -181,14 +182,15 @@ const MAKERS = {
     g.strokeStyle = '#3a4660'; g.lineWidth = 5; g.lineCap = 'round';
     for (let y = 60; y < 220; y += 36) { g.beginPath(); g.moveTo(26, y); for (let x = 26; x < between(150, 228); x += 9) g.lineTo(x, y + between(-6, 6)); g.stroke(); }
   }),
-  shadow: () => paint(256, 256, (g, w) => { const s = g.createRadialGradient(w / 2, w / 2, 8, w / 2, w / 2, w / 2); s.addColorStop(0, 'rgba(0,0,0,.62)'); s.addColorStop(0.6, 'rgba(0,0,0,.3)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(0, 0, w, w); }),
-  town: () => paint(1024, 512, (g, w, h) => {
-    for (const [tone, low, high, n] of [['rgba(70,92,112,.85)', 90, 210, 16], ['rgba(38,52,66,1)', 50, 140, 13]]) {
-      for (let i = 0; i < n; i++) { const bw = w / n + 8; const bh = between(low, high); const x = (i * w) / n; g.fillStyle = tone; g.fillRect(x, h - bh, bw, bh); if (rnd() < 0.5) { g.beginPath(); g.moveTo(x, h - bh); g.lineTo(x + bw / 2, h - bh - 34); g.lineTo(x + bw, h - bh); g.fill(); } }
-    }
+  // A paper tag with somebody's name on it, as large as the name allows.
+  tag: (name) => paint(256, 112, (g, w, h) => {
+    g.fillStyle = '#f7efdc'; g.fillRect(0, 0, w, h); g.fillStyle = '#c2543a'; g.fillRect(0, 0, w, 14); g.fillStyle = '#26343a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 46; do g.font = `700 ${size}px system-ui, sans-serif`; while (g.measureText(name).width > w - 20 && --size > 14); g.fillText(name, w / 2, 64);
   }),
-  // Lit windows, shown only after dark.
-  townlights: () => paint(1024, 512, (g, w, h) => { for (let i = 0; i < 150; i++) { g.fillStyle = `rgba(255,${Math.round(between(190, 225))},130,${between(0.5, 1)})`; g.fillRect(Math.round(rnd() * 85) * 12, h - 12 - Math.round(rnd() * 9) * 13, 5, 7); } }),
+  shadow: () => paint(256, 256, (g, w) => { const s = g.createRadialGradient(w / 2, w / 2, 8, w / 2, w / 2, w / 2); s.addColorStop(0, 'rgba(0,0,0,.62)'); s.addColorStop(0.6, 'rgba(0,0,0,.3)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(0, 0, w, w); }),
+  // The names over the shops across the street, one under the other.
+  shopnames: () => paint(512, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#f7efdc'; g.textAlign = 'center'; g.textBaseline = 'middle'; SIGNS.forEach((t, i) => { g.font = `700 ${i % 2 ? 46 : 50}px ${i % 3 ? 'Georgia, serif' : 'system-ui, sans-serif'}`; g.fillText(t, w / 2, (i + 0.52) * (h / 8)); }); }),
+  clouds: () => paint(1024, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { const x = rnd() * w; const y = between(h * 0.35, h * 0.85); const big = between(14, 34); for (let k = 0; k < 14; k++) { const px = x + between(-2.6, 2.6) * big; const py = y + between(-0.5, 0.25) * big; const r = big * between(0.5, 1.1); for (const at of [px, px - w, px + w]) { const s = g.createRadialGradient(at, py, 0, at, py, r); s.addColorStop(0, 'rgba(255,255,255,.34)'); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.fillRect(at - r, py - r, r * 2, r * 2); } } } }),
 };
 
 export function texture(name, base) {

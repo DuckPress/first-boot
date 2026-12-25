@@ -30,10 +30,10 @@ const saved = () => JSON.parse(disk.get('pc-workshop'));
 function open() {
   const all = new Map(); const $ = (id) => { if (!all.has(id)) all.set(id, element()); return all.get(id); }; const win = listens({}); let on;
   globalThis.addEventListener = win.addEventListener;
-  globalThis.document = listens({ hidden: false, activeElement: null, getElementById: $, createElement: element, querySelector: () => null, querySelectorAll: () => [] });
-  globalThis.pretendScene = (calls) => { on = calls; return new Proxy({ glass: () => ({ w: 1000, h: 600 }), guestReady: () => true, photo: () => '', photoPc: () => '', photoRoom: () => '', nearness: () => 1, where: () => null }, { get: (o, key) => o[key] ?? (() => {}) }); };
+  globalThis.document = listens({ hidden: false, shown: [], activeElement: null, getElementById: $, createElement: element, querySelector: () => null, querySelectorAll(what) { return this.shown.filter((x) => what.includes(`#${x.id}"`)); } });
+  const scene = { glass: () => ({ w: 1000, h: 600 }), guestReady: () => true, photo: () => '', photoPc: () => '', photoRoom: () => '', nearness: () => 1, where: () => null }; globalThis.pretendScene = (calls) => { on = calls; return new Proxy(scene, { get: (o, key) => o[key] ?? (() => {}) }); };
   const { document } = globalThis; new Function(code)();
-  return { $, win, go: (place) => on.onGo(place), work: (target) => on.onAct(target), choose: (shop) => $('file').fire('change', { target: { files: [{ text: async () => (typeof shop === 'string' ? shop : R.toFile(shop)) }], value: '' } }),
+  return { $, win, scene, frame: (dt) => on.onFrame(dt), go: (place) => on.onGo(place), work: (target) => on.onAct(target), choose: (shop) => $('file').fire('change', { target: { files: [{ text: async () => (typeof shop === 'string' ? shop : R.toFile(shop)) }], value: '' } }),
     // Only a button that is really on the page can be pressed.
     press(act, id) {
       const tag = `data-act="${act}"${id === undefined ? '' : ` data-id="${id}"`}`; assert(page.includes(tag) || [...all.values()].some((e) => !e.hidden && e.innerHTML.includes(tag)), `there is no button for ${tag}`);
@@ -47,7 +47,7 @@ function open() {
   g.press('new-shop'); await g.answer('normal'); await g.answer('ok'); assert.deepEqual([saved().day, saved().jobs.length], [1, 0]);
   g.go('computer'); const [job] = saved().inbox; g.press('mail', job.id); g.press('accept', job.id); assert.deepEqual([saved().jobs[0].id, saved().cash], [job.id, 300 + job.deposit]);
   g.press('away'); g.go('bench'); assert(g.$('job').innerHTML.includes(job.subject)); g.press('mode', 'clean'); g.press('away');
-  g.go('door'); assert.equal(saved().day, 2, 'the night was not saved'); g.win.fire('keydown', { key: ' ' }); await until(() => g.$('morning').onclick, 'the morning');
+  g.go('door'); await g.answer(''); assert.equal(saved().day, 1, 'the day ended without asking'); g.go('door'); await g.answer('yes'); assert.equal(saved().day, 2, 'the night was not saved'); g.win.fire('keydown', { key: ' ' }); await until(() => g.$('morning').onclick, 'the morning'); let kept = true; g.win.fire('keydown', { key: 'Enter', preventDefault() { kept = false; } }); assert(kept, 'Enter does not open up the next day');
   await g.$('morning').onclick(); assert.equal(g.$('top').hidden, false);
 }
 { // Coming back later, the same shop is there.
@@ -57,7 +57,7 @@ function open() {
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), cash: R.OVERDRAFT, inbox: [], callers: [] }; s.fit.owned.push('solder');
   for (const type of ['dust', 'mend']) { const j = R.makeJob(s, type); s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); } s.cash = R.OVERDRAFT;
   const [other, owner] = s.jobs; other.pc.panel.on = false; s.items = [{ id: 'pika60', used: true, broken: true, keep: owner.id, caps: ['plain', 'burst'] }]; disk.set('pc-workshop', JSON.stringify(s));
-  const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 0); assert.equal(g.$('toast').textContent, `Belongs to ${owner.name}.`); assert(!g.$('panel').innerHTML.includes('data-key="hold-0" aria-pressed="true"'), 'it was picked up all the same');
+  const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 0); assert.equal(g.$('toast').textContent, `That belongs to ${owner.name}.`); assert(!g.$('panel').innerHTML.includes('data-key="hold-0" aria-pressed="true"'), 'it was picked up all the same');
   g.press('solder', 0); g.$('mat').innerHTML = g.$('dialog').innerHTML; g.press('cap', 0); assert.match(g.$('mat').innerHTML, /overdraft/); await g.answer('ok'); assert.deepEqual([saved().cash, saved().items[0].caps[0]], [R.OVERDRAFT, 'plain']);
 }
 { // A damaged save is kept aside, and the game still starts.
@@ -85,6 +85,10 @@ function open() {
   let g = open(); g.press('go-on'); g.go('counter'); await g.answer('yes'); assert.deepEqual([saved().jobs[0].id, saved().callers.length], [job.id, 0]);
   const done = saved(); const [mine] = done.jobs; mine.pc.dust.fill(false); R.pressPower(mine.pc); assert(R.finish(done, mine).waiting); done.time += 10; const { cash } = done; const { due } = done.pickups[0]; disk.set('pc-workshop', JSON.stringify(done));
   g = open(); g.press('go-on'); g.go('counter'); await pause(5); await g.answer('ok'); assert.deepEqual([saved().pickups.length, saved().tally.counter], [0, 1]); assert(saved().cash >= cash + due, 'nobody paid');
+}
+{ // Part pictures are taken one at a time while the game runs, so a page full of them does not freeze it.
+  disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), callers: [] })); const g = open(); g.press('go-on'); g.go('computer'); g.press('app', 'parts'); g.press('type', 'gpu'); assert.match(g.$('computer').innerHTML, /<img src="data:image\/svg[^"]*#pika40"/, 'the page waited for its pictures');
+  document.shown = [{ id: 'pika50' }, { id: 'pika60' }]; const taken = []; g.scene.photo = (id) => { taken.push(id); return 'x'; }; g.frame(0.01); assert.deepEqual(taken, ['pika50'], 'a picture was taken for nobody'); g.frame(0.01); assert.deepEqual(taken, ['pika50', 'pika60']); assert.equal(document.shown[0].src, 'x');
 }
 { // The next stick is picked up by itself, unless the shop can tell that it is faulty.
   for (const tools of [['ear', 'tester'], []]) {
