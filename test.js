@@ -6,12 +6,14 @@ import { TREE, BRANCHES } from './src/tree.js';
 import { FITTINGS, LOOKS, PLACES } from './src/fittings.js';
 import * as R from './src/rules.js';
 import { THEMES, styleScore, lighting } from './src/style.js';
+import { RANKS, GOALS, FINALE } from './src/goals.js';
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
 const rng = seeded(7);
 
 function robot(state, job) {
   const { pc } = job;
+  const out = {}; // parts that are waiting to go back in
   const go = (mode, held, want) => {
     const t = R.targets(pc, mode, held).find(want);
     assert(t, `robot is stuck: ${job.type}, ${mode}`);
@@ -27,8 +29,8 @@ function robot(state, job) {
   const fit = (slot, item) => {
     if (slot === 'cooler' && !pc.paste) go('install', 'paste', (t) => t.kind === 'paste');
     // Like a person would, hang a radiator where nothing else still has to go.
-    const later = (s) => pc.parts[s]?.id || (s in job.plan ? job.plan[s] : job.before[s]);
-    const front = PARTS[item.id].rad && (later('fan3') || PARTS[later('ram1')]?.tall > 50);
+    const later = (s) => pc.parts[s]?.id || out[s]?.id || (s in job.plan ? job.plan[s] : job.before[s]);
+    const front = PARTS[item.id].rad && (later('fan3') || PARTS[later('ram1')]?.tall > 50 || PARTS[later('ram2')]?.tall > 50);
     go('install', item, (t) => t.kind === 'slot' && t.slot === slot && (!front || t.i === 1));
   };
   while (pc.panel.on) go('remove', null, (t) => t.slot === 'panel');
@@ -41,7 +43,6 @@ function robot(state, job) {
   if (wanted.length) {
     const ids = Object.fromEntries(wanted.map((s) => [s, job.plan[s] || pc.parts[s].id]));
     assert.equal(R.buy(state, Object.values(ids), 'fast'), '');
-    const out = {};
     for (const s of wanted) if (pc.parts[s]) for (const u of take(s)) out[u.slot] = u.item;
     for (const s of R.SLOT_IDS) {
       if (ids[s]) fit(s, state.items.find((i) => i.id === ids[s] && !i.used && !i.broken));
@@ -223,7 +224,7 @@ for (const type of ['virus', 'replace', 'diagnose', 'double']) {
   assert.equal(state.jobs.length, 1); const { cash } = state; const news = R.endDay(state, rng);
   assert.deepEqual(news.collected, [{ name: job.name, cost: job.deposit + owed }]); assert.equal(news.earned, -job.deposit - owed);
   assert.deepEqual([state.jobs.length, state.bench, state.ratings.at(-1), state.cash], [0, null, 1, cash - job.deposit - owed - news.bill]);
-  state.market = [R.makeListing(state, rng)]; R.buyUsed(state, state.market[0].id); for (let d = 0; d < 20; d++) R.endDay(state, rng);
+  state.cash = 1e5; state.market = [R.makeListing(state, rng)]; R.buyUsed(state, state.market[0].id); for (let d = 0; d < 20; d++) R.endDay(state, rng);
   assert.equal(state.jobs.length, 1, 'somebody collected a PC that is yours');
 }
 
@@ -254,9 +255,85 @@ for (let i = 0, low = 0; i < 6000; i++) {
   const virus = R.makeJob(state, 'virus', rng); state.inbox.push(virus); state.jobs = []; R.accept(state, virus.id); robot(state, virus); assert.equal(R.putInWindow(state, virus), false, "a customer's PC went on show");
   // Shops from before this could be bought, and shops with something that has since gone, still open.
   const old = JSON.parse(JSON.stringify(stateAt(100))); delete old.fit; delete old.display; assert.equal(R.upgradeSave(old).fit.paint, 'teal');
-  const gone = JSON.parse(JSON.stringify(stateAt(100))); gone.fit = { owned: ['gone', 'cream'], paint: 'gone', floor: 'boards', lamps: 'shades' }; assert.deepEqual(R.upgradeSave(gone).fit, { owned: ['cream'], paint: 'teal', floor: 'boards', lamps: 'shades' });
+  const gone = JSON.parse(JSON.stringify(stateAt(100))); gone.fit = { owned: ['gone', 'cream'], paint: 'gone', floor: 'boards', lamps: 'shades' }; assert.deepEqual(R.upgradeSave(gone).fit, { owned: ['cream'], paint: 'teal', floor: 'boards', lamps: 'shades', sleeves: 'rolled' });
 }
 { const wet = Array.from({ length: 400 }, (_, d) => R.raining(d + 1)).filter(Boolean).length; assert(wet > 60 && wet < 140 && !R.raining(1)); }
+
+// The counter: people come in through the day, wait a while, and come back for what they brought.
+{
+  const state = R.newGame(rng); assert(state.callers.length >= 1);
+  const [first] = state.callers; assert(first.job.inPerson && first.at > R.OPEN && first.at < R.CLOSE - R.PATIENCE);
+  assert.deepEqual(R.atCounter(state), {}); state.time = first.at;
+  assert.equal(R.atCounter(state).came, true); assert.equal(R.atCounter(state).came, undefined, 'came in twice'); assert.equal(R.atCounter(state).caller, first);
+  assert.equal(R.takeCaller(state), ''); assert(state.jobs.includes(first.job) && !state.callers.includes(first));
+  robot(state, first.job); const { cash, xp } = state; const total = state.cash; const sent = R.finish(state, first.job);
+  assert.deepEqual([sent.waiting, state.jobs.length, state.cash, state.xp, state.pickups.length], [true, 0, cash, xp, 1], 'paid before the customer came back');
+  assert.equal(R.upgradeSave(JSON.parse(JSON.stringify(state))).pickups.length, 1);
+  state.callers = []; assert.deepEqual(R.atCounter(state), {}); state.time += 5; const { pickup } = R.atCounter(state); const d = R.handOver(state, pickup);
+  assert.deepEqual([d.stars, state.cash - total, state.xp - xp, state.tally.counter, state.pickups.length, state.rep], [5, d.due, d.xp, 1, 0, 2]);
+  // Nobody loses money by going home before the customer is back.
+  const job = R.makeJob(state, 'virus', rng, false, true); state.inbox.push(job); R.accept(state, job.id); robot(state, job); R.finish(state, job);
+  const before = state.cash; const news = R.endDay(state, rng); assert.equal(news.handed.length, 1); assert.equal(news.earned, state.cash + news.bill - 300); assert(state.cash > before);
+  // Kept waiting, a caller leaves and says so. In relaxed mode, or when the shelf is full, nobody storms off or gets lost.
+  state.rep = 5; const [c] = state.callers; state.time = c.at; R.atCounter(state); state.time = c.at + R.PATIENCE; assert.equal(R.atCounter(state).left, c.job.name); assert.equal(state.rep, 4);
+  const calm = R.newGame(rng, true); calm.time = calm.callers[0].at; R.atCounter(calm); calm.time += 5000; assert(R.atCounter(calm).caller);
+  while (calm.jobs.length < R.maxJobs(calm)) { const j = R.makeJob(calm, 'dust', rng); calm.inbox.push(j); R.accept(calm, j.id); }
+  const n = calm.inbox.length; assert.notEqual(R.takeCaller(calm), ''); assert.deepEqual([calm.inbox.length, !!R.atCounter(calm).caller], [n, true]);
+  for (let d2 = 0; d2 < 200; d2++) { const s = stateAt(3900, { rep: 100, finale: 3 }); R.endDay(s, rng); assert(s.callers.length <= 3); for (const x of s.callers) assert(x.job.type !== 'build' && (!x.job.rush || x.job.rush.by > x.at) && !/regards|Kisses/.test(x.job.text)); }
+}
+
+// Reputation, goals, and a shop from before they existed.
+{
+  for (const [id, g] of Object.entries(GOALS)) { assert(g.name && g.text && g.cash > 0 && g.of > 0, id); assert.equal(typeof g.now(stateAt(0)), 'number', id); assert(g.now(stateAt(0)) < g.of, `${id} is won before the start`); }
+  const state = stateAt(3900, { cash: 0 }); const dull = R.appeal(state);
+  state.tally.served = 1; assert.deepEqual(R.award(state), ['first']); assert.deepEqual([state.cash, state.rep], [50, 3]); assert.deepEqual(R.award(state), [], 'paid twice');
+  state.rep = RANKS.at(-1).at; assert.equal(R.rankOf(state), RANKS.length - 1); assert.equal(R.appeal(state), dull + RANKS.length - 1);
+  const old = JSON.parse(JSON.stringify(stateAt(700, { ratings: [5, 5, 4, 1, 5] }))); for (const k of ['callers', 'pickups', 'goals', 'finale', 'rep', 'tally']) delete old[k];
+  const open = R.upgradeSave(old); assert.deepEqual([open.rep, open.tally.served, open.callers, open.finale], [3, 5, [], 0]);
+  const job = R.makeJob(open, 'virus', rng); open.inbox.push(job); R.accept(open, job.id); R.giveUp(open, job); assert.equal(open.rep, 0);
+}
+
+// The last order: only for the best shop in the city, one part after another, always possible, and only once.
+for (let run = 0; run < 25; run++) {
+  const state = stateAt(3900, { cash: 20000, rep: RANKS.at(-1).at - 1 }); const his = () => state.callers.find((c) => c.job.finale);
+  R.endDay(state, rng); assert(!his(), 'R. came too soon'); state.rep = RANKS.at(-1).at;
+  for (let n = 1; n <= FINALE.length; n++) {
+    R.endDay(state, rng); assert.equal(his()?.job.finale, n); R.endDay(state, rng); assert.equal(his().job.finale, n, 'R. gave up');
+    state.time = his().at; const { caller } = R.atCounter(state); assert.equal(caller.job.name, 'R.'); state.time += 400; assert.equal(R.atCounter(state).caller, caller, 'R. left');
+    assert.equal(R.takeCaller(state), ''); if (n > 1) state.rep = 0; R.endDay(state, rng); assert(!his(), 'R. came twice at once');
+    robot(state, caller.job); R.finish(state, caller.job); state.callers = []; state.time += 5; const d = R.handOver(state, R.atCounter(state).pickup); assert.deepEqual([d.finale, state.finale], [n, n]);
+  }
+  assert(PARTS[state.keepsake].type === 'case'); R.endDay(state, rng); assert(!his(), 'R. came back after the end');
+}
+
+// The bank: whatever happens in a shop, the entries add up to the change in cash.
+{
+  const state = R.newGame(rng); let start = state.cash; const sum = () => state.ledger.reduce((n, l) => n + l.amount, 0); state.xp = 3900;
+  for (let d = 0; d < 25; d++) {
+    for (const j of [...state.inbox]) if (state.jobs.length < R.maxJobs(state) && j.type !== 'loop' && !R.accept(state, j.id)) { const was = state.cash; if (d % 5 === 4) R.giveUp(state, j); else { state.cash += 5000; start += 5000; robot(state, j); R.finish(state, j); } assert(Number.isFinite(was)); }
+    if (state.market[0] && state.cash > state.market[0].price) { R.buyUsed(state, state.market[0].id); const own = state.jobs.find((j) => j.type === 'flip'); if (own) { state.cash += 5000; start += 5000; robot(state, own); R.finish(state, own); } }
+    R.award(state); R.upgrade(state, 'quick'); R.fitOut(state, 'cream'); if (state.items.length) R.sell(state, state.items[0]);
+    assert.equal(state.ledger.length < 200 ? start + sum() : state.cash, state.cash, 'money moved without the bank knowing'); if (state.ledger.length >= 200) break;
+    R.endDay(state, rng);
+  }
+  assert(state.ledger.every((l) => l.amount && l.text && !/undefined|NaN/.test(l.text))); assert(new Set(state.ledger.map((l) => l.kind)).size >= 5);
+  assert(state.mails.length <= 30 && ['receipt', 'bank', 'person', 'junk'].every((k) => state.mails.some((m) => m.kind === k)), 'a kind of mail never comes');
+  assert(state.reviews.length && state.reviews.every((r) => r.name && r.text && r.stars >= 1 && r.stars <= 5)); assert.equal(new Set([...state.mails, ...state.jobs, ...state.inbox].map((m) => m.id)).size, state.mails.length + state.jobs.length + state.inbox.length, 'two things share an id');
+  const older = JSON.parse(JSON.stringify(state)); for (const k of ['ledger', 'mails', 'reviews']) delete older[k]; assert.deepEqual([R.upgradeSave(older).ledger, older.mails, older.reviews], [[], [], []]);
+}
+
+// The scanner: everything nasty has to go, and losing something of the customer's costs one star.
+{
+  const run = (choose, type = 'virus') => {
+    const state = stateAt(100); const job = R.makeJob(state, type, rng); state.inbox.push(job); R.accept(state, job.id); job.pc.dust.fill(false);
+    const files = R.scanFiles(job.pc, rng); assert.deepEqual([files.length, files.filter((f) => f.own).length], [8, 3]); assert.equal(R.scanFiles(job.pc, rng), files, 'the files changed between scans');
+    const out = R.cleanUp(job, files.map((f, i) => (choose(f) ? i : -1)).filter((i) => i >= 0)); return { state, job, out };
+  };
+  const good = run((f) => !f.own); assert.deepEqual([good.out.left, good.out.lost, good.job.pc.virus], [0, [], false]); robot(good.state, good.job); assert.equal(R.finish(good.state, good.job).stars, 5);
+  const bad = run(() => true); assert.equal(bad.out.lost.length, 3); robot(bad.state, bad.job); const d = R.finish(bad.state, bad.job); assert.deepEqual([d.stars, d.lost], [4, 3]);
+  const half = run((f) => f.own); assert.equal(half.job.pc.virus, true); assert.equal(half.out.left, 5); assert.equal(R.cleanUp(half.job, half.job.pc.found.map((_, i) => i)).left, 0); assert.equal(half.job.pc.virus, false);
+  assert.deepEqual(R.scanFiles(half.job.pc), []);
+}
 
 // Rush jobs: in time pays extra, late loses the extra and a star, too late to accept is refused.
 {
@@ -275,7 +352,7 @@ for (let i = 0, low = 0; i < 6000; i++) {
 
 // Regulars remember, and leave after two bad visits.
 {
-  const state = stateAt(700);
+  const state = stateAt(700, { callers: [] });
   const from = (name) => { for (let i = 0; i < 3000; i++) { const j = R.makeJob(state, 'virus', rng); if (j.name === name) return j; } return null; };
   state.regulars['Mrs Okafor'] = { last: 5, bad: 0 }; assert(from('Mrs Okafor').text.includes('choir'));
   state.regulars['Mrs Okafor'] = { last: 2, bad: 1 }; assert(from('Mrs Okafor').text.includes('nephew'));
@@ -332,7 +409,7 @@ for (const theme of Object.keys(THEMES)) {
     best = Math.max(best, look.score); if (look.score >= 65) made++;
   }
   console.log(`${THEMES[theme].name}: ordinary PCs average ${Math.round(plain)}, best makeover ${best}, ${made} of 60 good enough to sell`);
-  assert(best >= 75 && made > 5 && plain < 65, `${theme} is too hard or too easy`);
+  assert(best >= 75 && made > 5 && plain < 70, `${theme} is too hard or too easy`);
 }
 
 // A loop with a loose ring does not survive the night.

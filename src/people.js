@@ -9,14 +9,14 @@ Sam Sanjay Sanna Selam Siti Sofia Stefan Tala Tara Tariq Tomas Tuan Uma Valentin
 
 // Regulars remember how their last visit went.
 export const REGULARS = {
-  'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup'], hello: 'Dear young person,', warm: 'You did such a lovely job last time. I have told my whole choir.', cold: 'I am giving you one more chance. My nephew says I should not.', bye: 'Kind regards, Mrs Okafor' },
-  'Big Dave': { likes: ['score', 'loud', 'hot'], hello: 'ALRIGHT MATE', warm: 'LAST ONE WAS SPOT ON. TOP WORK', cold: 'NOT BEING FUNNY BUT LAST TIME WAS ROUGH', bye: 'CHEERS, DAVE' },
-  'Professor Lindqvist': { likes: ['cpu', 'ram', 'storage'], hello: 'To the technician.', warm: 'Your previous work was, statistically, excellent.', cold: 'I have documented the shortcomings of your previous work. Please improve upon them.', bye: 'Prof. E. Lindqvist' },
-  Pixelpanda: { likes: ['score', 'case', 'style', 'lights'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda' },
-  'Mr Tan': { likes: ['replace', 'diagnose', 'storage'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.' },
-  'Aunt Marisol': { likes: ['dust', 'case', 'virus'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol' },
-  Vesper: { likes: ['double', 'diagnose', 'hot'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.' },
-  'Coach Bruno': { likes: ['ram', 'cpu', 'build'], hello: "Let's go, champ!", warm: 'You brought the A game last time!', cold: 'We lost that last one. Shake it off. Do better.', bye: 'Hustle, Coach Bruno' },
+  'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup'], hello: 'Dear young person,', warm: 'You did such a lovely job last time. I have told my whole choir.', cold: 'I am giving you one more chance. My nephew says I should not.', bye: 'Kind regards, Mrs Okafor', joy: 'Oh, you clever thing. I shall sing about this on Sunday.', cross: 'I see. I shall have to ring my nephew.' },
+  'Big Dave': { likes: ['score', 'loud', 'hot'], hello: 'ALRIGHT MATE', warm: 'LAST ONE WAS SPOT ON. TOP WORK', cold: 'NOT BEING FUNNY BUT LAST TIME WAS ROUGH', bye: 'CHEERS, DAVE', joy: 'GET IN! LOOK AT THAT! COME HERE, YOU!', cross: 'NAH MATE. NAH.' },
+  'Professor Lindqvist': { likes: ['cpu', 'ram', 'storage'], hello: 'To the technician.', warm: 'Your previous work was, statistically, excellent.', cold: 'I have documented the shortcomings of your previous work. Please improve upon them.', bye: 'Prof. E. Lindqvist', joy: 'Remarkable. I have no corrections.', cross: 'I shall be writing this down.' },
+  Pixelpanda: { likes: ['score', 'case', 'style', 'lights'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda', joy: 'omg. OMG. clip that', cross: 'oh. ok. that is a choice' },
+  'Mr Tan': { likes: ['replace', 'diagnose', 'storage'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.', joy: 'Good.', cross: 'Not good.' },
+  'Aunt Marisol': { likes: ['dust', 'case', 'virus'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol', joy: 'Ay, precious! You are too thin. I will bring food.', cross: 'It is fine. No, no. It is fine.' },
+  Vesper: { likes: ['double', 'diagnose', 'hot'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.', joy: 'It is quiet now. Do you hear that? No. Exactly.', cross: 'It is still in there. I can tell.' },
+  'Coach Bruno': { likes: ['ram', 'cpu', 'build'], hello: "Let's go, champ!", warm: 'You brought the A game last time!', cold: 'We lost that last one. Shake it off. Do better.', bye: 'Hustle, Coach Bruno', joy: 'THAT is what I am talking about! Bring it in!', cross: 'Walk it off. Both of us. Walk it off.' },
 };
 
 // Several ways to say the same thing. Words in {braces} are filled in by the job.
@@ -113,6 +113,15 @@ export const EMAILS = {
   heat: [['Switches itself off', 'It runs for a minute and then stops. The side is too hot to touch.'], ['One minute wonder', 'I get exactly long enough to type my password.']],
 };
 
+// What people say when they get their PC back, by stars.
+export const REACTIONS = {
+  5: ['It works! It actually works!', 'You are a magician. I am telling everybody.', 'Is this really the same PC?', 'I nearly bought a new one. I nearly bought a new one!', 'My weekend is saved.'],
+  4: ['That will do nicely. Thank you.', 'Good as it was. Cheers.', 'Lovely. I will be back when I break it again.'],
+  3: ['Well, it is done, I suppose.', 'I did expect it a bit sooner.', 'Right. Thanks. I think.'],
+  1: ['I have been typing on my phone for days.', 'You know there is another shop, don\'t you?', 'I will be honest with you. I am not happy.'],
+  style: ['I am going to put this in the middle of the room.', 'Can I take a photo of it? I am going to take a photo of it.', 'That is the prettiest thing I own now.'],
+};
+
 export const SELLER_NOTES = [
   'Worked last time I tried it. That was a while ago.', 'My ex left it. Take it away.', 'House clearance. No idea.', 'Probably just needs a clean.',
   'Selling because I bought a console.', 'Bit temperamental. Lovely when it feels like it.', 'Sold as seen. Please do not call me.', 'It only did the smoke thing once.',
@@ -143,3 +152,39 @@ export const SYMPTOMS = {
   leak: { title: 'Drops where there should be none', text: 'Water always tells you where it has been. It never tells you before. Look for the ring that turns under your finger.' },
   trip: { title: 'Dies when it works hard', text: 'It idles happily and faints when asked to run. Add up what it eats. Then look at who is cooking.' },
 };
+
+// What the scanner turns up on an infected PC: [name, where it was, when it was last opened]. How a name ends says most.
+export const JUNK = [
+  ['free_cruise_winner.exe', 'Downloads', 'today, 03:12'], ['holiday_photos.jpg.exe', 'Downloads', 'today, 03:14'], ['hats4less_toolbar.exe', 'Browser add-ons', 'runs all the time'], ['pc_speed_booster_FREE.exe', 'Starts with the PC', 'runs all the time'],
+  ['invoice_unpaid.pdf.exe', 'Email attachments', 'yesterday, 23:58'], ['definitely_not_a_virus.exe', 'Downloads', 'today, 04:01'], ['screensaver_kittens.scr', 'Downloads', 'runs all the time'], ['your_parcel_is_waiting.js', 'Email attachments', 'yesterday, 22:40'],
+  ['winner_winner.bat', 'Temporary files', 'today, 03:13'], ['mouse_helper.exe', 'Starts with the PC', 'runs all the time'], ['homepage_fixer.exe', 'Browser add-ons', 'runs all the time'], ['read_me_urgent.txt.vbs', 'Desktop', 'yesterday, 23:59'],
+];
+export const OWN = [
+  ['virus_essay_final_v3.docx', 'Documents', 'last week'], ['DO_NOT_OPEN.docx', 'Desktop', 'on Sunday, after the birthday'], ['weird_noise.mp3', 'Music', 'last month'], ['wedding_speech.docx', 'Documents', 'on Friday'],
+  ['crack_in_the_wall.jpg', 'Pictures', 'on Tuesday'], ['bomb_recipe_chilli.txt', 'Documents', 'last week'], ['secret_santa.xlsx', 'Documents', 'in December'], ['grandad_1974.jpg', 'Pictures', 'yesterday'],
+  ['tax_nightmare.pdf', 'Documents', 'in April'], ['killer_bassline.wav', 'Music', 'on Saturday'], ['trojan_horse_school_play.jpg', 'Pictures', 'in spring'], ['passwords_i_forgot.txt', 'Desktop', 'on Monday'],
+];
+
+// What people keep on their desktop. Regulars have their own.
+export const DESKTOP = ['New folder', 'New folder (2)', 'cat.jpg', 'cat again.jpg', 'Taxes', 'sort this out', 'CV 2019', 'Recipes', 'Game saves', 'Untitled 7', 'holiday', 'Old PC stuff', 'budget', 'shopping list', 'Novel (chapter 1)', 'Band demos', 'garden plan', 'Mum', 'do later', 'Do later (old)', 'Fonts', 'screenshot 418'];
+export const DESKTOPS = {
+  'Mrs Okafor': { wall: ['#7a3f7a', '#e0a84f'], files: ['Choir rota', 'Hymns', 'HOW TO PRINT', 'My nephew', 'Funeral cakes'] }, 'Big Dave': { wall: ['#a82f2f', '#1f1f1f'], files: ['LADS', 'FANTASY LEAGUE', 'BBQ', 'VAN', 'PASSWORD IS DAVE'] },
+  'Professor Lindqvist': { wall: ['#33473a', '#c9c4b6'], files: ['Corrections', 'Corrections to corrections', 'Lecture 114', 'Complaints (sent)', 'Moss'] }, Pixelpanda: { wall: ['#ff7ac2', '#5b4bd6'], files: ['clips', 'CLIPS real', 'overlay v9', 'emotes', 'taxes lol'] },
+  'Mr Tan': { wall: ['#dcdcd6', '#b9bdbb'], files: ['Files'] }, 'Aunt Marisol': { wall: ['#e2683c', '#ffc83d'], files: ['Nietos', 'Recetas', 'Sobrina wedding', 'Sobrina wedding 2', 'Fotos fotos fotos'] },
+  Vesper: { wall: ['#0c0b10', '#2a2140'], files: ['it', 'recordings', 'recordings (listening)', '3:33'] }, 'Coach Bruno': { wall: ['#2f7a4a', '#f4f1ea'], files: ['PLAYBOOK', 'Whistle sounds', 'Halftime speech', 'Knees', 'Champions 2011'] },
+  'R.': { wall: ['#8a7a5c', '#d8cbb0'], files: ['First one', 'Notes', 'Notes (lost)', 'For whoever is next'] },
+};
+export const ADVERTS = [['YOU WON!', 'A free cruise. Again. Click before midnight.', 'CLAIM CRUISE'], ['HATS. HATS. HATS.', '90% off every hat. You looked at a hat once.', 'MORE HATS'], ['Your PC is SLOW', 'We made it slow. We can make it fast.', 'FIX MY PC'], ['Hot spanners in your area', 'They want to meet your bolts.', 'SHOW ME'], ['WARNING', 'Your mouse has expired. Renew it today.', 'RENEW MOUSE']];
+
+// Mail that is not a job. Nobody needs to read any of it.
+export const SPAM = [
+  ['Royal Office of Funds', 'YOUR INHERITANCE OF 40 MILLION', 'Dear Beloved, I am a prince and also a lawyer. Kindly send one graphics card so I can release your money.'],
+  ['Hats 4 Less', 'We miss you', 'You have never bought a hat from us. It is not too late. It is nearly too late.'],
+  ['Synergy Dave', 'Quick question', 'Have you ever thought about scaling your repair journey? I have a course. The course is about selling courses.'],
+  ['Cable Appreciation Society', 'Newsletter no. 214', 'This month: braided or plain? The debate that split the committee. Also, we need a new committee.'],
+  ['Definitely Your Bank', 'Verify you\'re account', 'We noticed you have a account. Please reply with all your numbers, any order is fine.'],
+  ['Thermal Paste Monthly', 'Pea, line, or cross?', 'Our readers have written in. Please stop writing in.'],
+  ['Lost Property', 'Is this your screw?', 'Found one small screw. If you built a PC and had one left over, it is probably yours. You may want to check.'],
+  ['The Kettle Museum', 'Half-price Tuesdays', 'See over eleven kettles. Some are hot.'],
+];
+export const THANKS = [['Thank you!', 'Still working. I check every morning, just to enjoy it.'], ['Quick note', 'My brother asked who fixed my PC. I said I would only tell him for ten dollars.'], ['You did it', 'I have not called it a rude name once this week.'], ['It is so quiet', 'I can hear my fridge now. Do you fix fridges?']];

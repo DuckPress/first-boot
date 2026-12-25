@@ -88,6 +88,13 @@ const MAKERS = {
       g.restore();
     }
   }),
+  award: (n) => paint(270, 350, (g, w, h) => {
+    g.fillStyle = '#f7f1df'; g.fillRect(0, 0, w, h); g.strokeStyle = n === 4 ? '#b9851c' : '#5c7f86'; g.lineWidth = 6; g.strokeRect(16, 16, w - 32, h - 32); g.lineWidth = 1.5; g.strokeRect(25, 25, w - 50, h - 50);
+    const words = ['', 'KNOWN|ON THE|STREET', 'A|TRUSTED|SHOP', 'TALK|OF THE|TOWN', 'BEST|IN THE|CITY'][n].split('|');
+    g.fillStyle = '#26343a'; g.textAlign = 'center'; g.font = '800 34px Georgia, serif'; words.forEach((t, i) => g.fillText(t, w / 2, 88 + i * 42));
+    g.fillStyle = n === 4 ? '#d9a530' : '#b5563c'; g.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 34 : 41; g.lineTo(w / 2 + Math.cos((i * Math.PI) / 12) * r, 264 + Math.sin((i * Math.PI) / 12) * r); } g.fill();
+    g.fillStyle = '#fff6e2'; g.font = '700 30px sans-serif'; g.fillText('★', w / 2, 275);
+  }),
   rain: () => paint(256, 512, (g, w, h) => { for (let i = 0; i < 130; i++) { const x = rnd() * w; const y = rnd() * h; const l = between(26, 90); g.strokeStyle = `rgba(215,230,240,${between(0.1, 0.5)})`; g.lineWidth = between(0.6, 1.5); for (const dy of [0, -h]) { g.beginPath(); g.moveTo(x, y + dy); g.lineTo(x - l * 0.06, y + l + dy); g.stroke(); } } }),
   wood: (base) => paint(1024, 512, (g, w, h) => { const n = 3; for (let i = 0; i < n; i++) { grain(g, 0, (i * h) / n, w, h / n, shade(base, between(0.9, 1.08))); g.fillStyle = 'rgba(30,15,5,.35)'; g.fillRect(0, (i * h) / n, w, 1.5); } }),
   plaster: (base) => paint(512, 512, (g, w, h) => {

@@ -7,6 +7,7 @@ globalThis.document = { createElement: () => ({ getContext: () => brush }) };
 const { PARTS } = await import('./src/parts.js');
 const R = await import('./src/rules.js');
 const { createPcView } = await import('./src/pcview.js');
+const { handGeometry } = await import('./src/handshape.js');
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
 const rng = seeded(11);
@@ -30,6 +31,34 @@ function reachable(t) {
     if (got && same(got, t)) return true;
   }
   return false;
+}
+
+{ // The hand is one closed skin: every edge is shared by two faces, and every point follows its bones completely.
+  const g = handGeometry(0.03); const index = g.index.array; const edges = new Map();
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const [a, b] = [index[i + k], index[i + ((k + 1) % 3)]]; assert(a >= 0 && b >= 0); const key = `${Math.min(a, b)} ${Math.max(a, b)}`; edges.set(key, (edges.get(key) || 0) + 1); }
+  const { position, skinWeight } = g.attributes; const open = [...edges].filter(([key, n]) => n % 2 && position.getZ(Number(key.split(' ')[0])) < 1.35);
+  assert.equal(open.length, 0, 'there is a hole in the hand');
+  for (let i = 0; i < position.count; i++) { assert(Number.isFinite(position.getX(i) + g.attributes.normal.getX(i))); assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1) < 1e-4); }
+}
+
+{ // Every tool can be held and every movement finishes, for both hands.
+  const { createHands } = await import('./src/hands.js'); const { box, disc, drawItem } = await import('./src/models.js');
+  const hands = createHands({ box, disc, drawItem, still: false, reflections: null }); hands.camera.aspect = 1.6;
+  const step = (n, more = {}) => { for (let i = 0; i < n; i++) hands.update(1 / 60, { walking: 1, stride: i / 9, turning: false, low: true, ...more }); hands.scene.updateMatrixWorld(true); hands.scene.traverse((o) => { for (const n2 of o.matrixWorld.elements) assert(Number.isFinite(n2), 'a hand went missing'); }); };
+  for (const [kind, id] of [['none'], ['driver'], ['can'], ['plug'], ['paste'], ['bottle'], ['item', 'panel'], ...Object.keys(PARTS).map((p) => ['item', p])]) { hands.setTool(kind, id); step(2); }
+  for (const move of ['turn', 'push', 'twist', 'spray', 'grab', 'press']) { hands.setTool('driver'); hands.reach({ x: 0.2, y: 0.1 }, move); step(60, { turning: move === 'turn' }); }
+  hands.setLook({ skin: 0x55331f, sleeve: 0xffffff, short: false }); step(1);
+}
+{ // People come in, wait, react and leave, and take their PC only when they should.
+  const { createVisitors } = await import('./src/visitor.js'); const { NAMES, REGULARS } = await import('./src/people.js');
+  let door = false; const people = createVisitors(new THREE.Scene(), { still: false, onDoor(o) { door = o; }, onMove() {} });
+  const wait = (s) => { let opened = false; for (let i = 0; i < s * 30; i++) { people.update(1 / 30, new THREE.Vector3(0, 2, 5)); opened ||= door; } return opened; };
+  for (const name of ['R.', ...Object.keys(REGULARS), ...NAMES.slice(0, 12)]) {
+    people.set({ key: `in${name}`, name, box: 'gust', bringing: true }); assert(!people.ready()); assert(wait(6), 'nobody opened the door'); assert(people.ready(), `${name} never reached the counter`); assert(!door, 'the door was left open');
+    people.talk(1); people.takesPc(false); people.set(null); assert(wait(7)); assert.equal(people.group.children.length, 0, `${name} left something behind`);
+    people.set({ key: `out${name}`, name, box: 'gust', bringing: false }); assert.equal(people.group.children.length, 2); wait(6); people.react('happy'); wait(1); people.set(null); wait(8); assert.equal(people.group.children.length, 0);
+  }
+  people.set({ key: 'a', name: 'Kofi', box: 'gust', bringing: true }); wait(1); people.set({ key: 'b', name: 'Mei', box: 'crate', bringing: false }, true); wait(6); assert(people.ready()); people.set(null, true); assert.equal(people.group.children.length, 0);
 }
 
 const seen = new Set(); const kinds = new Set();

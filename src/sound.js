@@ -55,6 +55,12 @@ export function createSound(prefs) {
   const HEELS = { boards: [170, 900], lino: [240, 1500], concrete: [260, 2400], oak: [210, 1300] };
 
   const play = {
+    // A wordless voice. Everyone has a pitch of their own, and long stories take longer.
+    chat(name = '', length = 40) {
+      let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 997;
+      const base = 115 + (h % 12) * 13; const n = Math.min(16, 3 + Math.round(length / 14));
+      for (let i = 0; i < n; i++) { const f = base * (0.88 + Math.random() * 0.34); tone(f, 95, { type: 'triangle', at: i * 0.115 + Math.random() * 0.02, loud: 0.06, to: f * (i === n - 1 ? 0.8 : 0.94 + Math.random() * 0.14), rise: 0.015 }); }
+    },
     ratchet() { puff(3400 + Math.random() * 500, 24, { loud: 0.16, q: 2 }); },
     screw() { puff(1700, 45, { loud: 0.24, q: 2 }); tone(190, 70, { loud: 0.14, to: 110 }); },
     part() { puff(2600, 70, { loud: 0.09, to: 1500 }); puff(340, 130, { type: 'lowpass', at: 0.05, loud: 0.5 }); },
@@ -71,6 +77,7 @@ export function createSound(prefs) {
     cash() { puff(2200, 40, { loud: 0.25, q: 2 }); puff(500, 90, { type: 'lowpass', at: 0.05, loud: 0.4 }); strike(1870, 0.13, 0.07); strike(2350, 0.2, 0.05); },
     bell() { strike(1240, 0, 0.09); strike(1240, 0.17, 0.055); strike(1310, 0.33, 0.03); },
     knock() { for (const at of [0, 0.17, 0.34]) { puff(260, 90, { type: 'lowpass', at, loud: 0.9 }); tone(150, 80, { at, loud: 0.16, to: 90 }); } },
+    tap() { puff(2400, 14, { loud: 0.12, q: 2 }); },
     click() { puff(1300, 24, { loud: 0.4, q: 2 }); tone(140, 50, { loud: 0.12, to: 90 }); },
     beep(step = 0) { tone(880 + step * 70, 70, { type: 'square', loud: 0.05 }); },
     step(floor) { const [low, heel] = HEELS[floor] || HEELS.boards; const k = 0.85 + Math.random() * 0.3; puff(low * k, 95, { type: 'lowpass', loud: 0.42 }); puff(heel * k, 22, { loud: 0.05, q: 1.5 }); },
@@ -89,21 +96,23 @@ export function createSound(prefs) {
   function rain(on) { if (ctx) ease(rainAir.gain, on ? 0.045 : 0, 1.2); }
 
   // ---------- Music ----------
-  // Four slow chords, with a few loose notes picked at random over the top. Planned a little ahead, so a busy moment cannot trip it.
-  const CHORDS = [[50, 57, 60, 64, 65], [43, 55, 59, 62, 64], [48, 55, 59, 62, 64], [45, 55, 60, 64, 67]];
-  const SCALE = [72, 74, 76, 79, 81, 84];
-  const BAR = 4.2;
+  // Each station is four slow chords, with a few loose notes picked at random over the top. Planned a little ahead, so a busy moment cannot trip it.
+  const STATIONS = [
+    { name: 'Slow afternoon', about: 'For tightening screws to.', art: ['#e2683c', '#ffc83d'], bar: 4.2, often: 0.3, chords: [[50, 57, 60, 64, 65], [43, 55, 59, 62, 64], [48, 55, 59, 62, 64], [45, 55, 60, 64, 67]], scale: [72, 74, 76, 79, 81, 84] },
+    { name: 'Night shift', about: 'One lamp on. Everyone else asleep.', art: ['#1d2b4a', '#7a6be0'], bar: 5.6, often: 0.2, chords: [[45, 52, 57, 60, 64], [41, 53, 57, 60, 64], [48, 55, 60, 64, 67], [43, 50, 55, 59, 62]], scale: [69, 72, 74, 76, 79] },
+    { name: 'Saturday rush', about: 'Three jobs due and the kettle on.', art: ['#1f5f63', '#7ff0d0'], bar: 2.6, often: 0.45, chords: [[48, 55, 60, 64], [45, 52, 60, 64], [41, 53, 57, 60], [43, 55, 59, 62]], scale: [72, 74, 76, 79, 81, 84, 86] },
+  ];
   let next = 0; let bar = 0;
   const pitch = (n) => 440 * 2 ** ((n - 69) / 12);
   function tune() {
     if (!ready() || !prefs.music || ctx.state !== 'running') { next = 0; return; }
     if (next < now()) next = now() + 0.2;
     if (next > now() + 1) return;
-    const at = next - now();
+    const at = next - now(); const { chords: CHORDS, scale: SCALE, bar: BAR, often } = STATIONS[prefs.station % STATIONS.length];
     CHORDS[bar % 4].forEach((n, i) => { for (const off of [0.998, 1.002]) tone(pitch(n) * off, BAR * 1150, { type: i ? 'triangle' : 'sine', at: at + i * 0.05, loud: i ? 0.017 : 0.05, rise: 0.5, out: music }); });
-    if (bar % 8 > 1) for (let beat = 0; beat < 8; beat++) if (Math.random() < 0.3) tone(pitch(SCALE[Math.floor(Math.random() * SCALE.length)]), 1300, { at: at + (beat * BAR) / 8, loud: 0.028, rise: 0.012, out: music });
+    if (bar % 8 > 1) for (let beat = 0; beat < 8; beat++) if (Math.random() < often) tone(pitch(SCALE[Math.floor(Math.random() * SCALE.length)]), 1300, { at: at + (beat * BAR) / 8, loud: 0.028, rise: 0.012, out: music });
     next += BAR; bar++;
   }
 
-  return { start, apply, play, fans, rain, get on() { return !!ctx; } };
+  return { stations: STATIONS, start, apply, play, fans, rain, get on() { return !!ctx; } };
 }

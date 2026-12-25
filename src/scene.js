@@ -10,6 +10,8 @@ import { box, disc, model, drawItem } from './models.js';
 import { createPcView, free } from './pcview.js';
 import { createRoom, FLOOR } from './room.js';
 import { createHands } from './hands.js';
+import { createVisitors } from './visitor.js';
+import { createStudio } from './studio.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -65,7 +67,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (caseId) g.add(model('shelf', caseId)); else box(g, 4.4, 4.6, 2.6, 0xffffff, 0, -0.45, 0, { tex: 'card', tile: 2, rough: 0.95, round: 0.05 });
     return g;
   }
-  function setRoom({ pcs, boxes, spare = null, shown = [] }) {
+  let doorOpen = false; let wasReady = false; let gaze = null;
+  const visitors = createVisitors(scene, { still, onDoor(open) { doorOpen = open; }, onMove() { stale = Math.max(stale, 1); } });
+  function setRoom({ pcs, boxes, spare = null, shown = [], keepsake = null }) {
     stale = 2;
     free(second); second.clear();
     second.userData.go = spare ? `job:${spare.id}` : undefined;
@@ -80,6 +84,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       g.position.set(i % 2 ? 1.6 : -1.6, [-0.64, -4.04, 2.76][Math.floor(i / 2)], 0);
       waiting.add(g);
     });
+    if (keepsake) { const g = waitingPc(keepsake); g.scale.setScalar(0.5); g.position.set(0, 2.76, 0); waiting.add(g); }
     free(parcels); parcels.clear();
     for (let i = 0; i < Math.min(boxes, 6); i++) {
       const x = 5.9 + (i % 2) * 1.5; const y = FLOOR + 0.6 + Math.floor(i / 2) * 1.15;
@@ -94,7 +99,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const player = { x: 0, z: 11, yaw: 0, pitch: -0.16 };
   // Where you end up standing when you step away from the bench or the desk.
   const STAND = { bench: { x: 0, z: 7.4, yaw: 0, pitch: -0.26 }, desk: { x: -8.4, z: 4.9, yaw: 0.45, pitch: -0.22 } };
-  const SOLID = [[-4.8, 4.8, -2.2, 2.6], [-14.6, -7.6, -3.6, 2.4], [7.6, 14.6, -5, 0.2]]; // bench, desk, shelf
+  const SOLID = [[-4.8, 4.8, -2.2, 2.6], [-14.6, -7.6, -3.6, 2.4], [7.6, 14.6, -5, 0.2], [8, 10, 9.1, 14.1]]; // bench, desk, shelf, counter
   const PARCELS = [5.2, 8.2, 3.3, 4.7]; const BENCH2 = [-4.4, 2, 11.2, 14.6]; const PLINTH = [-17, -13.6, 1.1, 10.9];
   const BODY = 1.1;
   const REACH = 11;
@@ -134,6 +139,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
 
   // ---------- Camera ----------
   const VIEWS = { bench: [[1.9, 1.9, 11.2], [0, 0.42, 0]], desk: [[-8.6, 0.2, 5], [-11, -0.9, -0.8]], door: [[13.4, 2.1, 9.6], [-5, -0.6, 0.6]], title: [[7.8, 2, 11.2], [-2.2, 0.7, 0]] };
+  const GLASS = { w: 3.5, h: 2.05 }; const HALF_DESK = Math.tan((42 * Math.PI) / 360);
+  const deskDistance = () => Math.max(GLASS.h / 0.8, GLASS.w / 0.94 / camera.aspect) / (2 * HALF_DESK);
   let view = 'room';
   let glide = null;
   function setView(name, now) {
@@ -141,10 +148,12 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     view = name;
     let p; let t;
     if (name === 'room') { stride = 0; walking = 0; p = eye(); t = p.clone().add(facing().multiplyScalar(8)); } else {
-      Object.assign(player, STAND[name] || { x: 12.6, z: 7.5, yaw: 1.15, pitch: -0.1 }); // the title and the door both start the day by the door
+      Object.assign(player, STAND[name] || { x: 10.4, z: 6.4, yaw: 1.05, pitch: -0.12 }); // the title and the door both start the day just inside, clear of the way in
       [p, t] = VIEWS[name].map((v) => new THREE.Vector3(...v));
       // Pull back on narrow screens so the whole PC stays in frame.
       p.sub(t).multiplyScalar(Math.min(Math.max(1, 1.05 / camera.aspect), 1.8)).add(t);
+      // At the desk, look at the monitor square on, so the page can lie exactly over its glass.
+      if (name === 'desk') { room.monitor.getWorldPosition(t); p.copy(room.monitor.getWorldDirection(new THREE.Vector3())).multiplyScalar(deskDistance()).add(t); }
     }
     keys.clear();
     controls.enabled = false;
@@ -179,18 +188,19 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   // What the player is looking at in the room, if it is close enough to use.
   function placeAt(at, reach = REACH) {
     ray.setFromCamera(new THREE.Vector2(at.x, at.y), camera);
-    const hit = ray.intersectObjects([...room.targets, pcGroup], true).find((h) => h.object.visible);
+    const hit = ray.intersectObjects([...room.targets, visitors.group, pcGroup], true).find((h) => h.object.visible);
     return hit && hit.distance < reach ? up(hit.object, 'go') : null;
   }
   let looking = null;
-  function use() { if (view === 'room' && !glide && looking) onGo(looking); }
+  function use() { if (view === 'room' && !glide && looking) { hands.reach({ x: 0, y: -0.1 }, 'press'); onGo(looking); } }
   // Some browsers refuse to capture the mouse. Dragging to look still works there, and the click counts as a use.
   const locked = () => document.pointerLockElement === canvas;
   function lock(refused) { Promise.resolve(canvas.requestPointerLock?.()).catch(refused || (() => {})); }
   let letGo = false;
   function unlock() { if (locked()) { letGo = true; document.exitPointerLock(); } }
   // Losing the mouse without asking means the player pressed Esc or switched windows.
-  document.addEventListener('pointerlockchange', () => { if (locked()) return; if (!letGo && !busy()) onPause(); letGo = false; });
+  // Capturing takes a moment, so it can arrive after a pop-up has opened. Then it is let go again at once.
+  document.addEventListener('pointerlockchange', () => { if (locked()) { if (busy()) unlock(); return; } if (!letGo && !busy()) onPause(); letGo = false; });
   let mouseSpeed = 1;
   const busy = () => view !== 'room' || document.querySelector('dialog[open]');
   addEventListener('keydown', (e) => {
@@ -269,7 +279,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       onHover({ target: hold.target, x: hold.x, y: hold.y, progress: Math.min(hold.k, 1) });
       const s = pcView.screw(hold.target);
       if (s && !still) s.rotation.z += dt * 14;
-      hands.reach(toScreen(hold.x, hold.y), 0.12);
+      hands.reach(toScreen(hold.x, hold.y), hold.target.kind === 'fill' ? 'push' : 'turn');
       if (hold.k >= 1) { const t = hold.target; hold = null; onHover(null); onAct(t); }
     }
     const beat = still ? 0.2 : 0.15 + 0.1 * Math.sin(now / 220);
@@ -295,6 +305,13 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     else if (view === 'title' && !still) { const [p] = VIEWS.title; camera.position.set(p[0] + Math.sin(now / 9000) * 3.2, p[1] + Math.sin(now / 13000) * 0.5, p[2]); camera.lookAt(controls.target); }
     else if (view === 'room') {
       if (busy()) keys.clear();
+      if (gaze) {
+        const d = gaze.clone().sub(camera.position); const k = 1 - Math.exp(-dt * 7);
+        const yaw = Math.atan2(-d.x, -d.z) - player.yaw; const pitch = Math.atan2(d.y - 0.9, Math.hypot(d.x, d.z)) - player.pitch;
+        const near = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+        turn(-near * k, -pitch * k);
+        if (Math.abs(near) + Math.abs(pitch) < 0.01) gaze = null;
+      }
       walk(dt);
       camera.position.copy(eye());
       controls.target.copy(camera.position).add(facing().multiplyScalar(8));
@@ -307,6 +324,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
         if (seen !== looking) { looking = seen; onLook(looking); }
       }
     }
+    visitors.update(dt, camera.position);
+    if (room.swing(doorOpen, dt)) stale = Math.max(stale, 1);
+    if (visitors.ready() !== wasReady) { wasReady = visitors.ready(); if (view === 'room') onLook(looking); }
     pcView.shine(now);
     second.visible = view !== 'bench'; // the bench camera can swing back this far
     if (stale > 0) { renderer.shadowMap.needsUpdate = true; stale--; }
@@ -317,6 +337,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     renderer.render(scene, camera);
     if (showHands) { renderer.clearDepth(); renderer.render(hands.scene, hands.camera); }
   });
+  const studio = createStudio(renderer, reflections); let lastFit = null;
   resize();
 
   return {
@@ -324,14 +345,30 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     setClock(light, shown) { room.setClock(light, shown); stale = 1; },
     setLamps(level) { room.setLamps(level); },
     setRain(on) { room.setRain(on); },
-    dress(fit) { if (room.dress(fit)) stale = 2; },
+    setGuest: visitors.set, guestReady: visitors.ready, guestTakes: visitors.takesPc, guestTalk: visitors.talk, guestReact: visitors.react,
+    faceGuest() { gaze = visitors.face(); },
+    setRank(n) { room.setRank(n); },
+    dress(fit) { lastFit = fit; if (room.dress(fit)) stale = 2; },
     // How loud the PC on the bench is from here, from 0 to 1.
+    // The size of the monitor's glass on screen, once you are sitting down. It is always in the middle.
+    glass() { const high = canvas.clientHeight / (2 * deskDistance() * HALF_DESK); return { w: GLASS.w * high, h: GLASS.h * high }; },
+    photo: studio.photo, photoPc: studio.photoPc,
+    // The room as it would look with these fittings.
+    photoRoom(fit, w, h) {
+      const now = lastFit; room.dress(fit);
+      const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5);
+      const hidden = visitors.group.visible; visitors.group.visible = false;
+      const picture = studio.snap(scene, cam, w, h);
+      visitors.group.visible = hidden; if (now) room.dress(now);
+      return picture;
+    },
     nearness: () => (view === 'bench' ? 1 : Math.min(1, 4 / Math.max(4, camera.position.length() - 4))),
     setMouseSpeed(n) { mouseSpeed = n; },
     setQuality(high) { fancy = high; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 0.8); room.setShadows(high ? 4096 : 1024); stale = 2; resize(); },
     setTool: hands.setTool,
     setStick(x, y) { stick = { x, y }; },
-    reach(at) { hands.reach(toScreen(at.x, at.y), 0.22); },
+    reach(at, kind) { hands.reach(toScreen(at.x, at.y), kind); },
+    setHands: hands.setLook,
     setHoldTime(s) { holdTime = s; },
     // Screen position of a target, used for keyboard play.
     where(target) {

@@ -28,19 +28,11 @@
   #stage { flex: 1; min-height: 0; position: relative; } #view { display: block; width: 100%; height: 100%; touch-action: none; position: absolute; } #view:focus-visible { outline-offset: -4px; }
   #job, #panel { background: var(--paper); padding: 12px 14px; overflow: auto; }
   #job { max-height: 38%; } #panel { max-height: 40%; }
-  summary { font-weight: 700; cursor: pointer; } .check { list-style: none; padding: 0; } .check li { padding: 2px 0; } .check .ok { color: var(--good); }
+  summary { font-weight: 700; cursor: pointer; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; } .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .tray { margin: 8px 0; } .item { display: block; width: 100%; text-align: left; margin-bottom: 6px; } .item[aria-pressed=true] small { color: #dcebea; }
-  .screen { background: #12181b; color: #dbe7ea; border: 5px solid #2a2f32; border-radius: 6px; padding: 6px 12px; min-height: 84px; margin-bottom: 8px; } .screen.lit { background: #0f4c6b; color: #fff; } .screen .off { color: #93a1a7; }
   .load { height: 8px; border-radius: 4px; background: #fff3; overflow: hidden; } .load::after { content: ''; display: block; height: 100%; background: var(--sun); animation: load var(--t, 2s) linear forwards; } @keyframes load { from { width: 0; } to { width: 100%; } }
-  #computer { position: absolute; inset: 0; margin: auto; width: min(980px, 100%); height: min(700px, 100%); background: var(--paper); border: 10px solid #1c2125; border-radius: 12px; display: flex; flex-direction: column; }
-  #computer nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #e9e5d8; } #page { flex: 1; overflow: auto; padding: 14px 18px; }
-  article { border-top: 1px solid var(--rule); padding: 12px 0; } .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--rule); padding: 8px 0; } .line button, .line span { flex: none; }
-  .fit { display: flex; align-items: center; gap: 10px; } .fit i { width: 30px; height: 30px; border-radius: 6px; border: 1px solid #0003; flex: none; } .line span small { text-align: right; }
-  .tree { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 22px; } .tree ul { list-style: none; margin: 0; padding: 0; } .tree li { position: relative; padding-top: 10px; }
-  .tree li ul { padding-left: 22px; } .tree li li::before { content: ''; position: absolute; left: -13px; top: 0; bottom: 0; border-left: 2px solid #b9b29d; } .tree li li:last-child::before { bottom: auto; height: 32px; } .tree li li::after { content: ''; position: absolute; left: -13px; top: 30px; width: 13px; border-top: 2px solid #b9b29d; }
-  .node { border: 2px solid var(--rule); border-radius: 8px; background: #fff; padding: 8px 11px 10px; } .node small { margin: 1px 0 6px; } .node button + small { margin: 5px 0 0; } .node button { min-height: 34px; padding: 3px 11px; } .node.open { border-color: #c9951a; } .node.has { border-color: var(--good); background: #edf6ef; } .node.shut { background: #f4f1e8; }
   .tick { display: flex; gap: 8px; align-items: center; min-height: 40px; } .tick input[type=checkbox] { width: 18px; height: 18px; }
   .lights { border: 1px solid var(--rule); border-radius: 6px; margin: 10px 0 0; padding: 6px 10px 10px; } .lights p { font-weight: 600; margin: 4px 0; } .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; } .swatches button, .swatches button:hover { min-height: 30px; padding: 0; background: var(--c); color: #fff; } .swatches button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 1px; } select { font: inherit; min-height: 34px; } .lights .row { margin-top: 8px; }
   .style { background: #f1ede0; border-radius: 6px; padding: 8px 10px; margin: 8px 0; } .style div { display: grid; grid-template-columns: 66px 1fr 26px; gap: 8px; align-items: center; font-size: 14px; } .style meter { width: 100%; height: 10px; }
@@ -52,6 +44,8 @@
   dialog form { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; } dialog.stack { width: 300px; } dialog.stack form { flex-direction: column; } .stars { font-size: 30px; color: #a06a00; margin: 0; letter-spacing: 3px; }
   dialog.sticky { background: #ffe680; border-radius: 2px; width: 340px; font: 21px/1.45 var(--hand); transform: rotate(-1.2deg); } dialog.sticky small, dialog.sticky button { font: 14px system-ui, sans-serif; } dialog.sticky button { background: #fff6; }
   dialog.letter > p { font: 19px/1.5 var(--hand); } .sign { text-align: right; } .controls { width: 100%; border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 10px; } .controls td { padding: 3px 0; }
+  dialog.talk { max-width: 620px; width: calc(100% - 24px); margin-bottom: 26px; } dialog.talk::backdrop { background: linear-gradient(#0000 45%, #0b0f11a0); } .speech { font-size: 18px; } dialog.credits { text-align: center; background: #14191c; color: #fff; padding: 34px 44px; } dialog.credits h1 { font-size: 52px; margin: 0 0 14px; letter-spacing: -1px; } dialog.credits form { justify-content: center; }
+  .tick .swatches { width: 200px; } .tick:has(.swatches) { display: flex; align-items: center; gap: 10px; }
   dialog.book { width: 460px; } dialog.book article p { font: 17px/1.5 var(--hand); }
   #walk { position: absolute; inset: 0; pointer-events: none; color: #fff; text-align: center; }
   #cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fffc; box-shadow: 0 0 0 1px #0006; } #cross.on { width: 16px; height: 16px; margin: -8px; background: none; border: 3px solid var(--sun); }
@@ -72,6 +66,7 @@
   }
   @media (prefers-reduced-motion: reduce) { .load::after { animation: none; width: 60%; } #title h1 i { animation: none; background: #43d17c; } #night, #fade { transition: none; } }
 </style>
+<link rel="stylesheet" href="desktop.css">
 </head>
 <body>
 <header id="top" hidden></header>
@@ -81,6 +76,7 @@
     <div id="walk" hidden><i id="cross"></i><p id="prompt" role="status"></p><div id="stick" aria-hidden="true"><i></i></div></div></div>
   <section id="panel" aria-label="Workbench tools" hidden></section>
   <section id="computer" aria-label="Shop computer" hidden></section>
+  <section id="client" aria-label="The screen of the PC on the bench" hidden></section>
   <button id="away" data-act="away" data-key="away" hidden>Step away <kbd>E</kbd></button>
   <section id="title" aria-label="Title screen"><h1>First Boot<i></i></h1><p>A small repair shop, and everybody else's problems.</p>
     <button id="go-on" class="main" data-act="go-on">Continue</button><button data-act="new-shop">New shop</button><button data-act="settings">Settings</button></section>

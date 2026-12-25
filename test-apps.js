@@ -1,0 +1,100 @@
+// Run with: npm test. Draws every page of every app for shops of all sizes, without a browser:
+// nothing may be missing, no tag left open, and every button must do something.
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { PARTS } from './src/parts.js';
+import { TREE } from './src/tree.js';
+import { FITTINGS } from './src/fittings.js';
+import * as R from './src/rules.js';
+import { appHtml, DESK, treeMap } from './src/apps.js';
+import * as D from './src/computer.js';
+import { clientHtml, freshClient, deskOf } from './src/client.js';
+
+const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
+const rng = seeded(23);
+const acts = new Set();
+let pages = 0;
+const EMPTY = ['img', 'input', 'br', 'path', 'circle', 'rect', 'ellipse', 'stop'];
+
+function look(html, where) {
+  pages++;
+  const bad = html.match(/.{0,60}(undefined|NaN|\[object).{0,40}/);
+  assert(!bad, `${where}: ${bad?.[0]}`);
+  const open = [];
+  for (const [, end, tag, self] of html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*?(\/?)>/gi)) {
+    if (self || EMPTY.includes(tag)) continue;
+    if (end) assert.equal(open.pop(), tag, `${where}: a closing ${tag} closes something else`); else open.push(tag);
+  }
+  assert.deepEqual(open, [], `${where}: left open`);
+  const keys = [...html.matchAll(/data-key="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(new Set(keys).size, keys.length, `${where}: two buttons share a key: ${keys.filter((x, i) => keys.indexOf(x) !== i)}`);
+  for (const [, act] of html.matchAll(/data-act="([^"]*)"/g)) acts.add(act);
+}
+
+const kit = (state, ui, pc, station) => ({
+  state, ui, pc, prefs: { music: true, sound: true, volume: 0.5, station }, money: (n) => `$${n}`, many: (n, w) => `${n} ${w}`,
+  payText: () => 'Pays', condition: (x) => (x.used ? 'Used, faulty' : 'New'), wrongText: () => 'Two things', showText: () => 'Nice',
+  photo: () => 'x', photoPc: () => 'x', photoRoom: () => 'x', stations: [{ name: 'a', about: 'b', art: ['#000', '#fff'] }],
+});
+
+for (let i = 0; i < 24; i++) {
+  const s = { ...R.newGame(rng), xp: [0, 100, 700, 3900][i % 4], cash: 20000, rep: (i % 5) * 25 };
+  if (i % 2) s.tools = Object.keys(TREE);
+  if (i % 3) for (const id of Object.keys(FITTINGS)) R.fitOut(s, id);
+  for (let d = 0; d < i; d++) {
+    const j = s.inbox[0];
+    if (j && !R.accept(s, j.id) && d % 2) R.giveUp(s, j);
+    R.endDay(s, rng);
+  }
+  s.items.push({ id: 'pika60', used: true, broken: true }, { id: 'pika60', used: false }, { id: 'flux16', used: false });
+  if (s.fit.owned.includes('window')) s.display.push({ pc: R.randomPc(5, rng, false), subject: 'PC from Jin', paid: 100, xp: 60 });
+  R.buy(s, ['puck', 'puck'], 'slow');
+  const ui = { ...D.freshDesk(), type: 'gpu', basket: i % 2 ? ['pika60', 'pika60', 'puck'] : [], fitsOnly: true };
+  const k = kit(s, ui, i % 3 ? R.randomPc(3, rng) : undefined, i);
+
+  D.setRoom(i % 2 ? 1100 : 690, 650, !(i % 2));
+  for (const id of DESK) { D.openApp(ui, id); look(D.desktopHtml(k), id); }
+  for (const m of [...s.inbox, ...s.mails].slice(0, 6)) { ui.mailAt = m.id; look(appHtml.mail(k), 'letter'); }
+  for (const f of ['jobs', 'paid', 'junk']) { ui.folder = f; look(appHtml.mail(k), f); }
+
+  ui.site = 'parts';
+  for (const id of Object.keys(PARTS).filter((_, n) => n % 6 === i % 6)) {
+    ui.shop.at = id; look(appHtml.web(k), id);
+    ui.shop.at = ''; ui.type = PARTS[id].type; look(appHtml.web(k), ui.type);
+  }
+  ui.shop.find = '"white <b>'; look(appHtml.web(k), 'search');
+  Object.assign(ui.shop, { find: '', page: 'basket' }); look(appHtml.web(k), 'basket');
+  ui.site = 'school'; for (const id of Object.keys(TREE)) { ui.node = id; look(appHtml.web(k), id); }
+  for (const id of Object.keys(FITTINGS)) { ui.planAt = id; look(appHtml.plan(k), id); }
+  ui.shelfAt = 'pika60-1-'; look(appHtml.stock(k), 'shelf');
+}
+
+const { at } = treeMap();
+assert.equal(new Set(Object.values(at).map((p) => `${p.x} ${p.y}`)).size, Object.keys(TREE).length, 'two upgrades sit on top of each other');
+
+// The customers' PCs, for every kind of job and everything their screens can show.
+for (const type of R.JOB_TYPES) {
+  for (const shows of ['dark', 'nosignal', 'post', 'nodisk', 'logo', 'desk']) {
+    for (const app of ['', 'sieve', 'mark', 'system']) {
+      const job = R.makeJob({ ...R.newGame(rng), xp: 3900 }, type, rng);
+      if (shows === 'desk' && !R.pressPower(job.pc).ok) continue;
+      if (job.pc.virus) R.scanFiles(job.pc, rng);
+      if (app === 'mark') job.pc.score = 3000;
+      for (const stage of ['idle', 'run', 'found', 'done']) look(clientHtml({ job, seconds: 2, busy: false, cl: { ...freshClient(), shows, app, stage, ads: [0, 1, 4], picks: [1] } }), `${type} ${shows} ${app}`);
+    }
+  }
+}
+assert.deepEqual(deskOf({ name: 'Kofi', before: { cpu: 'x' } }), deskOf({ name: 'Kofi', before: { cpu: 'y' } }), 'a desktop changes between visits');
+
+// Windows stack, step aside and close in order, and Back retraces the pages you came by.
+const ui = D.freshDesk();
+D.openApp(ui, 'mail'); D.openApp(ui, 'parts');
+assert.deepEqual(ui.win.map((w) => w.app), ['mail', 'web']);
+D.toggleApp(ui, 'mail'); assert(D.closeFront(ui)); assert.deepEqual(ui.win.map((w) => w.app), ['web']);
+D.toggleApp(ui, 'web'); assert(ui.win[0].min); assert(!D.closeFront(ui), 'a window that was put away got closed');
+D.visit(ui, 'news'); D.visit(ui, 'loft'); D.goBack(ui); assert.equal(ui.site, 'news'); D.goBack(ui); assert.equal(ui.site, 'parts');
+
+// Every button and field has something behind it.
+const main = readFileSync('src/main.js', 'utf8'); const actions = main.slice(main.indexOf('const ACTIONS'));
+for (const act of acts) assert(actions.includes(`act === '${act}'`) || [`${act}(`, `${act}:`, `'${act}':`, ` ${act},`].some((form) => actions.includes(form)), `nothing happens when you press "${act}"`);
+console.log(`${pages} pages drawn on the shop computer and customers' PCs, with ${acts.size} kinds of button`);

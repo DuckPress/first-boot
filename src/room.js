@@ -122,11 +122,28 @@ export function createRoom(scene) {
   box(shelf, 6.4, 0.2, 0.1, 0xffffff, 0, 2, -1.2, DARK);
 
   const door = group('door', 16.95, FLOOR, 7.5);
-  box(door, 0.24, 11, 5.6, 0xefe9db, 0, 5.5, 0, TRIM);
-  box(door, 0.34, 10.4, 4.6, 0xffffff, 0, 5.2, 0, { tex: 'wood', tone: 0x8a3f2c, tile: 6, rough: 0.5 });
-  for (const y of [2.1, 4.1]) box(door, 0.4, 1.5, 3.4, 0xffffff, 0, y, 0, { tex: 'wood', tone: 0x793524, tile: 6, rough: 0.5 });
-  const pane = box(door, 0.4, 3, 3, 0x9fc4cc, 0, 7.8, 0, { rough: 0.25, emissive: 0x9fc4cc, emissiveIntensity: 0.4 });
-  disc(door, 0.18, 0.3, 0xd9a530, -0.35, 4.9, 1.8, 18, { metal: 0.9, rough: 0.25 }).rotation.set(0, 0, Math.PI / 2);
+  const outdoors = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 10.4), new THREE.MeshBasicMaterial({ toneMapped: false })); outdoors.rotation.y = -Math.PI / 2; outdoors.position.set(-0.01, 5.2, 0); door.add(outdoors);
+  for (const z of [-2.55, 2.55]) box(door, 0.3, 10.9, 0.5, 0xefe9db, -0.02, 5.45, z, TRIM);
+  box(door, 0.3, 0.5, 5.6, 0xefe9db, -0.02, 10.75, 0, TRIM);
+  // The door itself hangs on hinges, so people can come in.
+  const leaf = new THREE.Group(); leaf.name = 'keep'; leaf.position.set(-0.1, 0, -2.3); door.add(leaf);
+  box(leaf, 0.16, 10.4, 4.6, 0xffffff, 0, 5.2, 2.3, { tex: 'wood', tone: 0x8a3f2c, tile: 6, rough: 0.5 });
+  for (const y of [2.1, 4.1]) box(leaf, 0.22, 1.5, 3.4, 0xffffff, 0, y, 2.3, { tex: 'wood', tone: 0x793524, tile: 6, rough: 0.5 });
+  const pane = box(leaf, 0.22, 3, 3, 0x9fc4cc, 0, 7.8, 2.3, { rough: 0.25, emissive: 0x9fc4cc, emissiveIntensity: 0.4 });
+  disc(leaf, 0.18, 0.3, 0xd9a530, -0.2, 4.9, 4.1, 18, { metal: 0.9, rough: 0.25 }).rotation.set(0, 0, Math.PI / 2);
+
+  // The counter, with a till, a bell and somewhere to put a PC down.
+  const counter = group('counter', 9, 0, 11.6);
+  box(counter, 1.7, 3.6, 4.6, 0xffffff, 0, FLOOR + 1.8, 0, { tex: 'wood', tone: 0x7a5236, tile: 5, rough: 0.65 });
+  for (const z of [-1.5, 0, 1.5]) box(counter, 0.08, 2.6, 1.2, 0xffffff, 0.86, FLOOR + 1.9, z, { tex: 'wood', tone: 0x8d6243, tile: 4, rough: 0.6 });
+  box(counter, 2, 0.18, 5, 0xffffff, 0, FLOOR + 3.7, 0, WOOD);
+  box(counter, 1.3, 0.05, 2.4, 0xffffff, 0, FLOOR + 3.81, 1.15, { tex: 'rubber', tone: 0x2f3b40, tile: 2, rough: 0.9, round: 0.02 });
+  box(counter, 0.7, 0.3, 0.9, 0x2a2f33, -0.35, FLOOR + 3.92, -1.7, { rough: 0.4 }); { const s = box(counter, 0.08, 0.75, 1, 0x1c2125, -0.15, FLOOR + 4.4, -1.7, { rough: 0.3 }); s.rotation.z = -0.35; }
+  disc(counter, 0.2, 0.06, 0x23272b, 0.4, FLOOR + 3.82, -0.65, 24).rotation.x = 0;
+  { const b = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 12, 0, 7, 0, 1.6), mat(0xd9b04a, { metal: 0.9, rough: 0.25 })); b.position.set(0.4, FLOOR + 3.87, -0.65); b.castShadow = true; counter.add(b); }
+  disc(counter, 0.035, 0.06, 0xd9b04a, 0.4, FLOOR + 4.09, -0.65, 10, { metal: 0.9, rough: 0.25 }).rotation.x = 0;
+  contact(4.4, 7.4, 9, 11.6);
+
   box(room, 3.4, 0.08, 4.6, 0x46423a, 14.6, FLOOR + 0.04, 7.5, { rough: 1 }); // doormat
 
   const picture = (name, x, w = 3.4, h = 4.65) => { box(room, w + 0.24, h + 0.24, 0.1, 0x20262b, x, 3, 14.94); const m = flat(w, h, new THREE.MeshStandardMaterial({ map: texture(name), roughness: 0.9 }), x, 3, 14.87, Math.PI); m.receiveShadow = true; };
@@ -164,7 +181,15 @@ export function createRoom(scene) {
   contact(5.4, 11, 0.3, 0, 0, plinth);
   bench2.visible = plinth.visible = false;
 
-  for (const g of [bench, desk, shelf, door, bench2, plinth, room]) bake(g); // hundreds of little boxes become a handful of meshes
+  // One framed certificate for each step up in the shop's name.
+  const frames = [1, 2, 3, 4].map((n) => {
+    const g = new THREE.Group(); g.position.set(7.4 + n * 1.85, 5.7, -4.95); room.add(g); g.name = 'keep';
+    box(g, 1.55, 1.95, 0.09, n === 4 ? 0xc99a2e : 0x2a2521, 0, 0, 0, { rough: 0.4, metal: n === 4 ? 0.7 : 0 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.75), new THREE.MeshStandardMaterial({ map: texture('award', n), roughness: 0.8 })); m.position.z = 0.055; g.add(m);
+    g.visible = false; return g;
+  });
+
+  for (const g of [bench, desk, shelf, door, leaf, counter, bench2, plinth, ...frames, room]) bake(g); // hundreds of little boxes become a handful of meshes
 
   // ---------- Light ----------
   const hemi = new THREE.HemisphereLight(0xfff6e6, 0x7a6248, 0.9); scene.add(hemi);
@@ -188,6 +213,7 @@ export function createRoom(scene) {
     sky.material.color.copy(a.set(sky0)).lerp(b.set(sky1), k);
     if (wet) sky.material.color.lerp(b.set(0x78848c).multiplyScalar(light), 0.85);
     sky.material.color.multiplyScalar(outside);
+    outdoors.material.color.copy(sky.material.color);
     rain.material.color.setScalar((0.25 + light * 0.75) * outside);
     town.material.color.setScalar((0.25 + light * 0.75) * outside);
     townlights.material.opacity = Math.max(0, 1 - light * 2.2);
@@ -218,7 +244,11 @@ export function createRoom(scene) {
 
   return {
     bench, desk, shelf, door, bench2, plinth, dress,
-    get targets() { return [desk, bench, shelf, door, ...loose, ...[bench2, plinth].filter((g) => g.visible)]; },
+    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...[bench2, plinth].filter((g) => g.visible)]; },
+    counter, monitor,
+    setRank(n) { frames.forEach((f, i) => { f.visible = i < n; }); },
+    // Swings the door towards open or shut. Says whether it moved.
+    swing(open, dt) { const goal = open ? 1.75 : 0; const d = goal - leaf.rotation.y; if (Math.abs(d) < 0.002) return false; leaf.rotation.y += d * (1 - Math.exp(-dt * 6)); return true; },
     setRain(on) { wet = rain.visible = on; relight(); },
     fall(by) { if (wet) rain.material.map.offset.y += by; },
     // `light` is the hour that sets the daylight, `shown` is what the wall clock says.

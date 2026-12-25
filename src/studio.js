@@ -1,0 +1,53 @@
+// Takes the pictures for the parts shop, the storeroom and the marketplace from the same models you hold in your hands.
+import * as THREE from 'three';
+import { drawItem } from './models.js';
+import { createPcView, free } from './pcview.js';
+
+export function createStudio(renderer, reflections) {
+  const scene = new THREE.Scene(); scene.environment = reflections; scene.environmentIntensity = 0.3;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b4aa, 0.6));
+  const key = new THREE.DirectionalLight(0xfff4e4, 1.25); key.position.set(-3, 5, 6); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xd8ecff, 0.7); rim.position.set(5, 2, -2); scene.add(rim);
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 200);
+  const pcView = createPcView(scene, { still: true });
+  const album = new Map();
+
+  // Draws on the game's own canvas and copies the corner it used. The next frame paints over it before anyone sees.
+  function snap(what, cam, w, h, paper = 0) {
+    const big = renderer.domElement; const ratio = renderer.getPixelRatio();
+    const k = Math.min(2, big.width / w, big.height / h); const pw = Math.floor(w * k); const ph = Math.floor(h * k);
+    const old = new THREE.Vector4(); renderer.getViewport(old); const ink = new THREE.Color(); renderer.getClearColor(ink); const alpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, pw / ratio, ph / ratio); renderer.setScissor(0, 0, pw / ratio, ph / ratio); renderer.setScissorTest(true);
+    renderer.setClearColor(paper, 1); renderer.clear(); renderer.render(what, cam);
+    const page = document.createElement('canvas'); page.width = w; page.height = h; const g = page.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(big, 0, big.height - ph, pw, ph, 0, 0, w, h);
+    renderer.setScissorTest(false); renderer.setViewport(old); renderer.setClearColor(ink, alpha);
+    return page.toDataURL('image/jpeg', 0.86);
+  }
+  // Stands back just far enough to fit it all in, a little above and to the left.
+  function frame(thing, w, h) {
+    scene.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(thing); const middle = b.getCenter(new THREE.Vector3()); const size = b.getSize(new THREE.Vector3());
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
+    const far = Math.max((size.y * 0.6 + size.z * 0.25) / tan, (size.x * 0.58 + size.z * 0.28) / tan / camera.aspect) + size.z * 0.5;
+    camera.position.copy(middle).add(new THREE.Vector3(-0.42, 0.34, 1).normalize().multiplyScalar(far * 1.08)); camera.lookAt(middle);
+  }
+  const PAPER = 0xa9b6bd;
+  function photo(id, w = 220, h = 165) {
+    if (!album.has(id)) {
+      const g = new THREE.Group(); drawItem(g, id); scene.add(g);
+      g.traverse((o) => { if (o.name === 'lamp') o.material = new THREE.MeshBasicMaterial({ color: 0x59cfff }); });
+      frame(g, w, h); album.set(id, snap(scene, camera, w, h, PAPER));
+      scene.remove(g); free(g);
+    }
+    return album.get(id);
+  }
+  function photoPc(name, pc, w = 260, h = 220) {
+    if (!album.has(name)) {
+      pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); album.set(name, snap(scene, camera, w, h, 0xcfc4b2)); pcView.set(null);
+    }
+    return album.get(name);
+  }
+  return { photo, photoPc, snap };
+}

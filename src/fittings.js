@@ -1,6 +1,6 @@
 // What money can do for the shop itself. Paint, floors and lamps are a choice of looks: once bought, switch as often as you like.
 // `appeal` is what customers notice. Each point makes them pay 2% more for your work.
-export const LOOKS = { paint: 'Paint', floor: 'Floor', lamps: 'Lamps' };
+export const LOOKS = { paint: 'Paint', floor: 'Floor', lamps: 'Lamps', sleeves: 'Work clothes' };
 export const FITTINGS = {
   teal:     { kind: 'paint', name: 'Old teal', tone: 0x5f8c8c, appeal: 0 },
   cream:    { kind: 'paint', name: 'Fresh cream', tone: 0xd8cbb0, price: 150, level: 1, appeal: 1 },
@@ -17,6 +17,12 @@ export const FITTINGS = {
   shades:   { kind: 'lamps', name: 'Old tin shades', tone: 0xffe0b0, bright: 1, appeal: 0 },
   globes:   { kind: 'lamps', name: 'Glass globes', tone: 0xffd9a0, bright: 1.25, price: 300, level: 2, appeal: 1 },
   panels:   { kind: 'lamps', name: 'Studio panels', tone: 0xf2f4ff, bright: 1.6, price: 750, level: 4, appeal: 2 },
+
+  rolled:   { kind: 'sleeves', name: 'Rolled-up shirt', tone: 0xb8532f, short: true, appeal: 0 },
+  denim:    { kind: 'sleeves', name: 'Denim shirt', tone: 0x47678c, price: 40, level: 1, appeal: 0 },
+  hoodie:   { kind: 'sleeves', name: 'Grey hoodie', tone: 0x6d7478, price: 40, level: 1, appeal: 0 },
+  coat:     { kind: 'sleeves', name: 'White lab coat', tone: 0xe9ebea, price: 80, level: 2, appeal: 0 },
+  black:    { kind: 'sleeves', name: 'Smart black shirt', tone: 0x25282c, price: 80, level: 3, appeal: 0 },
 
   bench2:   { kind: 'extra', name: 'Second bench', text: 'Room for one more PC, by the back wall.', price: 900, level: 3, appeal: 0 },
   window:   { kind: 'extra', name: 'Display window', text: 'Show off two PCs of your own. The better they look, the more people notice.', price: 1200, level: 3, appeal: 1 },
