@@ -20,8 +20,8 @@ export function cardHtml({ state, job, money, tick, shut }) {
   const { pc } = job; const works = R.boot(pc).ok; const row = (name, value) => `<dt>${name}</dt><dd>${value}</dd>`;
   const list = [...NEEDS.map((t) => [{ case: 'Case', psu: 'Power supply', board: 'Motherboard', cpu: 'Processor', cooler: 'Cooler', ram: 'Memory', ssd: 'Storage', gpu: 'Graphics card' }[t], done(pc, t)]), ['Thermal paste', pc.paste], ['Everything plugged in', !!pc.parts.board && R.allPlugged(pc)], ['Every screw tight', !!pc.parts.case && !R.looseScrews(pc)]];
   const left = list.filter(([, ok]) => !ok); const best = works && bestStyle(pc);
-  return `${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === job}">${x.name}</button>`).join('')}</div>` : ''}
-    <details ${shut ? '' : 'open'}><summary><small>Free build, ${state.jobs.length} of ${R.FREE_PCS} PCs</small>${job.name}</summary>
+  return `${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === job}">${R.nameOf(x)}</button>`).join('')}</div>` : ''}
+    <details ${shut ? '' : 'open'}><summary><small>Free build, ${state.jobs.length} of ${R.FREE_PCS} PCs</small>${R.nameOf(job)}</summary>
     <label class="name">Name <input type="text" data-act="name" data-key="name" maxlength="24" value="${job.name}"></label>
     <dl class="facts">${row('Parts', money(R.partsCost(pc)))}${works ? `${row('FrameMark', R.benchmark(pc).toLocaleString('en-US'))}${row('Working hard', `${R.temperature(pc)} °C, ${R.noise(pc)} dB`)}${row('Style', `${best.score} of 100, ${best.name}`)}` : ''}</dl>
     ${left.length ? `<p class="soft">Still to do</p><ul class="check">${left.map(([name]) => `<li><i aria-hidden="true"></i>${name}</li>`).join('')}</ul>` : `<ul class="check"><li class="ok"><i aria-hidden="true">${tick}</i>${works ? 'Built, and it works' : 'Built. Press the power button and see'}</li></ul>`}
@@ -31,8 +31,7 @@ export function cardHtml({ state, job, money, tick, shut }) {
 
 // Every part there is, a department at a time. What fits comes first, and the rest says why it does not.
 export function partsHtml({ pc, type, held, photo }) {
-  const slots = R.SLOT_IDS.filter((s) => R.SLOTS[s].type === type);
-  const rows = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].made).map((id) => { const why = slots.map((s) => R.whyNotFit(pc, id, s)); return { id, why: why.every(Boolean) ? why.at(-1) : '' }; }).sort((a, b) => !!a.why - !!b.why || PARTS[a.id].price - PARTS[b.id].price);
+  const rows = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].made).map((id) => ({ id, why: R.whyNowhere(pc, id) })).sort((a, b) => !!a.why - !!b.why || PARTS[a.id].price - PARTS[b.id].price);
   return `<label class="dept">Parts <select data-act="dept" data-key="dept">${Object.entries(TYPES).map(([t, name]) => `<option value="${t}" ${t === type ? 'selected' : ''}>${name}${has(pc, t) ? ' ✓' : ''}</option>`).join('')}</select></label>
     ${rows.map(({ id, why }) => `<button class="item pictured" data-act="take" data-id="${id}" data-key="take-${id}" aria-pressed="${held?.id === id}" ${why ? 'aria-disabled="true"' : ''}><img src="${photo(id)}" alt="" draggable="false"><span><b>${PARTS[id].name}</b><small>${why || specs(PARTS[id])}</small></span></button>`).join('')}`;
 }

@@ -116,18 +116,21 @@ Every problem below was proven with a real case, by running the game's own rules
     - **If we skip it:** Rare, but the player loses real progress.
 
 14. **The radiator's place is worked out from its label** (`src/scene.js:144`)
+    - **Status:** Fixed. The drawing looks at `t.rad`.
     - **What this is:** The 3D view decides how to draw a radiator's outline by searching the button text for "at the top" or "at the front".
     - **Problem:** Changing or translating that sentence would break the drawing. The target already carries `t.rad`, which says the same thing.
     - **Fix:** Test `t.rad` instead of the text.
     - **If we skip it:** A harmless wording change breaks liquid coolers.
 
 15. **The same fit check is written twice** (`src/main.js:246` and `:507`)
+    - **Status:** Fixed. `whyNowhere` in `rules.js` is the only one.
     - **What this is:** Both lines ask "is there any slot this part can go in, and if not, why?"
     - **Problem:** They must always change together. If one changes, a part could look usable and then refuse to be picked up.
     - **Fix:** One function in `rules.js`, `whyNowhere(pc, id)`, used by both.
     - **If we skip it:** Easy to break by accident later.
 
 16. **Leftover code** (several places)
+    - **Status:** Fixed.
     - **What this is:** Small pieces that nothing uses. I searched the whole project for each one.
     - **Problem:** `cost` in `scene.js:528`; the second export of `lighting` and `THEMES` in `rules.js:707`; the `slots` option of `restyle` in `rules.js:347`; the `keep` option in `models.js:18` and `:23`; the unused `low` text in `rules.js:70`; and a loop over a single number in `scene.js:181`.
     - **Fix:** Delete them.

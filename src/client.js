@@ -1,11 +1,10 @@
 // The screen of the PC on the bench: starting up, the owner's own desktop, and the three programs you use on it.
 import { PARTS } from './parts.js';
-import { DESKTOP, DESKTOPS, ADVERTS } from './people.js';
+import { DESKTOP, DESKTOPS, ADVERTS, dice } from './people.js';
 import { ICONS } from './icons.js';
+import { esc } from './apps.js';
 import * as R from './rules.js';
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function dice(name) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32; }; }
 const WALLS = [['#2f6fb0', '#8fd3f4'], ['#33683a', '#bfe3a0'], ['#4a3aa8', '#e79ac8'], ['#23708a', '#ffe0a3'], ['#7a5236', '#f1d9b5'], ['#3b4a57', '#9fb4c0'], ['#a83f56', '#ffc9a3'], ['#1d2b4a', '#6f7fd0']];
 // The same person always has the same wallpaper and the same mess.
 export function deskOf(job) {
@@ -54,7 +53,7 @@ function mark({ job, cl }) {
 export const framesOf = (score) => Math.round(score / 60);
 function rescue({ state, job, cl, seconds }) {
   if (cl.stage === 'run') return `<div class="cbody mid"><p>Putting everything back where it was…</p><div class="load" style="--t:${seconds}s"></div></div>`;
-  if (job.pc.parts.ssd.files) return `<div class="cbody mid">${ICONS.rescue}<p>Everything is back. The first folder is called “do not delete”.</p></div>`;
+  if (job.pc.parts.ssd.files === job.id) return `<div class="cbody mid">${ICONS.rescue}<p>Everything is back. The first folder is called “do not delete”.</p></div>`;
   const why = R.whyNotRestore(state, job);
   return `<div class="cbody mid">${ICONS.rescue}<p>${why || 'The rig has read all it can, and it can read a lot.'}</p><button class="main" data-act="restore" data-key="restore" ${why ? 'disabled' : ''}>Copy the files to this drive</button></div>`;
 }

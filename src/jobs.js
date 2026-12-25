@@ -92,12 +92,12 @@ export const styleOf = (pc, goal) => styleScore(pc, goal, allPlugged(pc));
 
 // Finds affordable parts that bring a PC close to a theme. Returns the plan, the light setting and what it would score.
 const RESTYLE = ['case', 'cooler', 'fans', 'ram', 'sleeves'];
-export function restyle(pc, theme, level, rng, slots = RESTYLE) {
+export function restyle(pc, theme, level, rng) {
   const t = THEMES[theme];
   const wanted = t.body && [...t.body, ...t.accent];
   const plan = {}; const fits = (extra) => withParts(pc, { ...plan, ...extra });
   const now = (s) => PARTS[plan[s] || pc.parts[s]?.id];
-  for (const group of slots) {
+  for (const group of RESTYLE) {
     const type = { fans: 'fan', sleeves: 'sleeve' }[group] || group;
     const spots = group === 'fans' ? FAN_SLOTS.filter((s) => pc.parts[s]) : group === 'ram' ? ['ram1', 'ram2'].filter((s) => pc.parts[s]) : [group];
     if (!wanted || !spots.length || spots.every((s) => now(s) && wanted.includes(now(s).tones[0]))) continue;
@@ -494,7 +494,7 @@ export function checklist(job) {
   if (goals.nocard) must('No graphics card in it', !pc.parts.gpu);
   if (goals.letters) must('Good enough for writing letters', pc.verified && canDraw(pc));
   if (goals.mend) must(`Their own ${SLOTS[goals.mend].name}, working again`, pc.parts[goals.mend]?.keep === job.id && !pc.parts[goals.mend].broken);
-  if (goals.files) must('All their files, on a drive that works', pc.parts.ssd?.files && !pc.parts.ssd.broken);
+  if (goals.files) must('All their files, on a drive that works', pc.parts.ssd?.files === job.id && !pc.parts.ssd.broken);
   if (goals.same) must('The same processor and graphics card', ['cpu', 'gpu'].every((s) => pc.parts[s]?.id === before[s]));
   if (goals.lights) must('Every light working, and in step', !pc.glow.fault && !lighting(pc).dark && lighting(pc).lit.length);
   if (goals.liquid) must('Liquid cooling fitted', part(pc, 'cooler')?.rad);

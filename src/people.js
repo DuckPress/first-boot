@@ -235,3 +235,5 @@ export const SPAM = [
   ['The Kettle Museum', 'Half-price Tuesdays', 'See over eleven kettles. Some are hot.'],
 ];
 export const THANKS = [['Thank you!', 'Still working. I check every morning, just to enjoy it.'], ['Quick note', 'My brother asked who fixed my PC. I said I would only tell him for ten dollars.'], ['You did it', 'I have not called it a rude name once this week.'], ['It is so quiet', 'I can hear my fridge now. Do you fix fridges?']];
+// Dice that always fall the same way for the same name, so everybody keeps their face and their desktop.
+export function dice(name) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32; }; }

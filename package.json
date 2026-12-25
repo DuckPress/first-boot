@@ -7,6 +7,7 @@
     "dev": "esbuild src/main.js --bundle --outfile=game.js --servedir=. --serve=127.0.0.1:5190",
     "build": "esbuild src/main.js --bundle --minify --outfile=game.js",
     "pacing": "node pacing.js",
+    "pretest": "npm run build",
     "test": "node test.js && node test-view.js && node test-apps.js && node test-main.js && node test-scene.js"
   },
   "dependencies": {

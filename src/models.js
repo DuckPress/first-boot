@@ -19,14 +19,14 @@ const on = (x, y) => [LEFT + mm(x), TOP - mm(y)]; // millimetres on the motherbo
 
 // `look` can hold: tex (a texture name), tone (its base), tile (its size in the world) or fit (once across the face),
 // rough, metal, round, and anything else a three.js material understands.
-export function mat(color, { tex, tone, rough = 0.62, metal = 0, bump = 0.6, tile, fit, round, keep, ...rest } = {}) {
+export function mat(color, { tex, tone, rough = 0.62, metal = 0, bump = 0.6, tile, fit, round, ...rest } = {}) {
   const map = tex ? texture(tex, tone) : null;
   const marks = tex ? relief(tex, tone) : {};
   return new Surface({ color: tone === undefined ? color : 0xffffff, map, ...marks, normalScale: new THREE.Vector2(bump, bump), roughness: marks.roughnessMap ? Math.min(1, rough / EVEN) : rough, metalness: metal, ...rest });
 }
 export function finish(m, color, look) {
-  const { tex, tone, rough = 0.62, metal = 0, bump = 0.6, tile, fit, round, keep, ...rest } = look;
-  if (!keep && !Object.keys(rest).length) Object.assign(m.userData, { finish: JSON.stringify([tex, tone, rough, metal, bump]), color: tone === undefined ? color : 0xffffff });
+  const { tex, tone, rough = 0.62, metal = 0, bump = 0.6, tile, fit, round, ...rest } = look;
+  if (!Object.keys(rest).length) Object.assign(m.userData, { finish: JSON.stringify([tex, tone, rough, metal, bump]), color: tone === undefined ? color : 0xffffff });
   m.castShadow = m.receiveShadow = true;
   return m;
 }

@@ -28,12 +28,12 @@ const { createScene, saving, createSharpness, R } = await import(`data:text/java
 function start() {
   const canvas = listens({ style: {}, width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, parentElement: { clientWidth: 1280, clientHeight: 720 }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), setPointerCapture() {}, releasePointerCapture() {} });
   canvas.getRootNode = () => globalThis.document; canvas.ownerDocument = globalThis.document;
-  const hovers = []; const scene = createScene(canvas, { onAct() {}, onMiss() {}, onHover: (h) => hovers.push(h), onGo() {}, onLook() {}, onPause() {}, onFrame() {}, onSound() {} });
+  const hovers = []; const done = []; const scene = createScene(canvas, { onAct: (t) => done.push(t), onMiss() {}, onHover: (h) => hovers.push(h), onGo() {}, onLook() {}, onPause() {}, onFrame() {}, onSound() {} });
   let now = performance.now(); const run = (seconds, each = 1000 / 60) => { const from = card.pictures; for (let t = 0; t < seconds * 1000; t += each) card.loop(now += each); return card.pictures - from; };
   scene.setQuality(true); scene.dress({ paint: 'teal', floor: 'boards', lamps: 'shades', owned: [] });
   // Says whether the shadows had to be drawn again, which happens whenever something was built.
   const built = (change) => { run(1); card.shadowMap.needsUpdate = false; change(); run(0.1); return card.shadowMap.needsUpdate; };
-  return { scene, canvas, hovers, run, built };
+  return { scene, canvas, hovers, done, run, built };
 }
 let n = 5; const rng = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
 const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
@@ -47,6 +47,10 @@ const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
   const at = scene.where(same()[0]); assert(at); hovers.length = 0; for (let i = 0; i < 20; i++) canvas.fire('pointermove', { clientX: at.x, clientY: at.y, buttons: 0, pointerType: 'mouse' }); run(0.01); assert.equal(hovers.length, 1); assert(hovers[0]?.target, 'the mouse does not find a screw');
   // At the desk a few pictures a second will do, but a photo paints over the screen, so the next one follows at once.
   scene.setView('desk', true); run(1); const few = run(2); assert(few >= 8 && few <= 20, `${few} pictures in two seconds at the desk`); run(0.02); scene.photo('pika60'); assert(run(0.01) >= 1, 'a photo stayed on the screen');
+}
+{ // A screw turns while it is held, and stops when the player is taken away from the bench.
+  const { scene, done, run } = start(); scene.setView('bench', true); scene.setPc(pc, same(), '', null); run(1); const t = same().find((x) => x.kind === 'screw'); const { x, y } = scene.where(t);
+  scene.startHold(t, x, y); run(1); assert.deepEqual(done, [t]); scene.startHold(t, x, y); run(0.1); scene.setView('door'); run(2); assert.equal(done.length, 1, 'a screw was turned after closing time');
 }
 { // Compatibility mode: no shadows, half the pictures, and a smaller one only while the device is struggling.
   saving.on = true; const { run, scene } = start(); assert.equal(card.shadowMap.enabled, false); assert.equal(card.ratio, 0.75); scene.setView('bench', true); const half = run(2) / 2; assert(half >= 50 && half <= 64, `${half / 2} pictures a second`); // the room and the hands are drawn apart

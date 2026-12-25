@@ -1,6 +1,7 @@
 // The player's hands. They live in their own little scene, drawn on top, so they never poke through the furniture.
 import * as THREE from 'three';
 import { createHand } from './handshape.js';
+import { free } from './pcview.js';
 
 const FOV = 50;
 const HALF = Math.tan((FOV * Math.PI) / 360);
@@ -98,7 +99,7 @@ export function createHands({ box, disc, drawItem, still, reflections }) {
     const next = `${kind}:${id || ''}`;
     if (next === key) return;
     key = next;
-    tool.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); if (!o.material?.userData.shared) o.material?.dispose(); });
+    free(tool);
     tool.removeFromParent();
     tool = new THREE.Group(); right.arm.add(tool);
     const [pose, x, y, z, turned = 0] = kind === 'none' ? ['relaxed', 0, 0, -0.75] : TOOLS[kind](tool, id);

@@ -334,7 +334,8 @@ for (let run = 0; run < 25; run++) {
     'code in a name': (s) => { s.inbox[0].name = '<img src=x onerror=alert(1)>'; }, 'a quote in an id': (s) => { s.inbox[0].id = '1" onclick="alert(1)'; }, 'code in a key': (s) => { s.regulars['<b>'] = { last: 5, bad: 0 }; }, 'code in a colour': (s) => { s.inbox[0].pc.glow.color = '"><script>'; },
     'no jobs list': (s) => { s.jobs = null; }, 'cash as text': (s) => { s.cash = '100'; }, 'a PC with nothing in it': (s) => { s.inbox[0].pc = {}; }, 'another version': (s) => { s.v = 3; }, 'not a shop': (s, file) => { file.firstBoot = 0; }, 'a tally that is not a number': (s) => { s.tally.served = 'many'; },
     'a letter from nobody': (s) => { s.mails = [{ id: 1, day: 1, kind: 'person' }]; }, 'nothing in the bank book': (s) => { s.ledger = [null]; }, 'six stars': (s) => { s.reviews = [{ day: 1, stars: 6, name: 'Jin', text: 'Good.' }]; }, 'a rating that is no number': (s) => { s.ratings = ['x']; }, 'a customer without a name': (s) => { delete s.inbox[0].name; }, 'a letter without a subject': (s) => { delete s.inbox[0].subject; },
-    'a used PC from nobody': (s) => { s.market = [listing()]; delete s.market[0].seller; }, 'a used PC without a price': (s) => { s.market = [listing()]; delete s.market[0].price; }, 'a used PC without a processor': (s) => { s.market = [listing()]; delete s.market[0].pc.parts.cpu; },
+    'a used PC from nobody': (s) => { s.market = [listing()]; delete s.market[0].seller; }, 'a used PC without a price': (s) => { s.market = [listing()]; delete s.market[0].price; }, 'a job without experience': (s) => { delete s.inbox[0].xp; }, 'a job without a deposit': (s) => { delete s.inbox[0].deposit; }, 'a PC in the window without experience': (s) => { s.display = [{ pc: listing().pc, subject: 'x', paid: 1 }]; },
+    'a job on the bench without a deadline': (s) => { s.jobs = [s.inbox.pop()]; }, 'a customer who collects for nothing': (s) => { s.pickups = [{ name: 'Jin', stars: 5, due: 5, at: 600 }]; }, 'a used PC without a processor': (s) => { s.market = [listing()]; delete s.market[0].pc.parts.cpu; },
   })) assert.equal(broken(change), null, `opened a file with ${why}`);
 }
 
@@ -456,6 +457,8 @@ for (const late of [false, true]) {
   assert(R.isDeadDrive(a.old)); assert.notEqual(R.restore(s, a.j), ''); assert.equal(R.startRescue(s, a.old), ''); assert.notEqual(R.startRescue(s, b.old), '', 'the rig read two drives at once'); assert.match(R.whyNotRestore(s, a.j), /still reading/);
   s.time += R.RESCUE_TIME; assert.equal(R.restore(s, a.j), ''); assert(a.j.pc.parts.ssd.files); assert.equal(R.startRescue(s, b.old), ''); R.endDay(s, rng); assert.equal(R.restore(s, b.j), '', 'the rig stopped at closing time');
   const ok = () => R.checklist(a.j).find((c) => c.text.startsWith('All their files')).ok; assert(ok()); a.j.pc.parts.ssd = { id: a.old.id, broken: false, used: false, screws: [true] }; assert(!ok(), 'the files followed the wrong drive');
+  a.j.pc.parts.ssd = { ...b.j.pc.parts.ssd }; assert(!ok(), "one customer's files passed for another's"); b.j.pc.parts.ssd.files = true; assert.equal(R.upgradeSave(JSON.parse(JSON.stringify(s))).jobs[1].pc.parts.ssd.files, b.j.id, 'files copied before the update were forgotten');
+  const wait = (relaxed) => R.rigDone({ relaxed }, { until: 25 * 60 + 40 }); assert.match(wait(false), /25:40/); assert(!/\d/.test(wait(true)), 'a time in a shop without a clock');
 }
 
 // Tuning: faster is hotter, too far crashes the benchmark, and a PC that will not start forgets it, so nobody can get stuck.
@@ -580,6 +583,16 @@ for (const theme of Object.keys(THEMES)) {
     }
   }
   assert(yes > 100 && no > 100); assert(R.suits(R.emptyPc(), 'crate') && R.suits(R.emptyPc(), 'moss'), 'an empty PC rules nothing out');
+}
+
+// Half-empty PCs: every part can be looked up in the shop and in the drawer, whatever has been taken out.
+{
+  const rng = seeded(83); const all = Object.keys(PARTS).filter((id) => !PARTS[id].made); const tight = Object.keys(PARTS).filter((id) => PARTS[id].thickBig); assert(tight.length);
+  for (const box of tight) {
+    let pc; do pc = R.randomPc(10, rng); while (pc.parts.case.id !== box); pc.panel.on = false; delete pc.parts.gpu;
+    const { psu } = pc.parts; const why = () => all.map((id) => { R.suits(pc, id); return R.whyNowhere(pc, id); }); why(); delete pc.parts.psu; assert(why().some((w) => /mm too thick for/.test(w) && !/power supply/.test(w)), 'no card is too thick'); pc.parts.psu = psu;
+    for (let t; (t = R.targets(pc, 'remove').filter((x) => x.slot !== 'case')).length;) { R.act({ tools: ['auto'], items: [] }, pc, t[Math.floor(rng() * t.length)]); why(); }
+  }
 }
 
 // A customer's part goes back to that customer only, and its mark does not outlive the job.

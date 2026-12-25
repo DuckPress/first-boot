@@ -66,7 +66,6 @@ export function keysOf(size) {
   }
   return placed[size];
 }
-export const isLong = (k) => k.w >= 2;
 export const toneOf = (k) => (['Escape', 'Enter'].includes(k.code) ? 2 : k.code === 'Space' || (k.w === 1 && !/^(F\d|Arrow|Page|Home|End|Ins|Del|Print|Scroll|Pause|Num[lL]ock)/.test(k.code)) ? 0 : 1);
 
 // ---------- What it costs, and how it sounds ----------

@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import * as R from './src/rules.js';
+import * as KB from './src/keyboards.js';
 
 const { outputFiles: [{ text: code }] } = await build({ entryPoints: ['src/main.js'], bundle: true, write: false, format: 'iife', logLevel: 'error',
   plugins: [{ name: 'no-3d', setup(b) { b.onResolve({ filter: /^\.\/scene\.js$/ }, () => ({ path: 'scene', namespace: 'no-3d' })); b.onLoad({ filter: /.*/, namespace: 'no-3d' }, () => ({ contents: 'export const createScene = (canvas, on) => globalThis.pretendScene(on);' })); } }] });
@@ -101,6 +102,21 @@ function open() {
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), callers: [], ratings: Array(30).fill(5) }; while (!s.mails.some((m) => R.standing(s, m))) { R.endDay(s); s.ratings = Array(30).fill(5); } s.jobs = []; s.callers = []; disk.set('pc-workshop', JSON.stringify(s)); const offer = s.mails.find((m) => R.standing(s, m));
   const g = open(); g.press('go-on'); g.go('computer'); g.press('mail', offer.id); g.press('sign', offer.id); const { total } = saved().contract; assert.equal(saved().inbox.filter((j) => j.contract).length, total); assert(g.$('top').innerHTML.includes(`0 of ${total}`));
   const { id } = saved().inbox.find((j) => j.contract); g.press('mail', id); g.press('accept', id); g.press('away'); g.go('bench'); g.press('giveup'); await g.answer('yes'); assert.deepEqual([saved().jobs.length, saved().inbox.filter((j) => j.contract).length], [0, total]);
+}
+{ // A shop that cannot be saved is not left for the title screen, which would only find the old one on the disk.
+  disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), callers: [] })); const g = open(); g.press('go-on'); const real = globalThis.localStorage.setItem; globalThis.localStorage.setItem = () => { throw new Error('full'); };
+  g.go('computer'); const [job] = saved().inbox; g.press('mail', job.id); g.press('accept', job.id); g.press('away'); g.press('pause'); await g.answer('quit');
+  assert.equal(g.$('title').hidden, true, 'the shop was left behind'); assert.match(g.$('toast').textContent, /not letting the game save/); globalThis.localStorage.setItem = real; g.press('pause'); await g.answer('quit'); assert.equal(g.$('title').hidden, false); assert.equal(saved().jobs[0].id, job.id);
+}
+{ // The screen of a customer's PC: start it, clean it, and run the benchmark. No button may stay locked afterwards.
+  const s = { ...R.newGame(), callers: [], inbox: [], tools: ['prep'] }; const j = R.makeJob(s, 'virus'); s.inbox.push(j); R.accept(s, j.id); disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on'); g.go('bench'); const pc = () => saved().jobs[0].pc;
+  g.press('power'); g.press('giveup'); assert(!g.$('dialog').open, 'a button works while the PC starts'); await until(() => g.$('panel').innerHTML.includes('Under load'), 'the PC to start'); assert(pc().on && pc().verified);
+  g.press('sit'); g.press('run', 'sieve'); g.press('scan'); await until(() => g.$('client').innerHTML.includes('things look odd'), 'the scan'); pc().found.forEach((f, i) => { if (!f.own) globalThis.document.fire('input', { target: { dataset: { act: 'pick', id: String(i) }, checked: true } }); }); g.press('sweep'); assert.deepEqual([pc().virus, saved().jobs[0].lost], [false, undefined]);
+  g.press('run', 'mark'); g.press('mark'); await until(() => g.$('client').innerHTML.includes('FrameMark score'), 'the benchmark'); assert.equal(pc().score, R.benchmark(pc())); g.press('leave'); g.press('power'); assert.equal(pc().on, false);
+}
+{ // The keyboard mat: build one, and it is paid for and in the stock.
+  const s = { ...R.newGame(), cash: 1000, callers: [], inbox: [] }; s.fit.owned.push('keymat'); disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on'); g.go('keys'); await pause(5); g.press('kbtab', 'case'); g.press('kbpick', 'wood'); g.press('kbbuild');
+  assert.equal(saved().items[0].kb.case, 'wood'); assert.equal(saved().cash, 1000 - KB.costOf(saved().items[0].kb)); await g.answer('ok');
 }
 { // Compatibility mode is kept, and starts the game again with the shop saved.
   let again = 0; globalThis.location = { reload() { again++; } }; disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), cash: 555 })); const g = open(); g.press('go-on'); g.press('settings'); const flip = (on) => globalThis.document.fire('input', { target: { dataset: { act: 'compat' }, checked: on } });

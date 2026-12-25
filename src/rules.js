@@ -87,7 +87,7 @@ const coolerHeight = (p, tall) => p.height + (TOWERS.includes(p.shape) ? Math.ma
 // In a sandwich, a thick card pushes the wall towards the cooler.
 const coolerRoom = (box, card) => (box.wall && card ? Math.min(box.maxCooler, box.wall - card.thick) : box.maxCooler);
 const tallest = (pc) => Math.max(0, ...['ram1', 'ram2'].map((s) => part(pc, s)?.tall || 0));
-export const RADIATOR_AT = { top: 'at the top', front: 'at the front', low: 'down low' };
+export const RADIATOR_AT = { top: 'at the top', front: 'at the front' };
 export const RAD_DEPTH = 55; // a front radiator and its fans take this much away from the graphics card
 // What stops a radiator from hanging in each place. Customers sometimes have one mounted too low, which players never do.
 export function radiatorSpots(pc, p) {
@@ -114,7 +114,7 @@ export function whyNotFit(pc, id, slot) {
   const chip = slot === 'cpu' ? p : part(pc, 'cpu'); const lid = slot === 'cooler' ? p : part(pc, 'cooler');
   if ((slot === 'cpu' || slot === 'cooler') && chip?.socket === 'F3' && lid && !lid.wide) return `${lid.name} is too small to cover ${chip.name}.`;
   const card = slot === 'gpu' ? p : part(pc, 'gpu'); const psu = slot === 'psu' ? p : part(pc, 'psu');
-  if ((slot === 'gpu' || slot === 'psu') && card?.thick > thickest(box, psu)) return `${card.name} is ${card.thick - thickest(box, psu)} mm too thick for ${box.name}${box.thickBig && !psu.small ? ' over a standard power supply' : ''}.`;
+  if ((slot === 'gpu' || slot === 'psu') && card?.thick > thickest(box, psu)) return `${card.name} is ${card.thick - thickest(box, psu)} mm too thick for ${box.name}${box.thickBig && psu && !psu.small ? ' over a standard power supply' : ''}.`;
   if (p.type === 'fan' && box.places?.length === 0) return `${box.name} is too slim for fans.`;
   if (p.type === 'fan' && box.places && !box.places.includes(slot)) return `${box.name} has no place for a ${SLOTS[slot].name}.`;
   if (slot === 'cpu' && p.socket !== board.socket) return `${p.name} needs socket ${p.socket}. ${board.name} has ${board.socket}.`;
@@ -134,6 +134,12 @@ export function whyNotFit(pc, id, slot) {
   if ((slot === 'fan3' && at === 'top') || ((slot === 'fan1' || slot === 'fan2') && (at === 'front' || at === 'low'))) return 'The radiator is in the way.';
   if (p.type === 'fan' && board && FAN_SLOTS.filter((s) => pc.parts[s]).length >= board.fans) return `${board.name} can only run ${board.fans} case fan${board.fans > 1 ? 's' : ''}.`;
   return '';
+}
+
+// Why this part cannot go in any slot at all, or '' when there is one for it.
+export function whyNowhere(pc, id) {
+  const why = SLOT_IDS.filter((s) => SLOTS[s].type === PARTS[id].type).map((s) => whyNotFit(pc, id, s));
+  return why.every(Boolean) ? why.at(-1) : '';
 }
 
 // Would this part suit the PC if its current one came out first? Used by the shop filter.
@@ -402,15 +408,17 @@ export function startRescue(state, item) {
   item.until = state.time + RESCUE_TIME;
   return '';
 }
+// Without a clock on the wall, a time means nothing.
+export const rigDone = (state, item) => (state.relaxed ? 'It will beep when it is done.' : `It should be done by ${clockText(item.until)}.`);
 // Why the files cannot go on to the drive in the PC yet, or ''.
 export function whyNotRestore(state, job) {
   const old = state.items.find((i) => i.keep === job.id);
   if (old?.until === undefined) return 'There is nothing to copy yet. It is all still on the old drive.';
-  return reading(state, old) ? `The rig is still reading. It should be done by ${clockText(old.until)}.` : '';
+  return reading(state, old) ? `The rig is still reading. ${rigDone(state, old)}` : '';
 }
 export function restore(state, job) {
   const why = whyNotRestore(state, job);
-  if (!why) job.pc.parts.ssd.files = true;
+  if (!why) job.pc.parts.ssd.files = job.id;
   return why;
 }
 
@@ -470,6 +478,7 @@ export function upgradeSave(old, rng = Math.random) {
       if (j.type && !['flip', 'free'].includes(j.type)) j.brokenBefore ??= brokenSlots(j.pc);
       if (j.school === true) j.school = old.school?.by ?? 0; // from before school PCs knew their order
     }
+    for (const j of old.jobs) if (j.goals.files && j.pc.parts.ssd?.files === true) j.pc.parts.ssd.files = j.id; // from before drives knew whose files they hold
     return dropUnknown(old);
   }
   if (old?.v !== 1) return null;
@@ -501,6 +510,7 @@ export function addFree(state, pc = emptyPc(), name = '') {
   state.bench = id;
   return '';
 }
+export const nameOf = (job) => job.name.trim() || 'No name'; // a build may be called nothing at all
 export function scrapFree(state, job) { dropJob(state, job); if (!state.jobs.length) addFree(state); }
 export function takeFromWindow(state, i) {
   const { pc, subject } = state.display[i];
@@ -538,7 +548,9 @@ export function fromFile(text, rng = Math.random) {
     const shaped = (list, shape) => list.every((x) => Object.entries(shape).every(([key, type]) => typeof x?.[key] === type));
     if (!shaped(state.mails, { id: 'number', day: 'number', kind: 'string', from: 'string', subject: 'string', text: 'string' }) || !shaped(state.ledger, { day: 'number', amount: 'number', kind: 'string', text: 'string' })
       || !shaped(state.reviews, { day: 'number', stars: 'number', name: 'string', text: 'string' }) || ![...state.ratings, ...state.reviews.map((r) => r.stars)].every((stars) => [1, 2, 3, 4, 5].includes(stars))
-      || !shaped(state.market, { id: 'number', price: 'number', arrived: 'number', seller: 'string', note: 'string' }) || !state.market.every(({ pc }) => WHOLE.every((s) => pc.parts[s] || (s === 'gpu' && canDraw(pc)))) || !shaped(state.display, { subject: 'string' })
+      || !shaped(state.market, { id: 'number', price: 'number', arrived: 'number', seller: 'string', note: 'string' }) || !state.market.every(({ pc }) => WHOLE.every((s) => pc.parts[s] || (s === 'gpu' && canDraw(pc)))) || !shaped(state.display, { subject: 'string', paid: 'number', xp: 'number' })
+      || !shaped([...state.inbox, ...state.jobs, ...state.callers.map((c) => c.job)], { xp: 'number', deposit: 'number', refund: 'number' }) || !state.jobs.every((j) => typeof j.due === 'number' || ['flip', 'free'].includes(j.type))
+      || !shaped(state.pickups, { name: 'string', stars: 'number', due: 'number', xp: 'number', at: 'number' })
       || !shaped([...state.inbox, ...state.callers.map((c) => c.job)], { subject: 'string', days: 'number', arrived: 'number' })) return null;
     if (!shaped(state.mails.filter((m) => m.offer).map((m) => m.offer), { pcs: 'number', days: 'number', pay: 'number', bonus: 'number' }) || (state.contract && !shaped([state.contract], { done: 'number', total: 'number', by: 'number', bonus: 'number' }))) return null;
     // A scan that makes no sense is forgotten, and can be run again.
@@ -822,7 +834,7 @@ export const canDisplay = (state) => state.display.length < showPlaces(state);
 export function putInWindow(state, job) {
   if (!['flip', 'free'].includes(job.type) || !canDisplay(state) || checklist(job).some((c) => c.must && !c.ok)) return false;
   job.pc.turned = false;
-  state.display.push({ pc: job.pc, subject: job.subject || job.name, paid: job.paid || 0, xp: job.xp });
+  state.display.push({ pc: job.pc, subject: job.subject || nameOf(job), paid: job.paid || 0, xp: job.xp });
   if (state.free) scrapFree(state, job); else dropJob(state, job);
   return true;
 }

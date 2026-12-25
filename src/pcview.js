@@ -119,8 +119,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       }
       for (const t of targets) {
         if (t.kind !== 'slot' || t.slot !== slot) continue;
-        const rad = slot === 'cooler' && /radiator (at the top|at the front)$/.exec(t.label);
-        if (rad) { const b = radiatorBox(t.rad, ['top', 'front'][t.i], L); ghost(t, ...b.size, b.x, b.y, b.z); } else ghost(t, ...size, at[0] + mid[0], at[1] + mid[1], at[2] + mid[2]);
+        if (t.rad) { const b = radiatorBox(t.rad, ['top', 'front'][t.i], L); ghost(t, ...b.size, b.x, b.y, b.z); } else ghost(t, ...size, at[0] + mid[0], at[1] + mid[1], at[2] + mid[2]);
       }
     }
     const [cx, cy, cz] = places.cpu.at;

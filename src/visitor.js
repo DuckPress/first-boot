@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { box, disc, mat, model } from './models.js';
 import { FLOOR } from './room.js';
+import { free } from './pcview.js';
+import { dice } from './people.js';
 
 const pick = (list, n) => list[Math.floor(n * list.length) % list.length];
-function dice(name) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32; }; }
 export const SKINS = [0xf0c8a6, 0xe0ac82, 0xc98d63, 0xa56c45, 0x7d4c30, 0x55331f];
 const HAIR = [0x1c1714, 0x2e2018, 0x5a3a22, 0x8c5a2e, 0xc79a55, 0x8f8f8d, 0x9c3b22];
 const TOPS = [0x3f6f8f, 0xb5563c, 0x4f7a52, 0xd0a23c, 0x7a5a8c, 0xc9c4b6, 0x2f3b45, 0xa83f56, 0x5d8f8a];
@@ -80,7 +81,7 @@ function build(name) {
 export function createVisitors(scene, { still, onDoor, onMove }) {
   const group = new THREE.Group(); group.userData.go = 'counter'; scene.add(group);
   let guest = null; const leaving = []; let desk = null; // the PC on the counter
-  const drop = (o) => { o.removeFromParent(); o.traverse((m) => { if (!m.geometry?.userData.shared) m.geometry?.dispose(); if (!m.material?.userData.shared) m.material?.dispose(); }); };
+  const drop = (o) => { o.removeFromParent(); free(o); };
   const pcModel = (id) => { const p = model('shelf', id); p.scale.setScalar(PC_SIZE); return p; };
   const onCounter = (id) => { desk = pcModel(id); desk.position.copy(COUNTER_PC); desk.rotation.y = -Math.PI / 2; group.add(desk); onMove(); };
   const clearCounter = () => { if (desk) { drop(desk); desk = null; onMove(); } };

@@ -169,6 +169,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let glide = null;
   function setView(name, now) {
     if (view === name && !now) return;
+    if (hold) stopHold(); // nobody finishes a screw from across the room
     view = name;
     let p; let t;
     if (name === 'room') { stride = 0; walking = 0; p = eye(); t = p.clone().add(facing().multiplyScalar(8)); } else {

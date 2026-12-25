@@ -23,7 +23,7 @@ The folder is `Desktop\PC Workshop` (the old name). It is a local git repository
 | Command | What it does |
 |---|---|
 | `npm run build` | Bundles `src/` into `game.js`. **Do this after every change to `src/`**, because the page loads `game.js` |
-| `npm test` | All the tests, one after another, about 25 seconds |
+| `npm test` | Builds `game.js`, then runs all the tests, one after another. The parts below do not build |
 | `node test.js 1/4` to `4/4`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts. Run all nine at once |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
 
@@ -88,6 +88,8 @@ Browser testing tips:
 - Achievements are `GOALS` in `goals.js`. The pause menu and the newspaper both draw them with `achievements()` in `apps.js`.
 - All money goes through `pay()` in `rules.js`, so the bank app always adds up. Never change `state.cash` directly.
 - `upgradeSave()` opens older saves. A new field in `state` needs a default in `newGame()` or `newName()`. Fields that can be `null` must also be listed in `fromFile()`.
+- `whyNowhere(pc, id)` says why a part fits in no slot at all. A PC on the bench can lack any part, the power supply too, so the rules must never assume one is there.
+- `leave()` in `main.js` is the only way to the title screen for a player. It stays in the shop when that could not be saved.
 - Text goes straight into the page. `fromFile()` refuses any shop file containing `<`, `>`, `"` or a backtick, so game text must never contain them.
 
 ### Storage keys
@@ -159,11 +161,7 @@ Agreed with the user, to be built in stages they can play one by one. Stage 1 (s
 **Small things worth doing on the way**
 - The mice are plain shapes and could look better
 - `test-scene.js` starts the real `scene.js` with a pretend graphics card and counts what it draws. It cannot tell whether the picture looks right
-- Findings 14, 15 and 16 of `reports/First Boot code review.md` are still open:
-  - 14: the radiator outline depends on the wording of its label (`pcview.js`)
-  - 15: the same "does it fit anywhere?" check is now written four times (`main.js` and `freebuild.js`)
-  - 16: leftover code
-- `test-main.js` starts `main.js` on a stand-in page and plays a first day, then tries free build, shop files, the counter and damaged saves. The customers' screens and the keyboard mat are not covered there yet
+- `test-main.js` starts `main.js` on a stand-in page and plays a first day, then tries free build, shop files, the counter and damaged saves. It also starts a customer's PC, scans it, runs FrameMark and builds a keyboard. Copying files back, the tuner and the soldering of a whole part are only tested in the rules
 
 ## Ideas not started
 

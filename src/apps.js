@@ -18,7 +18,7 @@ export const SITES = {
   school: { name: 'Elbow Grease Academy', short: 'Academy', url: 'elbowgrease.academy' }, news: { name: 'The Corner Lamp', short: 'Corner Lamp', url: 'cornerlamp.news' },
 };
 export const DESK = ['mail', 'web', 'parts', 'loft', 'stock', 'plan', 'bank', 'hum', 'school', 'news'];
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hue = (name) => [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 const face = (name) => `<i class="face" style="--h:${hue(name)}">${esc(name.replace(/^(Mrs?|Big|Aunt|Coach|Professor|Royal|The) /, '')[0])}</i>`;
 const stars = (n) => `<span class="star" aria-label="${n} of 5 stars">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
