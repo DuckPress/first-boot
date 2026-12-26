@@ -4,8 +4,8 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 
 ## Where to begin
 
-- **State:** everything described here is built and passes its tests, on the branch `expansion-cards`. The rest of the fixes to the models came last: check `git status` to see whether they have been committed. That branch has never been pushed, so it exists only on this PC.
-- **Published:** `main` is at `18a032f`: the version from before the expansion cards, plus one fix for a crash that made the ending unreachable. `expansion-cards` holds the same fix in its own commits. When the branch goes to `main` one day, expect small conflicts in `game.js`, `src/main.js`, `src/visitor.js`, `test-main.js` and `test-view.js`. Keep the side of the branch, then build again.
+- **State:** everything described here is built, passes its tests, and is published. The branch `expansion-cards` was merged into `main` on 26 December 2026, with the rest of the fixes to the models.
+- **Published:** `main` and `expansion-cards` are the same. Work in progress can go on a new branch.
 - **Next:** nothing is agreed. All fixes to the models are done, but for 36, which the user does not want, and the height of the small towers in 38, see below.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
@@ -16,7 +16,7 @@ Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26
 
 What the user decided: **the PC on the main bench stays larger than life**, a little over twice its size in the room, and so do the tools on the wall. All other PCs in the room are at `SMALL` (0.5) in `scene.js`.
 
-They have not asked for any of this to be published. Ask before every push.
+The user had all of it published on 26 December 2026. Ask before every new push.
 
 What to know before changing these models again:
 - `fan()` draws every fan. With `hoop: false` it is only what turns, for a cover with a hole of its own. `shroud()` makes such covers. **A well needs 0.075 more than its fan on every side**: when two wells touch, or one meets the edge, three.js leaves the hole out without a word. A test looks at every card from below

@@ -782,7 +782,7 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
   // Taking a crooked card out and putting it back sets it straight, and it still has to work when an ordinary job goes back.
   const s = stateAt(TOP); pc.parts.card1.screws = [false]; const card = R.act(s, pc, R.targets(pc, 'remove').find((t) => t.slot === 'card1' && t.kind === 'part')); assert(!card.crooked && card.broken);
   const job = { pc: made({ card1: 'nightjar' }), goals: { clean: true }, before: { card1: 'nightjar' }, type: 'dust' }; job.pc.verified = true; const still = () => R.checklist(job).find((c) => /^Sound still/.test(c.text)).ok; assert(still()); delete job.pc.parts.card1; assert(!still());
-  const causes = new Set(); for (let i = 0; i < 150; i++) { const j = R.makeJob(stateAt(TOP), 'complaint', rng); if (j.type === 'complaint') causes.add(Object.keys(j.goals.cards)[0] + R.linkOf(j.pc, Object.keys(j.goals.cards)[0]).state); } assert.equal(causes.size, 10, [...causes].join());
+  const causes = new Set(); for (let i = 0; i < 1000 && causes.size < 10; i++) { const j = R.makeJob(stateAt(TOP), 'complaint', rng); /* the rarest is one in 27 */ if (j.type === 'complaint') causes.add(Object.keys(j.goals.cards)[0] + R.linkOf(j.pc, Object.keys(j.goals.cards)[0]).state); } assert.equal(causes.size, 10, [...causes].join());
 }
 // Big drives need a bay, leave no room for a water loop, and can be heard. Small screens need a wall to hang on.
 {
