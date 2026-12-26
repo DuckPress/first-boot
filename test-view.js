@@ -81,7 +81,7 @@ function reachable(t) {
 }
 { // The things from Blender come out of their packing whole: they stand on the ground, every corner faces somewhere, and nothing is as large as a mistake would make it.
   const { crafted } = await import('./src/crafted.js'); const { THINGS } = await import('./src/things.js'); const names = Object.keys(THINGS); assert(names.length >= 5);
-  for (const name of names) { const g = crafted(name); const b = new THREE.Box3().setFromObject(g); const s = b.getSize(new THREE.Vector3()); assert(Math.abs(b.min.y) < 0.12, `${name} stands at ${b.min.y}`); assert(Math.max(...s.toArray()) < 9 && Math.min(...s.toArray()) > 0.2, `${name} is ${s.toArray()}`); assert(g.children.length <= 6);
+  for (const name of names) { const g = crafted(name); const b = new THREE.Box3().setFromObject(g); const s = b.getSize(new THREE.Vector3()); assert(Math.abs(b.min.y) < 0.12, `${name} stands at ${b.min.y}`); assert(Math.max(...s.toArray()) < 11 && Math.min(...s.toArray()) > 0.2, `${name} is ${s.toArray()}`); assert(g.children.length <= 6);
     for (const { geometry: { attributes: { position, normal, color }, index } } of g.children) { assert(Math.max(...index.array) < position.count && index.count % 3 === 0); assert(position.count === normal.count && color.array.every((c) => c >= 0 && c <= 1)); for (let i = 0; i < normal.count; i += 7) assert(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 0.03, `${name} has a corner that faces nowhere`); } }
 }
 { // Everybody has a whole body: no colour is missing, both hands go where they are told, the feet stay on the floor, and the mouse can find them.

@@ -55,9 +55,7 @@ export function createBenchtop(bench) {
     for (const [px, pz, r] of [[2.9, 0.55, 0.27], [-3.05, 1.7, 0.27]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.025, r, 36, 1, 0.4, 5.4), new THREE.MeshStandardMaterial({ color: 0x4a2f1c, transparent: true, opacity: 0.45, roughness: 1, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(px, TOP + 0.036, pz); old.add(ring); }
     for (const [px, pz, long, turn] of [[-2.2, 1.6, 1.3, 0.3], [-1.7, 1.75, 0.8, 0.42], [1.9, 1.65, 1.1, -0.25], [2.6, 1.3, 0.7, 1.2], [0.6, 1.8, 1.6, 0.06], [-3, 0.6, 0.9, 1.4], [3, -0.6, 1.2, 1.5]]) { const c = box(old, long, 0.006, 0.014, 0x7fa3b4, px, TOP + 0.034, pz, { rough: 1, round: 0 }); c.rotation.y = turn; c.castShadow = false; }
   }
-  // Two drawers under the top, one of them never quite shut.
-  const drawers = group(); box(drawers, 2.5, 1.35, 3.2, 0xffffff, 2.85, -3.4, -0.4, { ...WOOD, tone: 0x8f6239 }); for (const [i, out] of [[0, 0.02], [1, 0.16]]) { box(drawers, 2.3, 0.56, 0.12, 0xffffff, 2.85, -3.08 - i * 0.64, 1.22 + out, WOOD); box(drawers, 0.7, 0.08, 0.1, 0xc9a54a, 2.85, -3.04 - i * 0.64, 1.33 + out, STEEL); }
-  for (const g of [strip, dock, old, drawers]) bake(g);
+  for (const g of [strip, dock, old]) bake(g);
 
   let was = '';
   return {
