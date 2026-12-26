@@ -34,14 +34,14 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
   const floor = [Math.max(psuRight + 0.06, -0.9), front - 0.15]; // the floor beside the power supply
   const slots = {
     psu,
-    board: itx ? { at: [-1.496, 1.016, BOARD_Z], size: [1.89, 1.89, 0.06], screws: [[-0.2, 0.87, 0.07], [0.86, 0.87, 0.07], [-0.86, -0.62, 0.07], [0.86, -0.62, 0.07]] }
+    board: itx ? { at: [-1.496, 1.016, BOARD_Z], size: [1.89, 1.89, 0.06], screws: [[-0.578, 0.878, 0.07], [0.888, 0.878, 0.07], [-0.834, -0.877, 0.07], [0.888, -0.877, 0.07]] }
       : matx ? { at: [-1.085, 0.604, BOARD_Z], size: [2.71, 2.71, 0.06], screws: [[0.475, 1.286, 0.07], [1.285, 1.286, 0.07], [-1.245, -0.464, 0.07], [1.285, -0.464, 0.07]] }
         : { at: [-1.085, 0.265, BOARD_Z], size: [2.71, 3.39, 0.06], screws: [[0.475, 1.625, 0.07], [1.285, 1.625, 0.07], [-1.245, -0.125, 0.07], [1.285, -0.125, 0.07]] },
     cpu: { at: [...cpu, BOARD_Z + 0.09], size: [0.5, 0.5, 0.1], screws: [] },
     cooler: { at: [...cpu, BOARD_Z + 0.15], size: [1.1, 1.3, 1], mid: [0, 0, 0.5], screws: [[-0.52, -0.5, 0.06], [0.52, 0.5, 0.06]] },
     ram1: { at: [ram[0], 1.01, BOARD_Z + 0.09], size: [0.1, 1.5, 0.46], mid: [0, 0, 0.23], screws: [] },
     ram2: { at: [ram[1], 1.01, BOARD_Z + 0.09], size: [0.1, 1.5, 0.46], mid: [0, 0, 0.23], screws: [] },
-    ssd: { at: [itx ? -1.5 : -1.41, itx ? 0.36 : 0.14, BOARD_Z + 0.08], size: [0.92, 0.27, 0.09], screws: [[0.55, 0, 0.04]] },
+    ssd: { at: [itx ? -1.5 : -1.41, itx ? 0.36 : 0.14, BOARD_Z + 0.08], size: [0.92, 0.27, 0.09], screws: [[0.445, 0, 0.04]] },
     gpu: { at: [-2.47, itx ? 0.12 : -0.06, BOARD_Z + 0.13], size: [tiny ? 2.6 : 3, 0.55, 1.45], mid: [tiny ? 1.3 : 1.5, -0.22, 0.72], screws: [[0.05, 0.15, 0.95]] },
     ...Object.fromEntries(['card1', 'card2'].map((s, i) => [s, { at: [-2.47, -0.06 - ((SPARE[matx ? 'mATX' : 'ATX'][i] ?? 0) / 90), BOARD_Z + 0.13], size: [1.35, 0.2, 1.05], mid: [0.68, -0.08, 0.52], screws: [[0.05, 0.1, 0.95]] }])),
     hdd: { at: [0.75, bottom + 0.2, -0.45], size: [1.63, 0.32, 1.13], screws: [[-0.62, 0, 0.6], [0.62, 0, 0.6]] },
@@ -59,7 +59,7 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
     strip2: { at: [front - 0.11, midY - 0.05, depth - 0.19], size: [0.18, Math.min(4.5, high - 0.7), 0.18], screws: [] },
     strip3: { at: [(floor[0] + floor[1]) / 2, bottom + 0.15, depth - 0.19], size: [Math.min(3.4, floor[1] - floor[0]), 0.18, 0.18], screws: [] },
     // On the bench in front of the case, whatever its size. Without one, the headphones have the middle of the mat.
-    keyboard: { at: [midX - 0.65, bottom - 0.21, 1.98], size: [3.4, 0.2, 1.1], screws: [] }, mouse: { at: [midX + 2.45, bottom - 0.21, 1.95], size: [0.7, 0.3, 1], screws: [] }, headset: { at: bare ? [midX + 0.3, bottom - 0.21, -0.2] : [midX - 3.75, bottom - 0.21, 1.5], size: [1.3, 1.7, 0.8], mid: [0, 0.85, 0], screws: [] },
+    keyboard: { at: [midX - 0.65, bottom - 0.21, 1.98], size: [3.4, 0.2, 1.1], screws: [] }, mouse: { at: [midX + 2.45, bottom - 0.21, 1.95], size: [0.7, 0.3, 1], screws: [] }, headset: { at: bare ? [midX + 0.3, bottom - 0.21, -0.2] : [midX - 3.75, bottom - 0.21, 0.85], size: [1.75, 2.45, 1], mid: [0, 1.22, 0], screws: [] },
     panel: { at: [midX, midY, depth], size: [wide, high, 0.06], screws: [[wide / 2 - 0.13, high / 2 - 0.25, 0.07], [wide / 2 - 0.13, 0.25 - high / 2, 0.07]] },
   };
   const spread = ([x, y, z]) => [BACK + ((x + 2.55) * wide) / 5.1, bottom + ((y + 2.65) * high) / 5.3, z];

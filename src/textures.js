@@ -41,6 +41,7 @@ function grain(g, x, y, w, h, base) {
   g.restore();
 }
 
+export const badgeShape = (name) => Math.min(6.4, name.length / 2 + 0.4); // how wide the name of a card is against its height
 const MAKERS = {
   floor: () => paint(1024, 1024, (g, w, h) => {
     const rows = 6; const rh = h / rows;
@@ -186,6 +187,11 @@ const MAKERS = {
   tag: (name) => paint(256, 112, (g, w, h) => {
     g.fillStyle = '#f7efdc'; g.fillRect(0, 0, w, h); g.fillStyle = '#c2543a'; g.fillRect(0, 0, w, 14); g.fillStyle = '#26343a'; g.textAlign = 'center'; g.textBaseline = 'middle';
     let size = 46; do g.font = `700 ${size}px system-ui, sans-serif`; while (g.measureText(name).width > w - 20 && --size > 14); g.fillText(name, w / 2, 64);
+  }),
+  // The name on the edge of a graphics card: the words, their colour, and what they are printed on.
+  badge: (what) => paint(Math.round(80 * badgeShape(what.split('|')[0])), 80, (g, w, h) => {
+    const [name, ink, paper] = what.split('|'); g.fillStyle = paper; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.textBaseline = 'middle';
+    let size = 68; do g.font = `800 ${size}px system-ui, sans-serif`; while (g.measureText(name.toUpperCase()).width > w - 24 && --size > 20); g.fillText(name.toUpperCase(), 12, h / 2 + 4);
   }),
   // What the small screen inside a case shows: `temp` with a number, or a picture.
   face: (what) => paint(240, 168, (g, w, h) => {

@@ -19,7 +19,7 @@ if (which === 'pcs') for (const [name, plan] of Object.entries(PCS)) {
   if (pc) { Object.assign(pc, { dust: Array(6).fill(false), tidy: true, panel: { on: false, screws: [true, true] }, coolant: { ...pc.coolant, color: 'cyan' } }); createPcView(g, { still: true, desk: false }).set(pc); } cells.push([pc ? name : `${name}: no PC`, g, [-0.12, 0.12, 1]]);
 } else {
   const [list, view] = ids ? [ids, below] : SHEETS[which];
-  for (const id of list) { const g = new THREE.Group(); g.add(PARTS[id].type === 'case' ? model('shelf', id) : model(null, id, PARTS[id].rad ? 'top' : undefined)); g.traverse((o) => { if (o.name === 'lamp') o.material = new THREE.MeshBasicMaterial({ color: 0x59cfff }); }); cells.push([PARTS[id].name, g, view]); }
+  for (const id of list) { const g = new THREE.Group(); g.add(PARTS[id].type === 'case' ? model('shelf', id) : model(null, id, PARTS[id].rad ? 'top' : undefined)); g.traverse((o) => { if (o.name === 'lamp') { const { alphaMap, alphaTest } = o.material; o.material = new THREE.MeshBasicMaterial({ color: 0x59cfff, alphaMap, alphaTest }); } }); cells.push([PARTS[id].name, g, view]); }
 }
 const from = ask.get('from')?.split(',').map(Number); const cols = which === 'pcs' ? 3 : Math.ceil(Math.sqrt(cells.length * 1.6)); const [cw, ch] = [W / cols, H / Math.ceil(cells.length / cols)]; r.clear(); r.setScissorTest(true);
 cells.forEach(([name, g, view], i) => {

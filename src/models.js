@@ -9,7 +9,7 @@ import { layout, layoutOf, radLength, radiatorPlace, radiatorPorts as portsOf } 
 import { RAD_AT, tubeLine } from './loop.js';
 import { detour } from './detour.js';
 import { keyboardModel, drawMouse, drawHeadset } from './deskware.js';
-import { texture, scaleUv } from './textures.js';
+import { texture, scaleUv, badgeShape } from './textures.js';
 import { lampMaterial, ADD_ONLY } from './glow.js';
 import { Surface, relief, EVEN } from './surfaces.js';
 
@@ -135,32 +135,42 @@ const COPPER = { metal: 0.9, rough: 0.34 };
 
 // ---------- Fans ----------
 
-// A square 120 mm fan facing +z. `r` is the radius of the opening.
-export function fan(parent, r, x, y, z, { color = 0x59636b, frame = 0x23272b, blades = 7, joined = false, leds = 0, square = true, deep = 0.26 } = {}) {
+// A flat sheet, `deep` thick around z = 0, with round holes in it: [x, y, radius]. `soft` rounds its edges, `corner` its corners.
+function pierced(w, h, deep, holes, soft = 0, corner = soft) {
+  const ring = (x, y, r, from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return new THREE.Vector2(x + Math.cos(a) * r, y + Math.sin(a) * r); });
+  const [a, b] = [w / 2 - soft, h / 2 - soft]; const c = Math.max(0.001, corner); const q = Math.PI / 2;
+  const sheet = new THREE.Shape([[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sy], i) => ring(sx * (a - c), sy * (b - c), c, i * q, (i + 1) * q, 2)));
+  for (const [x, y, r] of holes) sheet.holes.push(new THREE.Path(ring(x, y, r + soft, Math.PI * 2 + 0.07, 0.07, r > 0.2 ? 32 : 6).slice(1))); // turned a little: with corners in one line, three.js can leave a hole out
+  return new THREE.ExtrudeGeometry(sheet, { depth: deep - soft * 2, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelSegments: 1, curveSegments: 1 }).translate(0, 0, soft - deep / 2);
+}
+// One blade of a fan: wide at the root, steepest there, hollow, and swept forward towards the tip.
+function fanBlade(r, hub, count, deep) {
+  const g = new THREE.BoxGeometry(1, 1, 0.016, 5, 3, 1); const p = g.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    const out = p.getX(k) + 0.5; const side = p.getY(k) * 2; const far = hub * 0.95 + (r * 0.955 - hub * 0.95) * out;
+    const a = 0.5 * out ** 1.5 + (side * (0.92 - 0.2 * out) * Math.PI) / count;
+    p.setXYZ(k, Math.cos(a) * far, Math.sin(a) * far, p.getZ(k) + deep * (0.33 - 0.11 * out) * (side + 0.35 * (1 - side * side)));
+  }
+  g.computeVertexNormals(); return g;
+}
+// A square 120 mm fan facing +z. `r` is the radius of the opening. Without a `hoop` it is only what turns, for a cover that has a hole of its own.
+export function fan(parent, r, x, y, z, { color = 0x59636b, frame = 0x23272b, blades = 7, joined = false, leds = 0, square = true, hoop = true, deep = 0.26 } = {}) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
-  const e = r * 1.075;
+  const e = r * 1.075; const hub = r * 0.44; const add = (to, geometry, c, look) => { const m = finish(new THREE.Mesh(geometry, mat(c, look)), c, look); to.add(m); return m; };
   if (square) {
-    for (const s of [-1, 1]) { box(g, e * 2, e * 0.09, deep, frame, 0, s * e * 0.955, 0, { ...PLASTIC, round: 0 }); box(g, e * 0.09, e * 2, deep, frame, s * e * 0.955, 0, 0, { ...PLASTIC, round: 0 }); }
-    for (const a of [0, 1, 2, 3]) { const c = box(g, e * 0.5, e * 0.16, deep * 0.9, frame, Math.cos(a * 1.571 + 0.785) * e * 1.13, Math.sin(a * 1.571 + 0.785) * e * 1.13, 0, plain); c.rotation.z = a * 1.571 + 2.356; }
-  }
-  ring(g, r * 0.985, r * 0.05, frame, 0, 0, deep * 0.36, PLASTIC); ring(g, r * 0.985, r * 0.05, frame, 0, 0, -deep * 0.36, PLASTIC);
-  for (const a of [0.5, 2.6, 4.7]) { const s = box(g, r, 0.05, 0.03, frame, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, -deep * 0.4, plain); s.rotation.z = a; }
-  if (leds) { lamp(g, new THREE.TorusGeometry(r * 0.93, r * 0.045, 6, 48), 0, 0, deep * 0.42); if (leds > 30) lamp(g, new THREE.TorusGeometry(r * 0.3, r * 0.03, 6, 32), 0, 0, deep * 0.4); }
+    const at = e * 0.875; const screws = [[at, at], [-at, at], [-at, -at], [at, -at]].map(([a, b]) => [a, b, e * 0.04]); // 105 mm apart on a fan of 120
+    for (const s of [-1, 1]) add(g, pierced(e * 2, e * 2, deep * 0.17, [[0, 0, r], ...screws], 0, e * 0.09), frame, PLASTIC).position.z = s * deep * 0.415;
+    const wall = [[r, -1], [r * 1.05, -1], [r * 1.05, 1], [r, 1], [r, -1]].map(([a, s]) => new THREE.Vector2(a, s * deep * 0.34)); add(g, new THREE.LatheGeometry(wall, 32), frame, PLASTIC).rotation.x = Math.PI / 2;
+  } else if (hoop) for (const s of [-1, 1]) ring(g, r * 0.985, r * 0.05, frame, 0, 0, s * deep * 0.36, PLASTIC);
+  if (hoop) { for (const a of [0.5, 2.6, 4.7]) { const s = box(g, r, 0.05, 0.03, frame, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, -deep * 0.4, plain); s.rotation.z = a; } disc(g, hub, 0.03, frame, 0, 0, -deep * 0.4, 20, PLASTIC); }
+  if (leds) { lamp(g, new THREE.TorusGeometry(r * 0.93, r * 0.045, 6, 48), 0, 0, deep * 0.42); if (leds > 30) lamp(g, new THREE.TorusGeometry(r * 0.36, r * 0.03, 6, 32), 0, 0, deep * 0.4); }
   const rotor = new THREE.Group();
   rotor.name = 'rotor';
-  for (let i = 0; i < blades; i++) {
-    const blade = new THREE.BoxGeometry(r * 0.66, r * (blades > 7 ? 0.32 : 0.44), 0.02, 3, 1, 1);
-    // Sweep the tip back a little, so the blades curve.
-    const p = blade.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, p.getY(k) - (p.getX(k) / r) ** 2 * r * 0.3 * Math.sign(p.getX(k)));
-    blade.computeVertexNormals(); blade.translate(r * 0.56, 0, 0); blade.applyMatrix4(new THREE.Matrix4().makeRotationX(0.55));
-    const m = finish(new THREE.Mesh(blade, mat(color, { rough: 0.5 })), color, { rough: 0.5 });
-    m.rotation.z = (i * Math.PI * 2) / blades;
-    rotor.add(m);
-  }
-  if (joined) ring(rotor, r * 0.88, r * 0.035, color, 0, 0, 0, { rough: 0.5 });
-  disc(rotor, r * 0.28, deep * 0.55, color, 0, 0, 0.02, 20, { rough: 0.5 });
-  disc(rotor, r * 0.17, 0.01, 0xd9dfe3, 0, 0, deep * 0.3 + 0.022, 16, { rough: 0.8 });
+  for (let i = 0; i < blades; i++) add(rotor, fanBlade(r, hub, blades, deep), color, { rough: 0.5 }).rotation.z = (i * Math.PI * 2) / blades;
+  if (joined) ring(rotor, r * 0.94, r * 0.03, color, 0, 0, 0, { rough: 0.5 });
+  disc(rotor, hub, deep * 0.55, color, 0, 0, 0.02, 24, { rough: 0.5 });
+  disc(rotor, r * 0.29, 0.01, 0xd9dfe3, 0, 0, deep * 0.3 + 0.022, 20, { rough: 0.8 });
   g.add(rotor);
   parent.add(g);
   return g;
@@ -200,7 +210,7 @@ function drawTinyBoard(b, p, id, block, spot) {
   for (const x of [134, 145.8]) { block(x - 3.4, 13, x + 3.4, 158, 7, slot, PLASTIC); block(x - 0.8, 20, x + 0.8, 151, 7.4, 0x0b0d0e, plain); for (const y of [12, 154]) block(x - 3.2, y, x + 3.2, y + 6, 12, 0xc5ccd0, PLASTIC); }
   block(157, 45, 168, 96, 13, slot, PLASTIC); for (let i = 0; i < 12; i++) for (const x of [159.6, 164]) block(x, 47 + i * 4.1, x + 2.6, 49.6 + i * 4.1, 13.2, 0x050607, plain);
   block(52, 3, 70, 13, 13, slot, PLASTIC);
-  block(-3, 2, 44, 46, 24, sink, sheet); block(74, 3, 126, 34, 22, sink, sheet); for (let i = 1; i < 6; i++) block(74 + i * 8.6, 2.6, 75.4 + i * 8.6, 34.4, 22.4, 0x0b0d0e, plain);
+  block(-3, 2, 27, 46, 24, sink, sheet); block(27, 13, 44, 46, 24, sink, sheet); /* a notch for the corner screw */ block(74, 3, 126, 34, 22, sink, sheet); for (let i = 1; i < 6; i++) block(74 + i * 8.6, 2.6, 75.4 + i * 8.6, 34.4, 22.4, 0x0b0d0e, plain);
   if (id === 'flint') block(76, 35, 124, 37, 20, 0x27b7ac, plain);
   block(41, 160.5, 133, 170, 9, 0xc9d1d6, SHINE); block(42, 162, 131, 169, 11, slot, PLASTIC); block(44, 165, 129, 166.6, 11.3, 0x050607, plain); // the card slot
   spot(118, 128, 8, 5, 0xd9dfe3, SHINE); for (let i = 0; i < p.argb; i++) block(128 + i * 9, 3, 134 + i * 9, 8, 7, 0xf0f1ef, plain);
@@ -258,30 +268,32 @@ function drawBoard(g, p, name) {
     for (let i = 1; i < grooves; i++) { const t = i / grooves; if (long) block(x0 - 0.2, y0 + (y1 - y0) * t - 0.9, x1 + 0.2, y0 + (y1 - y0) * t + 0.9, h + 0.4, 0x0b0d0e, plain); else block(x0 + (x1 - x0) * t - 0.9, y0 - 0.2, x0 + (x1 - x0) * t + 0.9, y1 + 0.2, h + 0.4, 0x0b0d0e, plain); }
   };
   const chip = (x0, y0, x1, y1, h, color, look = sheet) => block(x0, y0, x1, y1, h, color, look);
+  // The metal round the drive, which lies at x 52 to 133 and y 152 to 175. It is open there, so that the drive can be seen.
+  const surround = (x0, y0, x1, y1, h, color, look) => { block(x0, y0, 49, y1, h, color, look); block(138, y0, x1, y1, h, color, look); block(49, y0, 138, 151, h, color, look); };
   if (id === 'moss') sink(188, 196, 216, 224, 14, 0x9aa4ab, 6, METAL);
   if (id === 'slate') { sink(50, 46, 74, 130, 22, 0x4a5157, 9); sink(186, 192, 220, 226, 10, 0x2c3136, 5); }
   if (id === 'slatepro') {
     sink(46, 40, 77, 136, 28, S.sink, 7); sink(76, 3, 156, 33, 28, S.sink, 7); block(47, 14, 78, 42, 27, 0xa58d63, { rough: 0.7 });
-    chip(180, 170, 226, 244, 9, S.sink); block(184, 176, 222, 190, 10, 0xa58d63, { rough: 0.7 }); block(28, 150, 150, 172, 8, 0x3a3a37, DARK);
+    chip(180, 170, 226, 244, 9, S.sink); block(184, 176, 222, 190, 10, 0xa58d63, { rough: 0.7 }); surround(28, 147, 150, 172, 8, 0x3a3a37, DARK);
     for (const [x, y] of [[50, 20], [150, 8], [184, 238], [222, 238], [32, 154], [146, 154]]) { const m = spot(x, y, 2.6, y > 100 ? 11 : 30, 0xc9b88f, SHINE); m.geometry.dispose(); m.geometry = new THREE.CylinderGeometry(mm(2.8), mm(2.8), mm(y > 100 ? 11 : 30), 6); }
   }
-  if (id === 'flint') { block(-3, 2, 46, 154, 30, 0x24282c, DARK); sink(48, 18, 76, 142, 26, S.sink, 5); sink(78, 3, 156, 32, 26, S.sink, 4); chip(182, 170, 226, 244, 8, S.sink); block(186, 230, 210, 233, 8.6, 0x27b7ac, plain); block(26, 150, 152, 172, 8, S.sink, DARK); { const m = block(8, 60, 34, 63, 31, 0x27b7ac, plain); m.rotation.z = 0.8; } }
+  if (id === 'flint') { block(-3, 2, 46, 154, 30, 0x24282c, DARK); sink(48, 18, 76, 142, 26, S.sink, 5); sink(78, 3, 156, 32, 26, S.sink, 4); chip(182, 170, 226, 244, 8, S.sink); block(186, 230, 210, 233, 8.6, 0x27b7ac, plain); surround(26, 147, 152, 172, 8, S.sink, DARK); { const m = block(8, 60, 34, 63, 31, 0x27b7ac, plain); m.rotation.z = 0.8; } }
   if (id === 'basalt') {
-    block(-3, 2, 46, 154, 30, 0xdfe3e5, sheet); sink(48, 16, 77, 144, 26, S.sink, 3); sink(78, 2, 158, 33, 26, S.sink, 3); chip(180, 168, 226, 250, 8, S.sink); block(24, 149, 162, 173, 8, S.sink, sheet); block(24, 194, 172, 216, 7, S.sink, sheet);
+    block(-3, 2, 46, 154, 30, 0xdfe3e5, sheet); sink(48, 16, 77, 144, 26, S.sink, 3); sink(78, 2, 158, 33, 26, S.sink, 3); chip(180, 168, 226, 250, 8, S.sink); surround(24, 147, 162, 173, 8, S.sink, sheet); block(24, 194, 172, 216, 7, S.sink, sheet);
     block(4, 20, 14, 138, 31, 0xffffff, { tex: 'wood', tone: 0xc9a77c, tile: 1.5, rough: 0.7 }); block(180, 232, 226, 244, 9, 0xffffff, { tex: 'wood', tone: 0xc9a77c, tile: 1.5, rough: 0.7 });
     { const [x, y] = on(30, 30); lamp(b, bar(mm(2), mm(40), 0.02), x, y - 0.2, Z + mm(31)); }
   }
   if (id === 'basaltpro') {
     const glossy = { metal: 0.75, rough: 0.16 };
-    block(-3, 1, 46, 156, 34, 0x14161a, glossy); sink(47, 12, 78, 146, 32, 0x2a2e35, 9); sink(77, 1, 159, 35, 32, 0x2a2e35, 7); block(20, 148, 168, 174, 10, 0x14161a, glossy); block(20, 193, 172, 234, 9, 0x14161a, glossy); block(20, 252, 172, 276, 8, 0x14161a, glossy); block(172, 166, 226, 292, 10, 0x14161a, glossy);
+    block(-3, 1, 46, 156, 34, 0x14161a, glossy); sink(47, 12, 78, 146, 32, 0x2a2e35, 9); sink(77, 1, 159, 35, 32, 0x2a2e35, 7); surround(20, 147, 168, 174, 10, 0x14161a, glossy); block(20, 193, 172, 234, 9, 0x14161a, glossy); block(20, 252, 172, 276, 8, 0x14161a, glossy); block(172, 166, 226, 292, 10, 0x14161a, glossy);
     for (const [y, h] of [[70, 0.12], [90, 0.12]]) { const [x] = on(62, 0); const [, yy] = on(0, y); const m = disc(b, mm(3), mm(60), 0xb87a48, x, yy, Z + mm(33), 12, COPPER); m.rotation.set(0, 0, 0); m.scale.y = h * 8; }
     // A lighthouse beam in lights
     const [x, y] = on(199, 210); for (const a of [-0.5, 0, 0.5]) { const m = lamp(b, bar(0.02, 0.42, 0.012), x + Math.sin(a) * 0.24, y + Math.cos(a) * 0.24, Z + mm(10.6)); m.rotation.z = -a; } lamp(b, new THREE.CylinderGeometry(0.05, 0.05, 0.012, 20).rotateX(Math.PI / 2), x, y, Z + mm(10.6)); { const [a, c] = on(20, 80); lamp(b, bar(0.025, 1.1, 0.012), a, c, Z + mm(34.6)); }
     block(226, 104, 240, 114, 7, 0x050607, PLASTIC); for (const s of [229, 234]) block(s, 105.6, s + 3, 112.4, 7.4, 0xd8322a, plain);
   }
-  if (id === 'veil') { block(-3, 0, 95, 48, 26, S.sink, sheet); block(-3, 48, 77, 146, 26, S.sink, sheet); block(95, 0, 160, 35, 26, S.sink, sheet); block(14, 126, 178, 176, 9, S.sink, sheet); block(14, 189, 226, 236, 9, S.sink, sheet); block(14, 250, 226, 291, 9, S.sink, sheet); block(178, 163, 226, 190, 9, S.sink, sheet); for (const x of [40, 110]) block(x, 212, x + 46, 213, 9.4, 0xb9c0c3, plain); }
+  if (id === 'veil') { block(-3, 0, 95, 48, 26, S.sink, sheet); block(-3, 48, 77, 146, 26, S.sink, sheet); block(95, 0, 160, 35, 26, S.sink, sheet); surround(14, 126, 178, 176, 9, S.sink, sheet); block(14, 189, 226, 236, 9, S.sink, sheet); block(14, 250, 226, 291, 9, S.sink, sheet); block(178, 163, 226, 190, 9, S.sink, sheet); for (const x of [40, 110]) block(x, 212, x + 46, 213, 9.4, 0xb9c0c3, plain); }
   if (id === 'anvil') {
-    sink(46, 14, 78, 146, 36, S.sink, 14); sink(78, 1, 158, 35, 36, S.sink, 10); chip(182, 176, 226, 236, 10, S.sink); block(24, 149, 152, 173, 9, S.sink, DARK);
+    sink(46, 14, 78, 146, 36, S.sink, 14); sink(78, 1, 158, 35, 36, S.sink, 10); chip(182, 176, 226, 236, 10, S.sink); surround(24, 147, 152, 173, 9, S.sink, DARK);
     for (const y of [40, 52]) { const [x, yy] = on(120, y - 30); const m = disc(b, mm(3.2), mm(84), 0xb87a48, x, yy, Z + mm(37), 12, COPPER); m.rotation.set(0, 0, Math.PI / 2); }
     block(206, 2, 230, 11, 8, 0x050607, PLASTIC); for (let i = 0; i < 4; i++) block(208 + i * 5.4, 3.6, 211 + i * 5.4, 9.4, 8.4, 0xe2683c, plain);
     for (let i = 0; i < 4; i++) spot(226, 112 + i * 11, 3.6, 7, [0xb3261e, 0x9aa4ab, 0x9aa4ab, 0xc99a2e][i], PLASTIC); { const [x, y] = on(204, 206); lamp(b, new THREE.TorusGeometry(0.17, 0.015, 6, 32), x, y, Z + mm(10.6)); }
@@ -381,8 +393,20 @@ const PORTS = { blockIn: V(-1.2, 1.0, -0.35), blockOut: V(-0.86, 1.0, -0.35), pu
 
 // ---------- Graphics cards ----------
 
+// The cover of a card, with a round well for every fan: [x, radius]. A well needs 0.075 more than its fan on every side: wells that touch are not cut at all. The fans sit just inside, and what is under them shows behind the blades.
+function shroud(g, w, h, t, x, z, low, fans, color, look, blade = 0x3a4249, floor = 0) {
+  const m = finish(new THREE.Mesh(pierced(w, h, t, fans.map(([at, r]) => [at - x, 0, r + 0.03]), 0.02), mat(color, look)), color, look); m.rotation.x = Math.PI / 2; m.position.set(x, low + t / 2, z); g.add(m);
+  for (const [at, r] of fans) { fan(g, r, at, low + 0.085, z, { square: false, hoop: false, joined: true, deep: 0.15, color: blade }).rotation.x = Math.PI / 2; if (floor) disc(g, r + 0.03, 0.01, 0x0b0d0e, at, low + floor, z, 24, plain).rotation.x = 0; }
+}
+// The name of a card on the edge that faces the glass, starting at `x`. It glows on a card with lights, and is printed on the others. Returns where it ends.
+function nameOn(g, p, x, y, z, h, { paper = 0x24282c, ink = 0xe9ecee, deep = 0.012 } = {}) {
+  const w = h * badgeShape(p.name); const css = (c) => `#${c.toString(16).padStart(6, '0')}`; const at = x + w / 2;
+  if (!p.leds) { box(g, w, h, deep, 0xffffff, at, y, z, { tex: 'badge', tone: [p.name, css(ink), css(paper)].join('|'), fit: true, round: 0, rough: 0.42, metal: 0.25 }); return x + w; }
+  box(g, w, h, deep, p.shell ? 0x7a858c : 0x434b51, at, y, z, { rough: 0.42, metal: 0.25, round: 0 }); // a plate behind the letters, so that they can be read while they are off
+  const m = lamp(g, bar(w, h, 0.006), at, y, z + deep / 2 + 0.004); m.material.alphaMap = texture('badge', `${p.name}|#ffffff|#000000`); m.material.alphaTest = 0.4; return x + w;
+}
 // Three layers seen from the edge: a thin plate, the board, and a slab of metal under a clear window with channels cut in it. The ports stand on the edge that faces the glass.
-function drawWaterCard(g, p, L, H, lit) {
+function drawWaterCard(g, p, L, H) {
   const pale = !!p.shell; const cover = pale ? 0xeceeed : 0x1b1f23; const plate = pale ? 0xdfe3e4 : 0x23272b; const nickel = { metal: 0.95, rough: 0.2 };
   box(g, L, 0.035, H, plate, L / 2, 0.05, H / 2, DARK); box(g, L * 0.34, 0.012, 0.09, p.color, L * 0.28, 0.072, H - 0.16, plain);
   box(g, L - 0.12, 0.13, H - 0.08, 0xc9d1d6, L / 2, -0.09, H / 2, nickel); // the metal
@@ -393,14 +417,14 @@ function drawWaterCard(g, p, L, H, lit) {
   for (const [x, w, z, d] of [[L * 0.36, L * 0.52, H * 0.18, 0.07], [L * 0.36, L * 0.52, H * 0.78, 0.07], [L * 0.6, 0.07, H * 0.5, H * 0.6], [L * 0.8, 0.1, H * 0.5, H * 0.6]]) box(g, w, 0.02, d, 0x4a555c, x, -0.17, z, { metal: 0.7, rough: 0.5, round: 0 }); // channels
   for (let i = 0; i < 9; i++) for (const z of [0.07, H - 0.07]) disc(g, 0.028, 0.02, 0x9aa4ab, 0.24 + (i * (L - 0.48)) / 8, -0.255, z, 8, SHINE).rotation.x = 0;
   const at = L * 0.62 - 0.15; box(g, 0.74, 0.3, 0.34, cover, at, -0.1, H + 0.02, DARK); for (const x of [-0.2, 0.2]) { disc(g, 0.13, 0.03, 0x0b0d0e, at + x, -0.09, H + 0.195, 20, plain); ring(g, 0.115, 0.016, 0xc9d1d6, at + x, -0.09, H + 0.21, SHINE); }
-  lit(0.5, L * 0.2, -0.2, H + 0.005);
+  nameOn(g, p, 0.14, -0.13, H - 0.01, 0.15, { deep: 0.05, paper: cover, ink: pale ? 0x3a4046 : 0xe9ecee });
 }
 // A sealed cooler: a smooth shroud with one small fan, and two hoses that leave by the edge and go off to their own radiator.
 function drawHybridCard(g, p, L, H, T, plan, at) {
   const pale = !!p.shell; const cover = pale ? 0xe6e9e8 : 0x1d2125; const o = plan.slots.gpu.at; const body = { rough: 0.38, metal: 0.25 };
-  box(g, L, 0.035, H, pale ? 0xdfe3e4 : 0x2c3136, L / 2, 0.05, H / 2, METAL); box(g, L - 0.04, T * 0.86, H, cover, L / 2, -T * 0.46, H / 2, { ...body, round: 0.05 });
-  box(g, L * 0.52, 0.02, H * 0.7, pale ? 0xd3d8d9 : 0x2a2f33, L * 0.34, -T * 0.9, H / 2, body); box(g, L * 0.4, 0.024, 0.05, p.color, L * 0.34, -T * 0.905, H * 0.2, plain); for (let i = 0; i < 5; i++) box(g, 0.05, T * 0.4, 0.012, 0x0b0d0e, 0.2 + i * 0.1, -T * 0.45, H + 0.002, plain);
-  const f = fan(g, Math.min(0.5, H * 0.36), L * 0.79, -T * 0.86, H / 2, { square: false, deep: 0.14, color: 0x3a4249, frame: cover }); f.rotation.x = Math.PI / 2;
+  box(g, L, 0.035, H, pale ? 0xdfe3e4 : 0x2c3136, L / 2, 0.05, H / 2, METAL); shroud(g, L - 0.04, H, T * 0.86, L / 2, H / 2, -T * 0.89, [[L * 0.79, Math.min(0.5, H * 0.36)]], cover, body, 0x3a4249, 0.2);
+  box(g, L * 0.52, 0.02, H * 0.7, pale ? 0xd3d8d9 : 0x2a2f33, L * 0.34, -T * 0.9, H / 2, body); box(g, L * 0.4, 0.024, 0.05, p.color, L * 0.34, -T * 0.905, H * 0.2, plain); for (let i = 0; i < 5; i++) box(g, 0.05, T * 0.28, 0.012, 0x0b0d0e, 0.2 + i * 0.1, -T * 0.3, H + 0.002, plain);
+  nameOn(g, p, 0.14, -T * 0.71, H + 0.004, 0.16);
   if (p.leds) lamp(g, bar(L * 0.34, 0.05, 0.016), L * 0.3, -T * 0.5, H + 0.012);
   radiator(g, p.rad, { white: p.white, at, plan, o }); const black = p.white ? 0xe3e6e5 : 0x15181b;
   radiatorPorts(p.rad, at, plan).forEach((e, i) => {
@@ -414,29 +438,32 @@ function drawCard(g, p, id, slot, plan = ANY, at = 'top') {
   const body = { rough: 0.42, metal: 0.25 };
   for (let i = 0; i < Math.max(2, Math.round(T / 0.225)); i++) box(g, 0.04, 0.2, H + 0.12, 0xc3cbd0, 0, 0.02 - i * 0.225, H / 2 - 0.02, METAL); // bracket
   box(g, L - 0.05, 0.02, H - 0.14, 0x14181b, L / 2, 0, H / 2 - 0.02, plain); box(g, 0.95, 0.02, 0.12, 0xc9a54a, 1.0, 0, -0.04, { ...SHINE, round: 0 });
-  const lit = (w, x, y, z = H + 0.012) => lamp(g, bar(w, 0.05, 0.016), x, y, z);
-  const fanDown = (r, x, look) => { const f = fan(g, r, x, -T + 0.02, H / 2, { square: false, deep: 0.16, color: 0x3a4249, frame: shell, ...look }); f.rotation.x = Math.PI / 2; };
-  if (p.shape === 'single') { box(g, L * 0.86, T * 0.62, H * 0.86, shell, L * 0.48, -T * 0.52, H * 0.5, body); box(g, L * 0.3, 0.06, 0.012, c, L * 0.5, -T * 0.5, H * 0.935, plain); for (let i = 0; i < 12; i++) box(g, 0.02, T * 0.3, H * 0.84, 0xaeb8bf, 0.25 + i * (L * 0.062), -T * 0.16, H * 0.5, { ...DARK, round: 0 }); fanDown(Math.min(0.5, H * 0.38), L * 0.48); }
+  const lit = (w, x, y, z = H + 0.012) => lamp(g, bar(w, 0.05, 0.016), x, y, z); const low = -T + 0.01; // where the cover ends
+  const cover = (w, h, t, x, fans, look = body) => shroud(g, w, h, t, x, H / 2, low, fans, shell, look, pale ? 0x8fa396 : 0x3a4249);
+  const name = (y, z, h, more) => nameOn(g, p, 0.14, y, z, h, { paper: shell, ink: pale ? 0x3a4046 : 0xe9ecee, ...more });
+  const stripe = (from, to, y, z) => box(g, to - from, 0.05, 0.02, c, (from + to) / 2, y, z, plain);
+  if (p.shape === 'single') { cover(L * 0.86, H * 0.86, T * 0.7, L * 0.48, [[L * 0.48, Math.min(0.5, H * 0.38)]]); const z = H * 0.93; stripe(name(-T * 0.7, z + 0.002, 0.2) + 0.03, L * 0.88, -T * 0.7, z); for (let i = 0; i < 12; i++) box(g, 0.02, T * 0.3, H * 0.84, 0xaeb8bf, 0.25 + i * (L * 0.062), -T * 0.16, H * 0.5, { ...DARK, round: 0 }); }
   if (p.shape === 'dual' || p.shape === 'triple') {
     const n = p.shape === 'dual' ? 2 : 3;
     box(g, L, 0.03, H, pale ? 0xdfe3e4 : 0x3a4046, L / 2, 0.045, H / 2, METAL); // back plate
     for (let x = 0.2; x < L - 0.06; x += 0.05) box(g, 0.012, T * 0.45, H * 0.95, 0xb6bfc5, x, -T * 0.28, H / 2, { ...DARK, round: 0 });
-    box(g, L - 0.04, T * 0.5, H, shell, L / 2, -T * 0.68, H / 2, body); box(g, L * 0.62, T * 0.2, 0.05, shell, L * 0.42, -T * 0.32, H - 0.02, body); box(g, L * 0.5, 0.05, 0.02, c, L * 0.42, -T * 0.62, H + 0.005, plain);
+    cover(L, H, T * 0.56, L / 2, Array.from({ length: n }, (_, i) => [(L * (i + 0.5)) / n, Math.min(0.55, L / n / 2 - 0.075)])); box(g, L * 0.62, T * 0.2, 0.05, shell, L * 0.42, -T * 0.32, H - 0.02, body);
+    stripe(name(-T * 0.71, H + 0.002, 0.22) + 0.08, L - 0.2, -T * 0.71, H + 0.005);
     for (let i = 0; i < 7; i++) box(g, 0.05, 0.034, H * 0.5, 0x0b0d0e, L - 0.62 + i * 0.075, 0.05, H / 2, plain);
-    for (let i = 0; i < n; i++) fanDown(Math.min(0.55, (L / n) * 0.46), (L * (i + 0.5)) / n, pale ? { color: 0x8fa396 } : {});
     if (p.leds) lit(L * 0.3, L * 0.3, -T * 0.3);
   }
-  if (p.shape === 'blower') { box(g, L, T, H, 0x1d2125, L / 2, -T / 2 + 0.03, H / 2, body); box(g, L, 0.03, H, 0x3a4046, L / 2, 0.045, H / 2, METAL); for (let i = 0; i < 6; i++) box(g, 0.02, T * 0.7, 0.02, c, 0.4 + i * 0.12, -T * 0.45, H + 0.004, plain); box(g, L * 0.38, T * 0.32, 0.02, 0xc3cbd0, L * 0.56, -T * 0.45, H + 0.005, METAL); fanDown(0.38, L - 0.55); }
-  if (p.shape === 'slim') { box(g, L, 0.05, H, 0x5b636a, L / 2, 0.03, H / 2, METAL); for (const s of [0.06, H - 0.06]) box(g, L, T, 0.1, 0xaeb8bf, L / 2, -T / 2 + 0.03, s, METAL); for (const s of [0.1, L / 2, L - 0.06]) box(g, 0.1, T, H, 0xaeb8bf, s, -T / 2 + 0.03, H / 2, METAL); for (let x = 0.2; x < L - 0.1; x += 0.045) box(g, 0.01, T * 0.72, H * 0.84, 0x2c3136, x, -T * 0.45, H / 2, { ...DARK, round: 0 }); for (const s of [0.27, 0.74]) fanDown(0.55, L * s); lit(L * 0.26, L * 0.5, -T * 0.4); }
+  if (p.shape === 'blower') { shroud(g, L, H, T, L / 2, H / 2, -T + 0.03, [[L - 0.55, 0.38]], 0x1d2125, body, 0x3a4249, 0.2); box(g, L, 0.03, H, 0x3a4046, L / 2, 0.045, H / 2, METAL); for (let i = 0; i < 6; i++) box(g, 0.02, T * 0.7, 0.02, c, L - 0.95 + i * 0.12, -T * 0.45, H + 0.004, plain); nameOn(g, p, 0.2, -T * 0.62, H + 0.004, 0.2, { paper: 0xc3cbd0, ink: 0x1d2125 }); }
+  if (p.shape === 'slim') {
+    box(g, L, 0.05, H, 0x5b636a, L / 2, 0.03, H / 2, METAL); for (const s of [0.06, H - 0.06]) box(g, L, T, 0.1, 0xaeb8bf, L / 2, -T / 2 + 0.03, s, METAL); for (const s of [0.1, L / 2, L - 0.06]) box(g, 0.1, T, H, 0xaeb8bf, s, -T / 2 + 0.03, H / 2, METAL);
+    for (let x = 0.2; x < L - 0.1; x += 0.045) box(g, 0.01, T * 0.46, H * 0.84, 0x2c3136, x, -T * 0.3, H / 2, { ...DARK, round: 0 });
+    shroud(g, L - 0.12, H - 0.1, 0.1, L / 2, H / 2, -T + 0.045, [0.27, 0.74].map((s) => [L * s, 0.55]), 0x2c3136, DARK); lit(L - 0.3 - name(-T * 0.62, H + 0.006, 0.22), L / 2 + 0.7, -T * 0.62);
+  }
   if (p.shape === 'flagship') {
     box(g, L, 0.05, H, 0x2c3136, L / 2, 0.055, H / 2, DARK); box(g, L * 0.3, 0.054, H * 0.5, c, L * 0.62, 0.058, H * 0.5, { rough: 0.5 });
     for (let x = 0.2; x < L - 0.05; x += 0.05) box(g, 0.012, T * 0.55, H * 0.97, 0x9aa4ab, x, -T * 0.32, H / 2, { ...DARK, round: 0 });
-    for (const y of [-0.2, -0.34]) { const m = disc(g, 0.04, L * 0.7, 0xb87a48, L * 0.55, y, H + 0.0, 10, COPPER); m.rotation.set(0, 0, Math.PI / 2); }
-    box(g, L, T * 0.42, H + 0.04, 0x1d2125, L / 2, -T * 0.78, H / 2, body); for (const x of [0.2, 0.75]) { const m = box(g, 0.5, T * 0.32, 0.05, c, L * x, -T * 0.66, H + 0.02, body); m.rotation.z = 0.3; }
-    for (let i = 0; i < 3; i++) fanDown(0.55, (L * (i + 0.5)) / 3); lit(L * 0.82, L * 0.5, 0.02, H + 0.02); lit(L * 0.5, L * 0.36, -T * 0.72, H + 0.045);
-    box(g, 0.09, 1.5 - T, 0.09, 0x3a4046, L - 0.35, -T - (1.5 - T) / 2, H - 0.2, DARK); box(g, 0.3, 0.05, 0.3, 0x3a4046, L - 0.35, -T, H - 0.2, DARK); // a prop, because it sags
+    shroud(g, L, H + 0.04, T * 0.44, L / 2, H / 2, low, [0.5, 1.5, 2.5].map((i) => [(L * i) / 3, 0.55]), 0x1d2125, body); const from = name(-T * 0.77, H + 0.024, 0.26) + 0.12; lit(L * 0.82, L * 0.5, 0.02, H + 0.02); lit(L - 0.2 - from, (from + L - 0.2) / 2, -T * 0.77, H + 0.03);
   }
-  if (p.shape === 'water') drawWaterCard(g, p, L, H, (w, x, y, z) => p.leds && lit(w, x, y, z));
+  if (p.shape === 'water') drawWaterCard(g, p, L, H);
   if (p.shape === 'hybrid') drawHybridCard(g, p, L, H, T, plan, at);
   if (p.watts > 75) { box(g, 0.42, 0.14, 0.14, 0x0f1214, L * 0.62 + (p.water ? 0.5 : 0), -0.09, H - 0.02, PLASTIC); }
 }
@@ -476,7 +503,14 @@ export const DRAW = {
   board: drawBoard,
   cpu(g, p) {
     if (p.socket === 'F3') { const whole = g; g = new THREE.Group(); g.scale.set(1.35, 1.7, 1); whole.add(g); } // a workstation chip is the size of a biscuit
-    box(g, 0.5, 0.5, 0.04, 0x2f6a49, 0, 0, 0, plain); box(g, 0.42, 0.42, 0.06, 0xd9dfe2, 0, 0, 0.035, { ...METAL, round: 0.03 }); for (const s of [-1, 1]) box(g, 0.12, 0.05, 0.06, 0xd9dfe2, s * 0.17, 0, 0.034, METAL);
+    // Each family has its own outline: a plain square, a tall one held by its ears, a square with bites out of its lid.
+    const [w, h] = { E1: [0.444, 0.444], K1: [0.444, 0.444], V2: [0.417, 0.5], F3: [0.5, 0.5] }[p.socket]; const lid = (a, b, x = 0, y = 0) => box(g, a, b, 0.06, 0xd9dfe2, x, y, 0.035, { ...METAL, round: a > 0.29 ? 0.02 : 0 });
+    box(g, w, h, 0.012, 0x2f6a49, 0, 0, 0.002, plain);
+    if (p.socket === 'E1') lid(0.372, 0.372);
+    if (p.socket === 'V2') { lid(0.3, 0.42); for (const s of [-1, 1]) box(g, 0.05, 0.26, 0.03, 0xd9dfe2, s * 0.17, 0, 0.02, METAL); }
+    if (p.socket === 'K1') { lid(0.29, 0.29); for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (a || b) lid(a ? 0.07 : 0.1, b ? 0.07 : 0.1, a * 0.16, b * 0.16); for (const s of [-1, 1]) for (const t of [-1, 1]) { box(g, 0.036, 0.018, 0.016, 0xb59b6c, s * 0.087, t * 0.18, 0.014, plain); box(g, 0.018, 0.036, 0.016, 0xb59b6c, t * 0.18, s * 0.087, 0.014, plain); } }
+    if (p.socket === 'F3') { lid(0.42, 0.42); for (const s of [-1, 1]) box(g, 0.12, 0.05, 0.06, 0xd9dfe2, s * 0.17, 0, 0.034, METAL); }
+    disc(g, 0.022, 0.004, 0xc9a54a, 0.026 - w / 2, 0.026 - h / 2, 0.009, 3, plain); // the corner that says which way round it goes
     box(g, 0.2, 0.05, 0.003, { V2: 0x2f5f9e, E1: 0xb8532f, K1: 0x2f8f6a, F3: 0x5b4bd6 }[p.socket], 0, 0.09, 0.067, plain); for (let i = 0; i < 3; i++) box(g, 0.24 - i * 0.05, 0.016, 0.003, 0x7a858c, -0.02, 0.02 - i * 0.045, 0.067, plain);
   },
   cooler(g, p, id, at, plan) { const c = new THREE.Group(); g.add(c); COOLERS[p.shape](c, mm(p.height) - (p.rad ? 0 : 0.06), p, at || 'top', plan); },
@@ -542,6 +576,12 @@ function drawFront(g, p, { front, midY, high }, deep, midZ) {
   if (p.front === 'moon') { const pale = p.color === 0x1a1c22; disc(f, 0.78, 0.05, pale ? 0xd9c27a : 0xc3cbd0, 2.665, 1.2, 0, 48, pale ? SHINE : { rough: 0.5, metal: 0.3 }).rotation.set(0, 0, Math.PI / 2); disc(f, 0.7, 0.06, c, 2.67, 1.38, 0.26, 48, look).rotation.set(0, 0, Math.PI / 2); for (let i = 0; i < 9; i++) face(0.02, 0.05, 1.7 - i * 0.12, pale ? 0xd9c27a : 0x9aa4ab, -0.6 - i * 0.2, 0, plain, 2.655); }
   if (p.front === 'smoked') { box(f, 0.05, 5, 2.1, 0x2a3138, 2.69, 0, 0, { transparent: true, opacity: 0.82, rough: 0.06, metal: 0.4 }); for (const z of [-1.1, 1.1]) face(0.12, 5.2, 0.08, c, 0, z, look, 2.68); }
 }
+// What you plug in at the front: one small USB, two large ones, and sound. They stand just proud of the lid, one behind the other at `x`.
+function ports(g, x, y, [small, first, second, sound]) {
+  const slot = (z, w, d, tongue) => { box(g, w + 0.03, 0.02, d + 0.03, 0xaeb8bf, x, y, z, { ...SHINE, round: 0 }); box(g, w, 0.02, d, 0x0b0d0e, x, y + 0.004, z, plain); if (tongue) box(g, w - 0.03, 0.02, 0.02, tongue, x, y + 0.008, z + 0.01, plain); };
+  slot(small, 0.1, 0.036); for (const z of [first, second]) slot(z, 0.145, 0.063, 0x2f6fb0);
+  disc(g, 0.05, 0.02, 0xaeb8bf, x, y, sound, 16, SHINE).rotation.x = 0; disc(g, 0.032, 0.02, 0x0b0d0e, x, y + 0.004, sound, 12, plain).rotation.x = 0;
+}
 // The slim ones: a wall with the board on it, and a sandwich goes on behind that wall.
 function drawSlim(g, p, closed) {
   const L = layout(p); const { top, bottom, front, depth, back, wide, high, midX, midY, midZ, holes } = L; const deep = depth + 1.12 + back; const look = caseLook(p); const c = p.color;
@@ -554,7 +594,7 @@ function drawSlim(g, p, closed) {
   for (let i = 0; -2 + i * 0.3 < front - 0.6; i++) box(g, 0.1, 0.02, deep * 0.55, 0x0b0d0e, -2 + i * 0.3, top + 0.06, midZ, plain);
   drawFront(g, p, L, deep, midZ);
   for (const x of [-2, front - 0.55]) box(g, 0.6, 0.16, deep * 0.85, 0x1c2125, x, bottom - 0.14, midZ, { rough: 0.9 });
-  disc(g, 0.08, 0.05, 0xf4f6f7, front - 0.3, top + 0.08, midZ, 18).rotation.x = 0; // power button
+  disc(g, 0.08, 0.05, 0xf4f6f7, front - 0.3, top + 0.08, midZ, 18).rotation.x = 0; ports(g, front - 0.3, top + 0.06, [0.2, -0.2, -0.36, 0.36].map((z) => midZ + z)); // power button
   if (closed) for (const z of back ? [depth - 0.03, -1.12 - back + 0.03] : [depth - 0.03]) box(g, wide, high, 0.05, c, midX, midY, z, look);
 }
 const caseLook = (p) => ({ rough: 0.45, metal: p.look > 1 ? 0.3 : 0.05 });
@@ -569,7 +609,7 @@ export function drawCase(g, p, closed) {
   for (let i = 0; -2 + i * 0.32 < front - 0.9; i++) box(g, 0.1, 0.02, 1.1, 0x0b0d0e, -2 + i * 0.32, top + 0.07, 0, plain); // vents on top, standing just proud of the lid
   drawFront(g, p, { front, midY, high }, deep, midZ);
   for (const x of [-2, front - 0.55]) box(g, 0.6, 0.16, 1.9, 0x1c2125, x, bottom - 0.14, 0, { rough: 0.9 });
-  disc(g, 0.09, 0.05, 0xf4f6f7, front - 0.35, top + 0.08, 0.6, 18).rotation.x = 0; // power button
+  disc(g, 0.09, 0.05, 0xf4f6f7, front - 0.35, top + 0.08, 0.6, 18).rotation.x = 0; ports(g, front - 0.35, top + 0.07, [0.38, 0.2, 0.02, -0.16]); // power button
   if (p.handle) { for (const x of [-1.7, front - 0.95]) box(g, 0.12, 0.42, 0.3, c, x, top + 0.26, 0, look); box(g, front + 0.87, 0.12, 0.34, 0xe2683c, (front - 2.65) / 2, top + 0.5, 0, { rough: 0.8, round: 0.05 }); }
   if (closed) box(g, wide, high, 0.06, c, midX, midY, depth - 0.03, look);
 }

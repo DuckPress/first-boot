@@ -4,38 +4,26 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 
 ## Where to begin
 
-- **State:** everything described here is built and passes its tests, and all of it is committed on the branch `expansion-cards`. That branch has never been pushed, so it exists only on this PC.
+- **State:** everything described here is built and passes its tests, on the branch `expansion-cards`. The twelve fixes to the models came last: check `git status` to see whether they have been committed. That branch has never been pushed, so it exists only on this PC.
 - **Published:** `main` is at `18a032f`: the version from before the expansion cards, plus one fix for a crash that made the ending unreachable. `expansion-cards` holds the same fix in its own commits. When the branch goes to `main` one day, expect small conflicts in `game.js`, `src/main.js`, `src/visitor.js`, `test-main.js` and `test-view.js`. Keep the side of the branch, then build again.
-- **Next:** the twelve fixes under "The next job". The user has agreed to them and wants a fresh instance to do them. That is you.
+- **Next:** nothing is agreed. The twelve fixes to the models are done, see below. Ask whether the user wants any of fixes 13 to 38.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
 
-## The next job: twelve fixes to the 3D models
+## The last job: twelve fixes to the 3D models
 
-On 26 December 2026 the user asked for every model to be compared with real hardware. The report is `reports/Game models against real hardware.md`: read "How to read the numbers" and fixes 1 to 12 there first. The sizes are mostly right, and the details are what look wrong. They then agreed to all three suggestions:
+Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26 December 2026. Fixes 13 to 38 are not agreed. The pictures and measurements in the research notes show the models from before.
 
-1. **Do fixes 1 to 12.** The rest of the list, 13 to 38, is not agreed. Report on the twelve, then ask.
-2. **The PC on the main bench stays larger than life**, a little over twice its size in the room. It makes small parts easy to see and click. Only the PCs on the second bench and in the window get smaller, which is fix 12. The tools on the wall keep their scale too.
-3. **Commit the work so far first.** That is done.
+What the user decided: **the PC on the main bench stays larger than life**, a little over twice its size in the room, and so do the tools on the wall. All other PCs in the room are at `SMALL` (0.5) in `scene.js`.
 
 They have not asked for any of this to be published. Ask before every push.
 
-| # | What to do | Where | Take care |
-|---|---|---|---|
-| 1 | Open the board's metal plate where the drive goes. The drive covers x 52 to 133 and y 152 to 175, in mm from the top left corner of the board | `drawBoard` in `models.js`: the `block(...)` that spans y 148 to 176, for each design under "The metal" | 13 boards: slatepro, flint, flintm, basalt, basaltm, basaltpro, veil, anvil, anvilmax, perch, perchw, bastion, bastionmax. `checked_on_the_models.md` in the research notes has how much of the drive each one shows |
-| 2 | A real case fan: curved blades that are wide at the root, a hub of about 50 mm, closed corners with screw holes 105 mm apart, a frame of 120 mm | `fan()` in `models.js` | The same function draws the fans of towers, radiators and cards. The corner braces at `e * 1.13` poke through the frame: about 1.05 does not. The sweep in the code only comes to 1.8 mm. `test-view.js sizes` |
-| 3 | Fans level with the cover of a card, or a little inside it | `fanDown` in `drawCard`, and the fan in `drawHybridCard` | They hang 5 to 13 mm below it on 21 cards |
-| 4 | Take the post, the tilted plates and the outside copper pipes off the flagships | `p.shape === 'flagship'` in `drawCard` | Take the post away and do not make it longer: a longer one changes the box that power cables go round |
-| 5 | Headphones near 155 x 87 x 190 mm without the stand, oval cups of about 100 x 80, yokes and sliders, and the microphone on the wearer's left | `drawHeadset` in `deskware.js`, and the `headset` slot in `layout.js` | No test looks at the size of desk things, so look at them yourself |
-| 6 | Ports by the power button: one USB-C, two USB-A, sound | `drawCase` and `drawSlim` in `models.js` | Keep clear of the vents: two faces at one height flicker |
-| 7 | `+` and `Enter` on the number pad are two rows tall | `pad()` in `keyboards.js`, `drawKeyboard` in `deskware.js`, `picture()` in `keymat.js` | Keys have no height yet, only a width. A test expects 104 keys |
-| 8 | Screws in their real places. Mini-ITX: (33, 6), (165, 6), (10, 164) and (165, 164) mm from the top left corner. The drive: on its end edge | `board` and `ssd` in `layout.js`. For ITX a place is `[mm / 90 - 0.945, 0.945 - mm / 90]`, and the end of the drive is at x 0.445 | Keep four board screws and one drive screw: saves hold one mark for each. The rear cover in `drawTinyBoard` needs a notch. `test-view.js parts` checks that every screw can be reached |
-| 9 | The name of the card on the edge that faces the glass, lit where the card has lights | `drawCard`, `drawWaterCard`, `drawHybridCard`, and a new painter in `textures.js` | Invented names only. A new kind of surface belongs in `scene.warm()` |
-| 10 | Three shapes of processor: E1 a plain square of 40 x 40, V2 a rectangle of 37.5 x 45 with ears, K1 a square with eight cut-outs in the lid. The green board is 1.1 mm thick, not 3.6 | `DRAW.cpu` in `models.js` | F3 is right already |
-| 11 | Keycaps 18 mm wide with 1 mm between them, sloping sides, and a height for each row | `drawKeyboard` in `deskware.js` | 104 of them: look at the speed |
-| 12 | PCs on the second bench and in the window at the scale of the shelves, 0.5 | `scene.js`: `setScalar(0.72)` with `position.y`, and `setScalar(0.78)` with `FLOOR + 5.36` | They have to stand on the wood again. The feet are 2.87 under the middle, before scaling |
-
-Look at every kind before and after with `tools/sheet.html` (see "Run and test"), and in the game at the bench. Pictures of how they look now are in `research_notes/Game models against real hardware/pictures`.
+What to know before changing these models again:
+- `fan()` draws every fan. With `hoop: false` it is only what turns, for a cover with a hole of its own. `shroud()` makes such covers. **A well needs 0.075 more than its fan on every side**: when two wells touch, or one meets the edge, three.js leaves the hole out without a word. A test looks at every card from below
+- `nameOn()` puts the name on the edge of a card. On cards with lights the letters are a lamp with an `alphaMap`, so whoever swaps the material of a lamp has to hand that on, as `studio.js` does
+- `surround()` in `drawBoard` leaves the metal open over the drive. A test checks that the drive can be seen on every board
+- Keys have `h` (rows tall) and `row` (counted from the space bar up). Keys in the game are 18 mm apart, so a cap is 17 mm wide and the gap 1 mm
+- Speed did not change: 5.4 ms for a picture of the room and 6.4 ms at the bench, before and after, on this PC in the browser pane
 
 ## What this is
 
@@ -268,7 +256,7 @@ All of this is built and passes its tests: 238 parts in three sizes and four soc
 6. Three coolers without a fan and the job `hush`, three hybrid graphics cards, and one more card for a loop
 7. Pacing: the ending comes after about 5 hours for an average player, half an hour later than before, because the rooms cost money. Money for customers' parts can no longer be spent on anything over $1,500
 
-**Last on that day:** the comparison of all 238 models with real hardware. It changed no code.
+**Last on that day:** the comparison of all 238 models with real hardware, and then the first twelve fixes from it.
 
 The details of 4 to 7 in the first list were Claude's own choice: the user said to finish everything. As far as we know they have played nothing that was built after `e93325c`. The names Observatory and Firefly are real products, so do not use them.
 

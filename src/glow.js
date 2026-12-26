@@ -47,6 +47,6 @@ function card() {
 }
 // Only bars get one: a ring is small, and its light would lie over the blades. The card lies along the bar and faces whoever looks into the case.
 export function addHalo(lamp) {
-  const { width: w, height: h, depth: d } = lamp.geometry.parameters; if (!w || w < h * 3) return null;
+  const { width: w, height: h, depth: d } = lamp.geometry.parameters; if (!w || w < h * 3 || lamp.material.alphaMap) return null; // letters would drown in it
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.12, 0.62), new THREE.MeshBasicMaterial({ map: card(), opacity: 0.8, ...ADD_ONLY })); m.position.z = d / 2 + 0.02; m.raycast = () => {}; m.renderOrder = 2; m.name = 'halo'; lamp.add(m); return m;
 }

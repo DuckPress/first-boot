@@ -40,7 +40,7 @@ export const OFFICE = { ...plainBoard(), size: 'full', switch: 'dome', plate: 'f
 
 // ---------- Where the keys are ----------
 
-const row = (y, x, keys) => { const out = []; for (const k of keys) { const [code, w = 1] = Array.isArray(k) ? k : [k]; if (code) out.push({ code, w, x: x + w / 2, y }); x += w; } return out; };
+const row = (y, x, keys) => { const out = []; for (const k of keys) { const [code, w = 1] = Array.isArray(k) ? k : [k]; if (code) out.push({ code, w, h: 1, line: y, x: x + w / 2, y }); x += w; } return out; };
 const KEYS = (s) => s.split('').map((c) => `Key${c}`); const DIGITS = [...'1234567890'].map((d) => `Digit${d}`); const F = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `F${a + i}`);
 const top = (first) => [first, ...DIGITS, 'Minus', 'Equal', ['Backspace', 2]]; const qwerty = [['Tab', 1.5], ...KEYS('QWERTYUIOP'), 'BracketLeft', 'BracketRight', ['Backslash', 1.5]];
 const home = [['CapsLock', 1.75], ...KEYS('ASDFGHJKL'), 'Semicolon', 'Quote', ['Enter', 2.25]]; const low = [['ShiftLeft', 2.25], ...KEYS('ZXCVBNM'), 'Comma', 'Period', 'Slash'];
@@ -49,7 +49,8 @@ const compact = (y, first) => [...row(y, 0, [...top(first), 'Delete']), ...row(y
 const block = (y, first) => [...row(y, 0, top(first)), ...row(y + 1, 0, qwerty), ...row(y + 2, 0, home), ...row(y + 3, 0, [...low, ['ShiftRight', 2.75]]), ...row(y + 4, 0, whole)];
 const tkl = () => [...row(0, 0, ['Escape', [null, 1], ...F(1, 4), [null, 0.5], ...F(5, 8), [null, 0.5], ...F(9, 12), [null, 0.25], 'PrintScreen', 'ScrollLock', 'Pause']), ...block(1.25, 'Backquote'),
   ...row(1.25, 15.25, ['Insert', 'Home', 'PageUp']), ...row(2.25, 15.25, ['Delete', 'End', 'PageDown']), ...row(4.25, 16.25, ['ArrowUp']), ...row(5.25, 15.25, ['ArrowLeft', 'ArrowDown', 'ArrowRight'])];
-const pad = () => [...row(1.25, 18.5, ['NumLock', 'NumpadDivide', 'NumpadMultiply', 'NumpadSubtract']), ...row(2.25, 18.5, ['Numpad7', 'Numpad8', 'Numpad9', 'NumpadAdd']), ...row(3.25, 18.5, ['Numpad4', 'Numpad5', 'Numpad6']), ...row(4.25, 18.5, ['Numpad1', 'Numpad2', 'Numpad3', 'NumpadEnter']), ...row(5.25, 18.5, [['Numpad0', 2], 'NumpadDecimal'])];
+const tall = (k) => (['NumpadAdd', 'NumpadEnter'].includes(k.code) ? { ...k, h: 2, y: k.y + 0.5 } : k);
+const pad = () => [...row(1.25, 18.5, ['NumLock', 'NumpadDivide', 'NumpadMultiply', 'NumpadSubtract']), ...row(2.25, 18.5, ['Numpad7', 'Numpad8', 'Numpad9', 'NumpadAdd']), ...row(3.25, 18.5, ['Numpad4', 'Numpad5', 'Numpad6']), ...row(4.25, 18.5, ['Numpad1', 'Numpad2', 'Numpad3', 'NumpadEnter']), ...row(5.25, 18.5, [['Numpad0', 2], 'NumpadDecimal'])].map(tall);
 // The letters fall either side of a gap, and each half is turned a little.
 const split = () => { const cut = [6, 6.5, 6.75, 7.25]; const all = [...row(0, 0, top('Escape')), ...row(1, 0, qwerty), ...row(2, 0, home), ...row(3, 0, [...low, ['ShiftRight', 2.75]]), ...row(4, 1.5, [['ControlLeft', 1.25], ['AltLeft', 1.25], ['Space', 2.75]]), ...row(4, 8, [['Space', 2.75], ['AltRight', 1.25], ['ControlRight', 1.25]])];
   return all.map((k) => { const right = k.x > (cut[k.y] ?? 7); const turn = right ? -0.13 : 0.13; const [cx, cy] = right ? [15, 2] : [0, 2]; const x = k.x + (right ? 1.2 : 0) - cx; const y = k.y - cy; const c = Math.cos(turn); const s = Math.sin(turn); return { ...k, x: cx + x * c - y * s, y: cy + x * s + y * c, turn }; }); };
@@ -57,12 +58,12 @@ const LAYOUTS = { full: () => [...tkl(), ...pad()], tkl, k75: () => [...row(0, 0
   g40: () => [['Tab', ...KEYS('QWERTYUIOP'), 'Backspace'], ['Escape', ...KEYS('ASDFGHJKL'), 'Semicolon', 'Enter'], ['ShiftLeft', ...KEYS('ZXCVBNM'), 'Comma', 'Period', 'Slash', 'ShiftRight'], ['ControlLeft', 'MetaLeft', 'AltLeft', 'Home', 'End', ['Space', 2], 'Delete', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight']].flatMap((keys, y) => row(y, 0, keys)),
   k40: () => [...row(0, 0, ['Escape', ...KEYS('QWERTYUIOP'), 'Backspace']), ...row(1, 0, [['Tab', 1.25], ...KEYS('ASDFGHJKL'), ['Enter', 1.75]]), ...row(2, 0, [['ShiftLeft', 1.75], ...KEYS('ZXCVBNM'), 'Comma', 'Period', ['ShiftRight', 1.25]]), ...row(3, 0, [['ControlLeft', 1.25], ['MetaLeft', 1.25], ['AltLeft', 1.25], ['Space', 4.5], ['AltRight', 1.25], ['MetaRight', 1.25], ['ControlRight', 1.25]])] };
 const placed = {};
-// Every key of a size: its code, width, and the middle of it in key widths from the top left corner, with the size of the whole.
+// Every key of a size: its code, width, height, and the middle of it in key widths from the top left corner, with the size of the whole. `row` counts from the space bar up.
 export function keysOf(size) {
   if (!placed[size]) {
-    const keys = LAYOUTS[size](); const x0 = Math.min(...keys.map((k) => k.x - k.w / 2)); const y0 = Math.min(...keys.map((k) => k.y - 0.5)) ;
-    for (const k of keys) { k.x -= x0; k.y -= y0; }
-    placed[size] = { keys, w: Math.max(...keys.map((k) => k.x + k.w / 2)), h: Math.max(...keys.map((k) => k.y + 0.5)) + (size === 'split' ? 0.2 : 0) };
+    const keys = LAYOUTS[size](); const x0 = Math.min(...keys.map((k) => k.x - k.w / 2)); const y0 = Math.min(...keys.map((k) => k.y - k.h / 2)); const last = Math.max(...keys.map((k) => k.line));
+    for (const k of keys) { k.x -= x0; k.y -= y0; k.row = Math.round(last - k.line); }
+    placed[size] = { keys, w: Math.max(...keys.map((k) => k.x + k.w / 2)), h: Math.max(...keys.map((k) => k.y + k.h / 2)) + (size === 'split' ? 0.2 : 0) };
   }
   return placed[size];
 }

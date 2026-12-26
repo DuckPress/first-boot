@@ -47,10 +47,11 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   scene.add(parcels);
   const second = new THREE.Group(); // the PC on the second bench
   room.bench2.add(second);
+  const SMALL = 0.5; const FEET = 2.87 * SMALL; // PCs around the room are half the size of the one on the bench, and this is how far their feet are below the middle
   // The player's own PCs, running in the window.
   const windows = [...[-2.4, 2.4].map((z) => [room.plinth, 0, z, Math.PI / 2 - Math.sign(z) * 0.3]), ...room.stands.map((x) => [room.annex, x, 23, Math.PI - (x + 6) * 0.045])].map(([home, x, z, turn], i) => {
     const v = createPcView(home, { still, desk: false, whole: true });
-    v.group.position.set(x, FLOOR + 5.36, z); v.group.rotation.y = turn; v.group.scale.setScalar(0.78); v.group.userData.go = `show:${i}`;
+    v.group.position.set(x, FLOOR + 3.16 + FEET, z); v.group.rotation.y = turn; v.group.scale.setScalar(SMALL); v.group.userData.go = `show:${i}`;
     return { v, pc: null };
   });
 
@@ -94,7 +95,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   // A closed PC, or the box of parts for one that is still to be built.
   function waitingPc(caseId, name) {
     const g = new THREE.Group(); if (name) { const front = caseId ? new THREE.Box3().setFromObject(model('shelf', caseId)).max.z : 1.3; tag(g, name, 2.3, 0, 0.2, front + 0.03); }
-    if (caseId) g.add(model('shelf', caseId)); else box(g, 4.4, 4.6, 2.6, 0xffffff, 0, -0.45, 0, { tex: 'card', tile: 2, rough: 0.95, round: 0.05 });
+    if (caseId) g.add(model('shelf', caseId)); else box(g, 4.4, 4.6, 2.6, 0xffffff, 0, -0.57, 0, { tex: 'card', tile: 2, rough: 0.95, round: 0.05 });
     return g;
   }
   let doorOpen = false; let wasReady = false; let gaze = null;
@@ -131,20 +132,20 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     drawnRoom = same; stale = 2;
     free(second); second.clear();
     second.userData.go = spare ? `job:${spare.id}` : undefined;
-    if (spare) { second.add(waitingPc(spare.box, spare.name)); second.scale.setScalar(0.72); second.position.y = -0.66; }
+    if (spare) { second.add(waitingPc(spare.box, spare.name)); second.scale.setScalar(SMALL); second.position.y = FEET - 2.405; }
     free(waiting); waiting.clear(); free(more); more.clear();
     parcelsOut = boxes.length > 0;
     pcs.forEach(({ id, box: caseId, name }, i) => {
       const g = waitingPc(caseId, name);
       g.userData.go = `job:${id}`;
-      g.scale.setScalar(0.5);
+      g.scale.setScalar(SMALL);
       const n = i % 6; g.position.set(n % 2 ? 1.6 : -1.6, [-0.64, -4.04, 2.76][Math.floor(n / 2)], 0);
       (i < 6 ? waiting : more).add(g);
     });
     free(honour); honour.clear();
     if (keepsake) {
       // It has the top of the shelf to itself, until there is a showroom to put it in.
-      const next = room.annex.visible; const g = waitingPc(keepsake); g.scale.setScalar(0.5); (next ? honour : waiting).add(g);
+      const next = room.annex.visible; const g = waitingPc(keepsake); g.scale.setScalar(SMALL); (next ? honour : waiting).add(g);
       if (next) { g.position.set(1.4, FLOOR + 4.42, 17.3); g.rotation.y = -2.2; box(honour, 1.9, 3, 1.9, 0xffffff, 1.4, FLOOR + 1.5, 17.3, { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 }); } else g.position.set(0, 2.76, 0);
     }
     if (hold?.target.kind === 'box') stopHold();

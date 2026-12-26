@@ -107,6 +107,20 @@ function reachable(t) {
   const v = createPcView(new THREE.Scene()); const pc = R.randomPc(5, seeded(3)); v.set(pc, R.targets(pc, 'remove')); let gone = 0; v.group.traverse((o) => o.material?.addEventListener('dispose', () => { gone++; }));
   const shapes = () => { const list = new Set(); v.group.traverse((o) => { if (o.isMesh && o.visible) list.add(o.geometry); }); return list; }; v.set(pc, R.targets(pc, 'cable')); assert.equal(gone, 0, 'materials were thrown away'); const first = shapes(); v.set(pc, R.targets(pc, 'cable')); const fresh = [...shapes()].filter((g) => !first.has(g)).length; assert(fresh < 6, `${fresh} shapes were made anew for a PC that had not changed`);
 }
+{ // The fans of a graphics card sit in open wells: each can be seen from below, and none hangs out of the cover.
+  const { model } = await import('./src/models.js'); const { layoutOf } = await import('./src/layout.js');
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'gpu')) {
+    const g = model(null, id, PARTS[id].rad ? 'top' : undefined); g.updateMatrixWorld(true); const low = -PARTS[id].thick / 90; const fans = []; g.traverse((o) => { if (o.name === 'rotor') fans.push(o); });
+    for (const f of fans) { const box = new THREE.Box3().setFromObject(f); const at = box.getCenter(new THREE.Vector3()); if (at.y > 0.2) continue; // on a radiator of its own
+      assert(box.min.y > low, `a fan hangs out of ${id}`); const up = new THREE.Raycaster(new THREE.Vector3(at.x, low - 1, at.z), new THREE.Vector3(0, 1, 0)).intersectObject(g, true)[0]; assert(f.getObjectById(up.object.id), `the cover of ${id} is closed over a fan`); }
+  }
+  // Whatever the board, the drive that a player has fitted is there to be seen, and its screw holds its end.
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'board')) for (const drive of ['dash500', 'dash4000'].filter((d) => PARTS[d])) {
+    const L = layoutOf({ parts: { board: { id } } }); const g = new THREE.Group(); const put = (slot, part) => { const m = model(slot, part, undefined, L); m.position.set(...L.slots[slot].at); g.add(m); return m; }; put('board', id); const d = put('ssd', drive); g.updateMatrixWorld(true);
+    const { min, max } = new THREE.Box3().setFromObject(d); let seen = 0; for (let i = 0; i < 80; i++) { const x = min.x + ((max.x - min.x) * ((i % 10) + 0.5)) / 10; const y = min.y + ((max.y - min.y) * (Math.floor(i / 10) + 0.5)) / 8; const hit = new THREE.Raycaster(new THREE.Vector3(x, y, 3), new THREE.Vector3(0, 0, -1)).intersectObject(g, true)[0]; if (hit && d.getObjectById(hit.object.id)) seen++; }
+    assert(seen >= 76, `${id} hides ${80 - seen} of 80 spots on its drive`); assert(Math.abs(L.slots.ssd.at[0] + L.slots.ssd.screws[0][0] - max.x) < 0.03, `the screw of ${drive} is not at its end`);
+  }
+}
 { // The vents stand proud of the lid. At the same height the two flicker through each other.
   for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) { const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js'); const g = model('case', id); g.updateMatrixWorld(true); const { top, midX, midZ } = layout(PARTS[id]);
     const down = (x) => new THREE.Raycaster(new THREE.Vector3(x, top + 2, midZ), new THREE.Vector3(0, -1, 0)).intersectObject(g, true).find((h) => h.point.y < top + 0.2)?.point.y; const heights = Array.from({ length: 60 }, (_, i) => down(midX - 0.9 + i * 0.02)).filter(Boolean); assert(Math.max(...heights) - Math.min(...heights) > 0.005, `the vents of ${id} are level with its lid`); }

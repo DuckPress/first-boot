@@ -42,7 +42,7 @@ export function createStudio(renderer, reflections) {
       if (PARTS[id]?.type === 'card') g.children[0].rotation.x = -1.15; // the same goes for a small card: show what hangs under it
       if (PARTS[id]?.type === 'case') g.rotation.y = -1.35; // the front is what tells cases apart
       if (PARTS[id]?.type === 'hdd') g.children[0].rotation.x = 0.9;
-      g.traverse((o) => { if (o.name === 'lamp') o.material = new THREE.MeshBasicMaterial({ color: 0x59cfff }); });
+      g.traverse((o) => { if (o.name === 'lamp') { const { alphaMap, alphaTest } = o.material; o.material = new THREE.MeshBasicMaterial({ color: 0x59cfff, alphaMap, alphaTest }); } });
       frame(g, w, h); album.set(id, snap(scene, camera, w, h, PAPER));
       scene.remove(g); free(g);
     }
