@@ -90,6 +90,12 @@ export function createSound(prefs) {
       if (v.hollow > 8) { tone(f * 0.52, 120, { at: 0.008, loud: v.hollow * 0.0022 }); puff(f * 1.1, 90, { type: 'lowpass', at: 0.012, loud: v.hollow * 0.003 }); }
       if (long && v.rattle) for (let i = 0; i < 3; i++) puff(1700 + Math.random() * 1500, 9, { at: 0.012 + i * 0.013 + Math.random() * 0.006, loud: 0.13, q: 3 });
     },
+    // A few notes on a customer's PC. Plain sound hisses, better cards less and less, and a dead one only crackles.
+    notes({ state, rate }) {
+      const tune = [523, 659, 784, 659, 1047];
+      if (state === 'ok') { tune.forEach((f, i) => tone(f, 420, { at: i * 0.22, loud: 0.09, type: 'triangle' })); const h = { 90: 0.02, 100: 0.009, 112: 0.003 }[rate]; if (h) puff(4200, 1500, { type: 'highpass', loud: h, rise: 0.03 }); }
+      if (state === 'dead') for (let i = 0; i < 26; i++) { const at = i * 0.05 + Math.random() * 0.03; puff(900 + Math.random() * 3500, 12 + Math.random() * 25, { at, loud: 0.1 + Math.random() * 0.12, q: 2 }); if (i % 5 === 0) tone(tune[i / 5 | 0] * 0.5, 60, { at, loud: 0.04, type: 'square' }); }
+    },
     tap() { puff(2400, 14, { loud: 0.12, q: 2 }); },
     click() { puff(1300, 24, { loud: 0.4, q: 2 }); tone(140, 50, { loud: 0.12, to: 90 }); },
     beep(step = 0) { tone(880 + step * 70, 70, { type: 'square', loud: 0.05 }); },

@@ -174,14 +174,14 @@ function doTarget(t) {
   if (t.kind === 'slot') {
     ui.held = null;
     // Memory and fans usually go in several at a time, so pick up the next matching one, but never one that is known to be faulty.
-    if (held.id && !PARTS[held.id].rad) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && !R.isElses(i, job()) && !R.whyNowhere(pc, i.id)) || null;
+    if (held.id && !PARTS[held.id].rad && PARTS[held.id].type !== 'card') ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && !R.isElses(i, job()) && !R.whyNowhere(pc, i.id)) || null;
   }
   if (t.kind === 'pick') ui.held = { cable: t.slot };
   if (t.kind === 'route') { ui.held = null; if (t.i >= 0) toast(routeOf(pc, t.slot) === bestRoute(pc, t.slot) ? 'It slips out of sight, right behind its plug.' : 'It comes out on the wrong side, and has to cross everything.'); }
   if (t.kind === 'paste' || (t.kind === 'fill' && !R.canFill(pc))) ui.held = null;
   if (state.free) {
     state.items = []; // parts come from nowhere and go back there
-    if (t.kind === 'slot') { ui.dept = ''; if (held.id && !PARTS[held.id].rad && !R.whyNowhere(pc, held.id)) { ui.held = { ...held }; ui.dept = PARTS[held.id].type; } }
+    if (t.kind === 'slot') { ui.dept = ''; if (held.id && !PARTS[held.id].rad && PARTS[held.id].type !== 'card' && !R.whyNowhere(pc, held.id)) { ui.held = { ...held }; ui.dept = PARTS[held.id].type; } }
   } else if (out) say(`${PARTS[out.id].name} is in your stock.`);
   render();
   if (t.kind === 'slot') scene.slide(t.slot, false);
@@ -857,6 +857,7 @@ const ACTIONS = {
   sit() { ui.cl.open = true; render(); }, leave() { ui.cl.open = false; render(); },
   run(id) { Object.assign(ui.cl, { app: id, stage: id === 'sieve' && job().pc.found ? 'found' : 'idle', note: '' }); render(); },
   ad(i) { ui.cl.ads.splice(i, 1); render(); }, bait() { if (ui.cl.ads.length < 7) ui.cl.ads.push(Math.floor(Math.random() * ADVERTS.length)); SOUNDS.bad(); render(); },
+  link(id) { R.flipLink(job().pc, id); ui.cl.stage = 'idle'; SOUNDS.click(); render(); }, notes() { SOUNDS.notes(R.linkOf(job().pc, 'sound')); ui.cl.stage = 'rung'; render(); },
   snoop: () => toast('Best not. It is not your folder.'),
   sweep, skip() { ui.cl.skip = true; }, restore, keymat, listen: (id) => listen(PARTS[id].kb),
   kbtab(id) { ui.mat.tab = id; drawMat(); },

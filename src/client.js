@@ -1,5 +1,5 @@
 // The screen of the PC on the bench: starting up, the owner's own desktop, and the three programs you use on it.
-import { PARTS } from './parts.js';
+import { PARTS, GIVES } from './parts.js';
 import { DESKTOP, DESKTOPS, ADVERTS, dice } from './people.js';
 import { ICONS } from './icons.js';
 import { esc } from './apps.js';
@@ -13,7 +13,7 @@ export function deskOf(job) {
   const roll = dice(job.name); const files = [...DESKTOP].map((f) => [roll(), f]).sort((a, b) => a[0] - b[0]).slice(0, 3 + Math.floor(roll() * 7)).map(([, f]) => f);
   return { wall: WALLS[Math.floor(roll() * WALLS.length)], files };
 }
-const PROGRAMS = { sieve: 'Sieve', mark: 'FrameMark', system: 'About this PC', rescue: 'Bring back', tuner: 'Tuner' };
+const PROGRAMS = { sieve: 'Sieve', mark: 'FrameMark', links: 'Sound and internet', system: 'About this PC', rescue: 'Bring back', tuner: 'Tuner' };
 // Two of them come with the shop's gear, and only for the jobs that need it.
 const programsFor = (state, job) => Object.entries(PROGRAMS).filter(([id]) => (id === 'rescue' ? job.goals.files : id !== 'tuner' || R.canTune(state, job)));
 export const freshClient = () => ({ open: false, shows: 'dark', app: '', ads: [], picks: [], stage: 'idle', note: '' });
@@ -28,7 +28,7 @@ export function clientHtml({ state, job, cl, seconds, busy }) {
   if (cl.shows === 'logo') return `<div class="splash">${ICONS.flame}<b>Tealight</b><i></i></div>`;
   const { wall, files } = deskOf(job);
   return `<div class="cdesk" style="--a:${wall[0]};--b:${wall[1]}"><div class="cicons">${programsFor(state, job).map(([id, n]) => `<button data-act="run" data-id="${id}" data-key="run-${id}" ${busy ? 'disabled' : ''}>${ICONS[id]}<span>${n}</span></button>`).join('')}${files.map((f, i) => `<button class="file" data-act="snoop" data-id="${i}" data-key="file-${i}">${ICONS.folder}<span>${esc(f)}</span></button>`).join('')}</div>
-    ${cl.app ? `<section class="cwin ${cl.app}"><header><span>${ICONS[cl.app]}${PROGRAMS[cl.app]}</span><button data-act="run" data-id="" data-key="run-close" aria-label="Close ${PROGRAMS[cl.app]}" ${busy ? 'disabled' : ''}>✕</button></header>${{ sieve, mark, system, rescue, tuner }[cl.app]({ state, job, cl, seconds })}</section>` : ''}
+    ${cl.app ? `<section class="cwin ${cl.app}"><header><span>${ICONS[cl.app]}${PROGRAMS[cl.app]}</span><button data-act="run" data-id="" data-key="run-close" aria-label="Close ${PROGRAMS[cl.app]}" ${busy ? 'disabled' : ''}>✕</button></header>${{ sieve, mark, links, system, rescue, tuner }[cl.app]({ state, job, cl, seconds })}</section>` : ''}
     ${cl.ads.map((a, i) => `<section class="ad${a % ADVERTS.length} advert" style="left:${90 + ((i * 197) % 460)}px;top:${50 + ((i * 113) % 250)}px"><button class="shut" data-act="ad" data-id="${i}" data-key="ad-${i}" aria-label="Close this advert">✕</button><b>${ADVERTS[a % ADVERTS.length][0]}</b><p>${ADVERTS[a % ADVERTS.length][1]}</p><button data-act="bait" data-key="bait-${i}">${ADVERTS[a % ADVERTS.length][2]}</button></section>`).join('')}
     <footer class="cbar"><span>${ICONS.flame}Tealight</span><span>${job.type === 'flip' ? 'Somebody' : esc(job.name)}</span></footer></div>`;
 }
@@ -62,8 +62,27 @@ function tuner({ job }) {
   return `<div class="cbody mid tuner"><p>Every chip has a limit. None of them will tell you where.</p><div>${step(-1, 'Slower', '−', !n)}<b role="status">+${n}%</b>${step(1, 'Faster', '+', n >= R.TUNE_MOST)}</div>
     <p>${R.temperature(pc)} °C and ${Math.round(R.load(pc))} W when it works hard.</p><p class="soft">Starting up proves nothing. A long flight does.</p></div>`;
 }
+// Says what the PC itself can tell, and no more. A card that is not all the way in looks like no card at all.
+const FOUND = {
+  wifi: { ok: (l) => `Connected, at ${GIVES.wifi.say(l.rate)}.`, none: () => 'It finds no wireless in this PC.', lost: () => 'It finds no wireless in this PC.', dead: (l) => `It finds ${PARTS[l.id].name}, which does not answer.`, bare: () => 'One network, very far away. It comes and goes.', off: () => 'Off.' },
+  sound: { ok: (l) => (l.id ? `${PARTS[l.id].name}, at ${GIVES.sound.say(l.rate)}.` : `The board makes its own, at ${GIVES.sound.say(l.rate)}. There is some hiss.`), lost: () => 'The board plays, but nothing is plugged into it.', dead: (l) => `It finds ${PARTS[l.id].name}. What comes out is not music.`, bare: (l) => `${PARTS[l.id].name} plays. The room stays quiet.`, off: () => 'Off.' },
+  capture: { ok: (l) => `${PARTS[l.id].name} is ready, at ${GIVES.capture.say(l.rate)}.`, none: () => 'It finds nothing that can record.', lost: () => 'It finds nothing that can record.', dead: (l) => `It finds ${PARTS[l.id].name}, which does not answer.` },
+};
+// The notes as a line, for anybody who cannot hear them: frayed by hiss, and torn when the card is broken.
+function wave({ state, rate }) {
+  const fray = state === 'dead' ? 26 : state === 'ok' ? { 90: 5, 100: 2.5, 112: 1 }[rate] || 0 : 0; const roll = dice(state);
+  return `<svg viewBox="0 0 400 60" aria-hidden="true"><path d="M${Array.from({ length: 134 }, (_, i) => `${i * 3} ${(30 + Math.sin(i / 4) * 20 * (0.6 + 0.4 * Math.sin(i / 21)) + (roll() - 0.5) * fray * 2).toFixed(1)}`).join('L')}"/></svg>`;
+}
+function links({ job, cl }) {
+  const { pc } = job;
+  const row = (kind, more = '') => {
+    const l = R.linkOf(pc, kind); const { name } = GIVES[kind]; const heard = kind !== 'sound' || cl.stage === 'rung' || l.state === 'off';
+    return `<section><div><h3>${name}</h3>${kind === 'capture' ? '' : `<button role="switch" data-act="link" data-id="${kind}" data-key="link-${kind}" aria-checked="${l.state !== 'off'}" aria-label="${name}"></button>`}</div><p role="status">${heard ? FOUND[kind][l.state](l) : 'Nobody has played anything yet.'}</p>${more && l.state !== 'off' ? more : ''}</section>`;
+  };
+  return `<div class="cbody">${row('wifi')}${row('sound', `${cl.stage === 'rung' ? wave(R.linkOf(pc, 'sound')) : ''}<button class="main" data-act="notes" data-key="notes">Play a few notes</button>`)}${row('capture')}</div>`;
+}
 function system({ job }) {
   const { pc } = job; const list = [['Processor', 'cpu'], ['Graphics', 'gpu'], ['Motherboard', 'board'], ['Storage', 'ssd'], ['Cooler', 'cooler'], ['Power supply', 'psu']];
   const t = R.temperature(pc); const n = R.noise(pc);
-  return `<div class="cbody"><dl>${list.map(([w, s]) => `<dt>${w}</dt><dd>${PARTS[pc.parts[s]?.id]?.name || 'the processor draws it'}</dd>`).join('')}<dt>Memory</dt><dd>${R.ramGb(pc)} GB</dd></dl><div class="gauges"><div><small>Processor, working hard</small><b class="${t > 85 ? 'bad' : ''}">${t} °C</b><meter min="24" max="105" high="85" value="${t}"></meter></div><div><small>Noise, working hard</small><b>${n} dB</b><meter min="15" max="50" high="40" value="${n}"></meter></div></div></div>`;
+  return `<div class="cbody"><dl>${list.map(([w, s]) => `<dt>${w}</dt><dd>${PARTS[pc.parts[s]?.id]?.name || 'the processor draws it'}</dd>`).join('')}<dt>Memory</dt><dd>${R.ramGb(pc)} GB</dd>${R.CARD_SLOTS.filter((s) => pc.parts[s] && !pc.parts[s].crooked).map((s) => `<dt>Expansion card</dt><dd>${PARTS[pc.parts[s].id].name}</dd>`).join('')}</dl><div class="gauges"><div><small>Processor, working hard</small><b class="${t > 85 ? 'bad' : ''}">${t} °C</b><meter min="24" max="105" high="85" value="${t}"></meter></div><div><small>Noise, working hard</small><b>${n} dB</b><meter min="15" max="50" high="40" value="${n}"></meter></div></div></div>`;
 }

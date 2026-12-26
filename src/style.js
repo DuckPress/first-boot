@@ -87,6 +87,7 @@ export function styleScore(pc, { theme, wish }, allPlugged) {
     const list = seen[k].filter(Boolean);
     if (list.length) weight += (w * list.filter((p) => !t.body || good.includes(p.tones[0])).length) / list.length;
   }
+  if (t.body) for (const s of ['card1', 'card2']) if (part(pc, s) && !good.includes(part(pc, s).tones[0])) weight -= 1; // a card can only spoil it
   const all = Object.values(seen).flat().filter(Boolean).flatMap((p) => p.tones);
   // A theme without colours of its own wants variety instead.
   const colours = !t.body ? 40 * Math.min(1, new Set(all).size / 9) : Math.max(0, (40 * weight) / 22 - (t.accent.length && !t.accent.some((a) => all.includes(a)) ? 10 : 0));

@@ -63,6 +63,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
     }
   }
   if (job.goals.files) { assert.equal(R.startRescue(state, state.items.find((i) => i.keep === job.id)), ''); did('rescue'); state.time += R.RESCUE_TIME; }
+  for (const s of R.CARD_SLOTS) if (pc.parts[s]?.crooked) fit(s, take(s)[0].item);
   if (!pc.paste || pc.parts.cooler.at === 'low') { const [c] = take('cooler'); fit('cooler', c.item); }
   all('cable', 'cable');
   all('cable', 'untie');
@@ -77,6 +78,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   pc.virus = false; // the scan on the test screen
   const result = R.pressPower(pc);
   assert(result.ok, `${job.type}: ${result.text}`);
+  for (const kind of Object.keys(job.goals.cards || {})) if (R.linkOf(pc, kind).state === 'off') { did('look'); R.flipLink(pc, kind); }
   if (job.goals.files) assert.equal(R.restore(state, job), '');
   if (job.goals.same) { did('tune'); assert(R.setTune(pc, R.limitOf(pc) - 2), 'it will not run any faster'); }
   assert(R.measure(pc), 'the benchmark crashed');

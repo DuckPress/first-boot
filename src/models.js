@@ -398,6 +398,25 @@ function drawCard(g, p) {
   if (p.watts > 75) { box(g, 0.42, 0.14, 0.14, 0x0f1214, L * 0.62 + (p.water ? 0.5 : 0), -0.09, H - 0.02, PLASTIC); }
 }
 
+// A small card for a spare slot. Its parts hang down, as on every card in a tower, so the edge has to say what it is.
+function drawSmallCard(g, p) {
+  const L = mm({ wifi: 92, sound: 118, capture: 112 }[p.gives]); const H = mm(p.gives === 'wifi' ? 70 : 90); const c = p.color; const body = { rough: 0.42, metal: 0.25 };
+  box(g, 0.04, 0.2, 1.05, 0xc3cbd0, 0, 0, 0.5, METAL); box(g, L, 0.02, H, p.shell ? 0x14181b : c, L / 2 + 0.02, 0, H / 2, plain); box(g, 0.3, 0.02, 0.12, 0xc9a54a, 0.62, 0, -0.04, { ...SHINE, round: 0 });
+  if (p.shell) { box(g, L - 0.12, 0.12, H - 0.06, p.shell, L / 2 + 0.04, -0.08, H / 2 + 0.02, body); box(g, L * 0.55, 0.03, 0.012, c, L * 0.55, -0.08, H - 0.004, plain); for (let i = 0; i < 4; i++) box(g, 0.05, 0.012, H * 0.5, c, L * 0.4 + i * 0.1, -0.143, H / 2, plain); } else {
+    box(g, 0.32, 0.05, 0.32, 0x0f1214, L * 0.6, -0.035, H * 0.45, plain); for (let i = 0; i < 4; i++) box(g, 0.07, 0.06, 0.1, i % 2 ? 0xc9a54a : 0x23272b, L * 0.25 + i * 0.1, -0.04, H * 0.82, plain); disc(g, 0.05, 0.12, 0xcfd6da, L * 0.85, -0.07, H * 0.7, 12, SHINE).rotation.x = 0;
+  }
+  if (p.gives === 'sound') for (let i = 0; i < 3; i++) disc(g, 0.045, 0.1, [0x43d17c, 0x3f9bd8, 0xf08fb4][i], -0.05, -0.02, 0.25 + i * 0.2, 12, plain).rotation.set(0, 0, Math.PI / 2); // the sockets for the speakers
+  if (p.gives === 'capture') for (const z of [0.3, 0.62]) box(g, 0.08, 0.07, 0.2, 0x0b0d0e, -0.03, -0.02, z, METAL);
+  if (p.gives === 'wifi') for (const z of [0.3, 0.55]) disc(g, 0.04, 0.12, 0xc99a2e, -0.06, -0.02, z, 10, SHINE).rotation.set(0, 0, Math.PI / 2); // where the antenna goes
+}
+// What is plugged into the back of a card, outside the case: two rods for wireless, or the lead of the speakers. Returns the shapes, so they can be lit up.
+export function drawLead(g, gives) {
+  if (gives === 'wifi') return [0.3, 0.55].flatMap((z, i) => { const foot = disc(g, 0.055, 0.12, 0x15181b, -0.16, -0.02, z, 12, PLASTIC); foot.rotation.set(0, 0, Math.PI / 2); const rod = disc(g, 0.045, 0.95, 0x15181b, -0.24 - i * 0.03, 0.42, z, 12, PLASTIC); rod.rotation.set(0, 0, 0.06 + i * 0.07); return [foot, rod]; });
+  const plug = disc(g, 0.06, 0.2, 0x43d17c, -0.17, -0.02, 0.25, 12, PLASTIC); plug.rotation.set(0, 0, Math.PI / 2);
+  const path = new THREE.CatmullRomCurve3([V(-0.26, -0.02, 0.25), V(-0.42, -0.1, 0.24), V(-0.46, -0.5, 0.2), V(-0.4, -0.95, 0.1)]); const wire = finish(new THREE.Mesh(new THREE.TubeGeometry(path, 24, 0.028, 8), mat(0x15181b, PLASTIC)), 0x15181b, PLASTIC); g.add(wire);
+  return [plug, wire];
+}
+
 // ---------- The rest ----------
 
 const WIRES = [0xd8b12c, 0xb3261e, 0x1b1f23, 0xd9702b, 0x1b1f23, 0xd8b12c];
@@ -430,7 +449,7 @@ export const DRAW = {
     if (p.sink) { box(g, 0.85, 0.27, 0.05, 0x3a4046, 0, 0, 0.035, DARK); for (let i = 0; i < 5; i++) box(g, 0.83, 0.022, 0.05, 0x59636b, 0, -0.1 + i * 0.05, 0.075, { ...DARK, round: 0 }); return; }
     for (const x of [-0.25, 0.04]) box(g, 0.22, 0.19, 0.02, 0x0f1315, x, 0, 0.02, plain); box(g, 0.5, 0.16, 0.004, p.gb >= 1000 ? 0x2f6fb0 : 0xe9e4d8, -0.1, 0, 0.032, plain);
   },
-  gpu: drawCard, mouse: drawMouse, headset: drawHeadset,
+  gpu: drawCard, card: drawSmallCard, mouse: drawMouse, headset: drawHeadset,
   fan(g, p, id, slot) { const f = fan(g, 0.62, 0, 0, 0, { color: p.color, frame: p.frame, blades: p.blades, joined: p.ring, leds: p.leds }); if (slot === 'fan3') f.rotation.x = Math.PI / 2; else if (slot) f.rotation.y = -Math.PI / 2; },
   strip(g, p, id, slot, plan) {
     const s = new THREE.Group(); g.add(s); if (slot === 'strip2') s.rotation.z = Math.PI / 2; const L = Math.min(mm(p.length), Math.max(...plan.slots[slot || 'strip1'].size) - (slot === 'strip3' ? 0.1 : 0));
@@ -515,7 +534,7 @@ export function drawItem(g, id) { g.add(id === 'panel' ? model('panel', 'crate')
 const cardEnd = (pc) => { const p = PARTS[pc.parts.gpu?.id]; const { at, rot = [0, 0, 0] } = layoutOf(pc).slots.gpu; return p ? V(mm(p.length) * 0.62 + (p.water ? 0.5 : 0), -0.09, mm(p.high)).applyEuler(new THREE.Euler(...rot)).add(V(...at)) : V(0, 0, 0); };
 const cooler = (pc) => PARTS[pc.parts.cooler?.id];
 // What a power cable has to go round. A liquid cooler sprawls over the whole case, so only its pump, radiator and tank count.
-const IN_THE_WAY = ['board', 'psu', 'gpu', 'cooler', 'ram1', 'ram2', 'ssd', 'hub', 'fan1', 'fan2', 'fan3', 'strip1', 'strip2', 'strip3'];
+const IN_THE_WAY = ['board', 'psu', 'gpu', 'card1', 'card2', 'cooler', 'ram1', 'ram2', 'ssd', 'hub', 'fan1', 'fan2', 'fan3', 'strip1', 'strip2', 'strip3'];
 function obstacles(pc, L) {
   return IN_THE_WAY.filter((s) => pc.parts[s]).flatMap((s) => {
     const { id, at } = pc.parts[s]; const p = PARTS[id]; const place = L.slots[s]; const [x, y, z] = place.at;

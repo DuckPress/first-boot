@@ -111,12 +111,12 @@ for (const tab of ['size', 'case', 'mount', 'plate', 'switch', 'caps', 'colour',
 const filesBack = Array.from({ length: 80 }, (_, i) => i % 2 === 0);
 for (const type of R.JOB_TYPES) {
   for (const shows of ['dark', 'nosignal', 'post', 'nodisk', 'logo', 'desk']) {
-    for (const app of ['', 'sieve', 'mark', 'system', 'rescue', 'tuner']) {
+    for (const app of ['', 'sieve', 'mark', 'links', 'system', 'rescue', 'tuner']) {
       const state = { ...R.newGame(rng), xp: R.LEVELS.at(-1) }; state.fit.owned.push('tuner'); const job = R.makeJob(state, type, rng); if (type === 'rescue') job.pc.parts.ssd = { id: 'dash500', used: false, broken: false, screws: [true], files: filesBack.pop() };
       if (shows === 'desk' && !R.pressPower(job.pc).ok) continue;
       if (job.pc.virus) R.scanFiles(job.pc, rng);
       if (app === 'mark') job.pc.score = 3000;
-      for (const stage of ['idle', 'run', 'found', 'done']) look(clientHtml({ state, job, seconds: 2, busy: false, cl: { ...freshClient(), shows, app, stage, ads: [0, 1, 4], picks: [1] } }), `${type} ${shows} ${app}`);
+      for (const stage of ['idle', 'run', 'found', 'done', 'rung']) look(clientHtml({ state, job, seconds: 2, busy: false, cl: { ...freshClient(), shows, app, stage, ads: [0, 1, 4], picks: [1] } }), `${type} ${shows} ${app}`);
     }
   }
 }

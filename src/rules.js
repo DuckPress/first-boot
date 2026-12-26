@@ -1,5 +1,5 @@
 // The whole game as plain data and functions, with no page or 3D code, so test.js can play it in Node.
-import { PARTS, SIZES, sizeOf } from './parts.js';
+import { PARTS, SIZES, sizeOf, spareSlots, GIVES } from './parts.js';
 import * as KB from './keyboards.js';
 import { TREE } from './tree.js';
 import { HOLES, ROUTED, holesOf, routeOf, neatness, untie, runNeatly } from './cables.js';
@@ -22,6 +22,8 @@ export const SLOTS = {
   ram2:   { type: 'ram', screws: 0, needs: 'board', name: 'memory, right slot' },
   ssd:    { type: 'ssd', screws: 1, needs: 'board', name: 'storage' },
   gpu:    { type: 'gpu', screws: 1, needs: 'board', name: 'graphics card' },
+  card1:  { type: 'card', screws: 1, needs: 'board', name: 'expansion card' },
+  card2:  { type: 'card', screws: 1, needs: 'board', name: 'lower expansion card' },
   fan1:   { type: 'fan', screws: 1, needs: 'case', name: 'upper front fan' },
   fan2:   { type: 'fan', screws: 1, needs: 'case', name: 'lower front fan' },
   fan3:   { type: 'fan', screws: 1, needs: 'case', name: 'top fan' },
@@ -38,12 +40,15 @@ export const SLOTS = {
 export const SLOT_IDS = Object.keys(SLOTS);
 export const DESK_SLOTS = ['keyboard', 'mouse', 'headset'];
 export const FAN_SLOTS = ['fan1', 'fan2', 'fan3'];
+export const CARD_SLOTS = ['card1', 'card2'];
 export const CABLES = {
   main: { from: 'psu', to: 'board', name: 'main power cable' },
   cpu:  { from: 'psu', to: 'board', name: 'processor power cable' },
   gpu:  { from: 'psu', to: 'gpu', name: 'graphics power cable' },
   fan:  { from: 'cooler', to: 'board', name: 'cooler cable' },
   riser: { from: 'gpu', to: 'board', name: 'riser cable' }, // comes with a case that hangs the card somewhere else
+  // What hangs on the back of an expansion card: see `lead` below.
+  card1: { from: 'card1', to: 'card1', lead: true }, card2: { from: 'card2', to: 'card2', lead: true },
   // Water loops only. The third tube goes by way of the graphics card when that has a water block.
   tube1: { from: 'cooler', to: 'cooler', name: 'tube from the pump to the processor', tube: true },
   tube2: { from: 'cooler', to: 'cooler', name: 'tube to the radiator', tube: true },
@@ -74,9 +79,11 @@ export function emptyPc() {
   return { parts: {}, panel: { on: false, screws: [false, false] }, cables: {}, paste: false, dust: Array(DUST_SPOTS).fill(false), virus: false, on: false, verified: false, score: 0, tidy: false, glow: { color: 'Ice white', effect: 'rainbow', fault: '' }, coolant: { color: 'clear', level: 0, murky: false, tested: false } };
 }
 
+const LEADS = { wifi: 'antenna', sound: 'speakers' };
+export const cableName = (pc, c) => (CABLES[c].lead ? LEADS[part(pc, c).gives] : CABLES[c].name);
 export function neededCables(pc) {
   const loop = part(pc, 'cooler')?.loop; const wet = part(pc, 'gpu')?.water;
-  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
+  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].lead || LEADS[part(pc, c).gives]) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
 }
 export const looseLights = (pc) => ledSlots(pc).filter((s) => !pc.cables[ledKey(s)] && !whyNoPlug(pc, s));
 export const allPlugged = (pc) => neededCables(pc).every((c) => pc.cables[c]) && !looseLights(pc).length;
@@ -100,6 +107,8 @@ export function radiatorSpots(pc, p) {
 }
 
 export const rank = (p) => SIZES.indexOf(sizeOf(p));
+// Whether a graphics card hides this spare slot. In the slimmest cases it hangs somewhere else, but the boards for those have none.
+const covers = (card, board, slot) => card?.thick > spareSlots(board)[CARD_SLOTS.indexOf(slot)];
 // How thick a card may be before it meets the power supply under it.
 const thickest = (box, psu) => (psu && !psu.small && box.thickBig) || box.thick || Infinity;
 // Why this part cannot go in this slot, or '' when it can.
@@ -115,6 +124,12 @@ export function whyNotFit(pc, id, slot) {
   if ((slot === 'cpu' || slot === 'cooler') && chip?.socket === 'F3' && lid && !lid.wide) return `${lid.name} is too small to cover ${chip.name}.`;
   const card = slot === 'gpu' ? p : part(pc, 'gpu'); const psu = slot === 'psu' ? p : part(pc, 'psu');
   if ((slot === 'gpu' || slot === 'psu') && card?.thick > thickest(box, psu)) return `${card.name} is ${card.thick - thickest(box, psu)} mm too thick for ${box.name}${box.thickBig && psu && !psu.small ? ' over a standard power supply' : ''}.`;
+  if (p.type === 'card') {
+    if (!spareSlots(board).length) return `${board.name} has no spare slot for a card.`;
+    if (!spareSlots(board)[CARD_SLOTS.indexOf(slot)]) return `${board.name} has only one spare slot.`;
+    if (covers(card, board, slot)) return `${card.name} is so thick that it covers the slot.`;
+  }
+  if (slot === 'gpu') { const under = CARD_SLOTS.find((s) => pc.parts[s] && covers(p, board, s)); if (under) return `${p.name} is so thick that it needs the slot of ${part(pc, under).name}.`; }
   if (p.type === 'fan' && box.places?.length === 0) return `${box.name} is too slim for fans.`;
   if (p.type === 'fan' && box.places && !box.places.includes(slot)) return `${box.name} has no place for a ${SLOTS[slot].name}.`;
   if (slot === 'cpu' && p.socket !== board.socket) return `${p.name} needs socket ${p.socket}. ${board.name} has ${board.socket}.`;
@@ -139,15 +154,16 @@ export function whyNotFit(pc, id, slot) {
 // Why this part cannot go in any slot at all, or '' when there is one for it.
 export function whyNowhere(pc, id) {
   const why = SLOT_IDS.filter((s) => SLOTS[s].type === PARTS[id].type).map((s) => whyNotFit(pc, id, s));
-  return why.every(Boolean) ? why.at(-1) : '';
+  return why.every(Boolean) ? (PARTS[id].type === 'card' ? why[0] : why.at(-1)) : ''; // about cards, the first slot has more to say
 }
 
 // Would this part suit the PC if its current one came out first? Used by the shop filter.
 export function suits(pc, id) {
-  const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves' }[PARTS[id].type] || PARTS[id].type;
+  const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves', card: 'card1' }[PARTS[id].type] || PARTS[id].type;
   if (slot === 'strip1') return !pc.parts.board || !whyNoPlug({ ...pc, parts: { ...pc.parts, strip1: { id } } }, 'strip1');
   if (slot === 'fan1') return part(pc, 'case')?.places?.length !== 0; // a fan can always take the place of another, but the slimmest cases have none
   if (SLOTS[slot].needs && !pc.parts[SLOTS[slot].needs]) return true;
+  if (slot === 'card1') { const { card1, card2, ...rest } = pc.parts; return !whyNowhere({ ...pc, parts: rest }, id); }
   const { [slot]: _, ...parts } = pc.parts;
   if (!['case', 'board'].includes(slot)) return !whyNotFit({ ...pc, parts }, id, slot);
   // Everything else has to go back in around a new case or board.
@@ -211,12 +227,31 @@ export function boot(pc) {
   return { ok: true, light: 'ok', text: '' };
 }
 
+// ---------- Expansion cards ----------
+
+// How wireless, sound or video capture is doing on a PC that runs. `state` is one of:
+// ok, none (it cannot do this at all), off (on the desktop), lost (a card that is not all the way in, so nothing finds it), dead, or bare (nothing on its plug).
+// `rate` is 0 unless it works. With two cards of a kind, the better working one counts. A sound card takes over from the plain sound of the board.
+export function linkOf(pc, kind) {
+  const cards = CARD_SLOTS.filter((s) => part(pc, s)?.gives === kind).map((slot) => {
+    const p = pc.parts[slot]; const state = p.crooked ? 'lost' : p.broken ? 'dead' : LEADS[kind] && !pc.cables[slot] ? 'bare' : 'ok';
+    return { slot, id: p.id, state, rate: state === 'ok' ? PARTS[p.id].rate : 0 };
+  }).sort((a, b) => b.rate - a.rate);
+  const own = kind === 'wifi' ? part(pc, 'board')?.wifi || 0 : GIVES[kind].plain;
+  const best = cards.length && !(kind === 'wifi' && own > cards[0].rate) ? cards[0] : { slot: '', id: '', state: own ? 'ok' : 'none', rate: own };
+  return pc.off?.[kind] ? { ...best, state: 'off', rate: 0 } : best;
+}
+export const flipLink = (pc, kind) => { pc.off = { ...pc.off, [kind]: !pc.off?.[kind] }; };
+// The best a list of parts can do, when everything in it works.
+export const bestRate = (ids, kind) => Math.max(0, ...ids.map((id) => PARTS[id]).filter((p) => p.gives === kind).map((p) => p.rate));
+
 // How many things stop this PC from working, for ears and eyes trained to notice. Parts that simply do not suit each other do not count.
 export function faultCount(pc) {
   const { parts, coolant } = pc; const wet = part(pc, 'cooler')?.loop;
   const wrong = [
     ...['psu', 'board', 'cpu', 'cooler', 'ssd'].map((s) => !parts[s] || parts[s].broken), !canDraw(pc) || parts.gpu?.broken, !parts.ram1 && !parts.ram2, ...['ram1', 'ram2'].map((s) => parts[s]?.broken),
     ...neededCables(pc).map((c) => !pc.cables[c]), parts.cpu && parts.cooler && !pc.paste, parts.cooler?.at === 'low',
+    ...CARD_SLOTS.flatMap((s) => [parts[s]?.broken, parts[s]?.crooked]),
     wet && coolant.murky, wet && !coolant.murky && (coolant.level < FULL || parts.cooler.screws.includes(false)),
   ];
   return wrong.filter(Boolean).length;
@@ -277,7 +312,7 @@ function everything(pc, mode, held) {
       add('route', held.cable, -1, 'Let it hang loose');
       return list;
     }
-    for (const c of neededCables(pc)) if (!pc.cables[c]) add('cable', c, 0, `${CABLES[c].tube ? 'Push in' : 'Plug in'} the ${CABLES[c].name}`);
+    for (const c of neededCables(pc)) if (!pc.cables[c]) add('cable', c, 0, `${CABLES[c].tube ? 'Push in' : 'Plug in'} the ${cableName(pc, c)}`);
     for (const s of looseLights(pc)) add('cable', ledKey(s), 0, `Plug in the ${SLOTS[s].name}`);
     if (!list.length && neededCables(pc).length && !pc.tidy) {
       for (const c of ROUTED) if (pc.cables[c]) add('pick', c, 0, `Move the ${CABLES[c].name}`);
@@ -303,7 +338,7 @@ export function whyNotTouch(pc, mode, slot) {
 // `keep` is a part that has to go back to its owner. `from` came out of a customer's PC, and is yours once that PC has gone home.
 export const ownerOf = (item) => item.keep || item.from;
 export const isElses = (item, job) => !!ownerOf(item) && ownerOf(item) !== job.id;
-const loose = ({ screws, at, ...item }) => item; // a part once it is out of its PC
+const loose = ({ screws, at, crooked, ...item }) => item; // a part once it is out of its PC
 const isDecor = (slot) => DESK_SLOTS.includes(slot) || slot === 'sleeves' || slot === 'hub' || !!slot?.startsWith('strip') || !!slot?.startsWith('led-');
 const dryLoop = (pc) => Object.assign(pc.coolant, { level: 0, murky: false, tested: false });
 
@@ -441,14 +476,14 @@ export const partPrice = (state, id) => Math.round(PARTS[id].price * (owns(state
 export const deliveryPrice = (state, speed) => (!owns(state, 'trade') ? DELIVERY[speed].price : speed === 'slow' ? 0 : DELIVERY[speed].price / 2);
 
 export function newGame(rng = Math.random, relaxed = false) {
-  const state = { v: 2, relaxed, day: 1, time: OPEN, cash: 300, xp: 0, ratings: [], regulars: {}, notes: [], inbox: [], jobs: [], market: [], items: [], orders: [], boxes: [], later: [], tools: [], fit: newFit(), display: [], bench: null, nextId: 1, today: { cash: 300, done: 0 }, ...newName() };
+  const state = { v: 2, relaxed, day: 1, time: OPEN, cash: 300, xp: 0, ratings: [], regulars: {}, notes: [], inbox: [], jobs: [], market: [], items: [], orders: [], boxes: [], later: [], recent: [], tools: [], fit: newFit(), display: [], bench: null, nextId: 1, today: { cash: 300, done: 0 }, ...newName() };
   firstMail(state, rng);
   planCallers(state, rng);
   return state;
 }
 // Two small jobs to begin with, and more as the day goes on.
 function firstMail(state, rng) {
-  for (const type of ['virus', 'dust']) state.inbox.push(makeJob(state, type, rng));
+  for (const type of ['virus', 'dust']) { state.inbox.push(makeJob(state, type, rng)); cameIn(state, state.inbox.at(-1)); }
   planMail(state, rng, ['ram']);
 }
 
@@ -458,6 +493,7 @@ function dropUnknown(state) {
   for (const list of ['inbox', 'jobs', 'market']) state[list] = state[list].filter(whole);
   for (const list of ['callers', 'later']) state[list] = (state[list] || []).filter((c) => whole(c.job));
   state.items = state.items.filter((i) => PARTS[i.id]);
+  state.recent ??= [];
   // Shops saved before parts came in boxes have one plain list on order, and nothing that says where an old part came from.
   if (typeof state.orders[0] === 'string') state.orders = [state.orders];
   state.orders = state.orders.map((ids) => ids.filter((id) => PARTS[id])).filter((ids) => ids.length);
@@ -556,7 +592,7 @@ export function fromFile(text, rng = Math.random) {
     if (text.length > 3e6) return null;
     const { firstBoot, shop } = JSON.parse(text);
     if (firstBoot !== 1 || shop?.v !== 2 || !plain(shop)) return null;
-    const model = newGame(rng); shop.boxes ??= []; shop.later ??= []; // files from before parts came in boxes, and mail at any time
+    const model = newGame(rng); shop.boxes ??= []; shop.later ??= []; shop.recent ??= []; // files from before parts came in boxes, mail at any time, and jobs that take turns
     for (const key of Object.keys(model)) if (!['bench', 'event', 'school', 'contract'].includes(key) && kind(shop[key]) !== kind(model[key])) return null;
     const state = upgradeSave(shop, rng);
     const shaped = (list, shape) => list.every((x) => Object.entries(shape).every(([key, type]) => typeof x?.[key] === type));
@@ -618,10 +654,21 @@ function planDay(state, rng) {
   if (id === 'cut') { const from = OPEN + 120 + Math.floor(rng() * 180); Object.assign(state.event, { from, to: from + 75 + Math.floor(rng() * 45) }); }
 }
 // Special days bring their own kind of trouble, most of the time.
-function likely(state, open, rng) {
+// `at` is when the job comes in. A type that comes just before or after that moment has to wait, except on special days.
+function likely(state, open, rng, at = 0) {
   const types = (DAYS[state.event?.id]?.types || []).filter((t) => open.includes(t));
-  return types.length && rng() < 0.7 ? pick(types, rng) : pick(open, rng);
+  if (types.length && rng() < 0.7) return pick(types, rng);
+  const soon = tooSoon(state, at, Math.min(APART, Math.floor((new Set(open).size - 1) / 2)));
+  return pick(open.filter((t) => !soon.includes(t)), rng);
 }
+const APART = 3; // how many others come in before a type of job returns, once there are enough types
+// The types on both sides of a moment today: what came in last, then everybody still expected.
+function tooSoon(state, at, n) {
+  const list = [...state.recent.map((type) => ({ at: 0, type })), ...[...state.callers, ...state.later].filter((c) => !c.came).map((c) => ({ at: c.at, type: c.job.type }))].sort((a, b) => a.at - b.at);
+  const i = list.filter((x) => x.at <= at).length;
+  return list.slice(Math.max(0, i - n), i + n).map((x) => x.type);
+}
+const cameIn = (state, job) => { state.recent = [...state.recent, job.type].slice(-APART); };
 export const powerOut = (state) => state.event?.id === 'cut' && state.time >= state.event.from && state.time < state.event.to;
 // Five small jobs from one customer, and a bonus when all of them are back in time.
 function schoolJobs(state, rng) {
@@ -688,7 +735,7 @@ function planCallers(state, rng) {
   state.callers = [];
   for (let i = 0; i < count; i++) {
     const at = Math.round((state.day <= 2 ? OPEN + 60 : OPEN + 30) + ((i + rng()) * (state.day <= 2 ? 150 : 390)) / count);
-    state.callers.push({ at, came: false, job: makeJob(state, likely(state, open, rng), rng, !state.relaxed && at < OPEN + 90, true) });
+    state.callers.push({ at, came: false, job: makeJob(state, likely(state, open, rng, at), rng, !state.relaxed && at < OPEN + 90, true) });
   }
   const ready = state.finale > 0 || (rankOf(state) === RANKS.length - 1 && level >= FINALE_LEVEL);
   if (ready && state.finale < FINALE.length && ![...state.jobs, ...state.pickups].some((j) => j.finale)) {
@@ -715,12 +762,12 @@ const FULL_BOX = 8;
 const waitingMail = (state) => state.inbox.filter((j) => !j.contract && !j.school).length;
 function planMail(state, rng, first = []) {
   const level = levelOf(state); const open = openJobs(state); const count = 3 + (rng() < 0.5 ? 1 : 0) + (level >= 4 ? 1 : 0); const from = OPEN + 40; const span = CLOSE - 150 - from; state.later = [];
-  for (let i = 0; i < count; i++) { const at = Math.round(from + ((i + rng()) * span) / count); state.later.push({ at, job: makeJob(state, first[i] || likely(state, open, rng), rng, !state.relaxed && at < OPEN + 60) }); }
+  for (let i = 0; i < count; i++) { const at = Math.round(from + ((i + rng()) * span) / count); state.later.push({ at, job: makeJob(state, first[i] || likely(state, open, rng, at), rng, !state.relaxed && at < OPEN + 60) }); }
 }
 // Brings whatever is due, and says what it was. A full mailbox takes no more, and overnight one place is kept for a job that needs no parts.
 export function bringMail(state, all = false) {
   const come = [];
-  while (state.later.length && (all || state.later[0].at <= state.time)) { const { job } = state.later.shift(); if (waitingMail(state) < FULL_BOX - (all ? 1 : 0)) { state.inbox.push(job); come.push(job); } }
+  while (state.later.length && (all || state.later[0].at <= state.time)) { const { job } = state.later.shift(); if (waitingMail(state) < FULL_BOX - (all ? 1 : 0)) { state.inbox.push(job); come.push(job); cameIn(state, job); } }
   return come;
 }
 export function atCounter(state) {
@@ -734,7 +781,7 @@ export function atCounter(state) {
   if (first?.came) return { ...news, caller: first };
   const pickup = pickups.find((p) => p.came) || pickups.find((p) => p.at <= time);
   if (pickup) { news.came = !pickup.came; pickup.came = true; return { ...news, pickup }; }
-  if (first && first.at <= time) { first.came = true; first.until = time + patience(state); return { ...news, came: true, caller: first }; }
+  if (first && first.at <= time) { first.came = true; cameIn(state, first.job); first.until = time + patience(state); return { ...news, came: true, caller: first }; }
   return news;
 }
 export function takeCaller(state) {
@@ -1071,9 +1118,9 @@ export function endDay(state, rng = Math.random) {
   const open = openJobs(state);
   // Newer job types are listed more than once, so a growing shop sees fewer chores and more of what its gear is for.
   const pool = [...open, ...open.filter((t) => JOBS[t].level >= 2), ...open.filter((t) => JOBS[t].level >= 3), ...open.filter((t) => JOBS[t].gear), ...open.filter((t) => JOBS[t].mail), ...open.filter((t) => JOBS[t].mail)]; // some only ever come by mail
-  const add = (type, canRush) => { state.inbox.push(makeJob(state, type, rng, canRush)); news.mail += 1; };
+  const add = (type, canRush) => { const job = makeJob(state, type, rng, canRush); state.inbox.push(job); cameIn(state, job); news.mail += 1; };
   // One job a day needs no parts, so an empty till can never end the game.
-  if (!state.inbox.some((j) => j.type === 'virus' || j.type === 'dust')) add(pick(['virus', 'dust'], rng), false);
+  if (!state.inbox.some((j) => j.type === 'virus' || j.type === 'dust')) add(pick(['virus', 'dust'].filter((t) => t !== state.recent.at(-1)), rng), false);
   const more = owns(state, 'word') ? 1 : 0;
   const wanted = Math.floor(rng() * 2) + (level >= 4 ? 1 : 0) + more;
   for (let n = 0; n < wanted && state.inbox.filter((j) => !j.contract).length < 7 + more; n++) add(likely(state, pool, rng), !state.relaxed);

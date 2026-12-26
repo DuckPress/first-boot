@@ -5,6 +5,16 @@ import * as KB from './keyboards.js';
 // Boards and cases come in three sizes, and the ones without a `size` are ATX. `small` power supplies are for the smallest cases.
 export const SIZES = ['ITX', 'mATX', 'ATX'];
 export const sizeOf = (p) => p.size || 'ATX';
+// Where the spare card slots of a board are, in millimetres below the graphics card. A card thicker than that covers them.
+export const SPARE = { ATX: [61, 102], mATX: [40], ITX: [] };
+export const spareSlots = (board) => SPARE[sizeOf(board)];
+// What an expansion card can bring. `rate` says how well it does that, and `plain` is what every PC manages without one.
+// A board with `wifi` has wireless built in, at that rate, and those are all the ITX ones and the dearest of the rest.
+export const GIVES = {
+  wifi: { name: 'Wireless', plain: 0, say: (n) => `${n.toLocaleString('en-US')} Mbit/s` },
+  sound: { name: 'Sound', plain: 90, say: (n) => `${n} dB clean` },
+  capture: { name: 'Video capture', plain: 0, say: (n) => `${n}p` },
+};
 // Processors: `cores` do heavy work, `speed` is what games feel, and one with `graphics` can draw a picture by itself.
 // The Sketch ones only just can, which is enough for a desktop. The G ones are fit for a light game: see APU in jobs.js.
 // Socket F3 is for workstations. Its chips are so large that only a `wide` cooler covers them.
@@ -41,21 +51,21 @@ export const PARTS = {
   slatepro: { type: 'board', name: 'Slate Pro E1', price: 140, level: 3, socket: 'E1', ram: 'DDR4', fans: 3, rgb: 1, argb: 1, tones: ['grey', 'brown', 'black'], about: 'tough board' },
   flint:    { type: 'board', name: 'Flint V2', price: 125, level: 3, socket: 'V2', ram: 'DDR5', fans: 1, rgb: 1, argb: 1, tones: ['black', 'grey', 'cyan'], about: 'everyday board' },
   basalt:   { type: 'board', name: 'Basalt V2', price: 160, level: 3, socket: 'V2', ram: 'DDR5', fans: 2, rgb: 0, argb: 2, leds: 12, tones: ['white', 'silver', 'wood'], about: 'studio board' },
-  basaltpro:{ type: 'board', name: 'Basalt Pro V2', price: 245, level: 6, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 3, leds: 20, tones: ['black', 'silver'], about: 'flagship board' },
-  veil:     { type: 'board', name: 'Veil V2', price: 220, level: 7, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, tones: ['white', 'silver'], about: 'clean-front board' },
-  anvil:    { type: 'board', name: 'Anvil V2', price: 330, level: 9, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, leds: 8, tones: ['black', 'brass'], about: 'overclocking board' },
-  anvilmax: { type: 'board', name: 'Anvil Max V2', price: 480, level: 10, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 3, leds: 8, tones: ['black', 'brass'], about: 'board for showing off', art: 'anvil' },
+  basaltpro:{ type: 'board', name: 'Basalt Pro V2', price: 245, level: 6, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 3, wifi: 1200, leds: 20, tones: ['black', 'silver'], about: 'flagship board' },
+  veil:     { type: 'board', name: 'Veil V2', price: 220, level: 7, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, wifi: 1200, tones: ['white', 'silver'], about: 'clean-front board' },
+  anvil:    { type: 'board', name: 'Anvil V2', price: 330, level: 9, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, wifi: 2400, leds: 8, tones: ['black', 'brass'], about: 'overclocking board' },
+  anvilmax: { type: 'board', name: 'Anvil Max V2', price: 480, level: 10, socket: 'V2', ram: 'DDR5', fans: 3, rgb: 0, argb: 3, wifi: 2400, leds: 8, tones: ['black', 'brass'], about: 'board for showing off', art: 'anvil' },
   flintm:   { type: 'board', name: 'Flint M V2', price: 110, level: 3, socket: 'V2', ram: 'DDR5', size: 'mATX', fans: 2, rgb: 1, argb: 1, tones: ['black', 'grey', 'cyan'], about: 'everyday board', art: 'flint' },
   basaltm:  { type: 'board', name: 'Basalt M V2', price: 150, level: 5, socket: 'V2', ram: 'DDR5', size: 'mATX', fans: 3, rgb: 0, argb: 2, leds: 12, tones: ['white', 'silver', 'wood'], about: 'studio board', art: 'basalt' },
-  slatei:   { type: 'board', name: 'Slate I E1', price: 125, level: 3, socket: 'E1', ram: 'DDR4', size: 'ITX', fans: 1, rgb: 0, argb: 1, tones: ['black', 'grey'], about: 'tiny budget board', art: 'slate' },
-  flinti:   { type: 'board', name: 'Flint I V2', price: 180, level: 5, socket: 'V2', ram: 'DDR5', size: 'ITX', fans: 1, rgb: 0, argb: 1, tones: ['black', 'grey', 'cyan'], about: 'tiny everyday board', art: 'flint' },
-  veili:    { type: 'board', name: 'Veil I V2', price: 290, level: 8, socket: 'V2', ram: 'DDR5', size: 'ITX', fans: 1, rgb: 0, argb: 2, tones: ['white', 'silver'], about: 'tiny clean-front board', art: 'veil' },
+  slatei:   { type: 'board', name: 'Slate I E1', price: 125, level: 3, socket: 'E1', ram: 'DDR4', size: 'ITX', fans: 1, rgb: 0, argb: 1, wifi: 600, tones: ['black', 'grey'], about: 'tiny budget board', art: 'slate' },
+  flinti:   { type: 'board', name: 'Flint I V2', price: 180, level: 5, socket: 'V2', ram: 'DDR5', size: 'ITX', fans: 1, rgb: 0, argb: 1, wifi: 1200, tones: ['black', 'grey', 'cyan'], about: 'tiny everyday board', art: 'flint' },
+  veili:    { type: 'board', name: 'Veil I V2', price: 290, level: 8, socket: 'V2', ram: 'DDR5', size: 'ITX', fans: 1, rgb: 0, argb: 2, wifi: 2400, tones: ['white', 'silver'], about: 'tiny clean-front board', art: 'veil' },
   perchm:   { type: 'board', name: 'Perch M K1', price: 95, level: 2, socket: 'K1', ram: 'DDR5', size: 'mATX', fans: 2, rgb: 1, argb: 1, tones: ['black', 'grey'], about: 'sensible board', art: 'slate' },
   perch:    { type: 'board', name: 'Perch K1', price: 150, level: 4, socket: 'K1', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, tones: ['black', 'grey', 'cyan'], about: 'all-round board', art: 'flint' },
-  perchw:   { type: 'board', name: 'Perch White K1', price: 215, level: 6, socket: 'K1', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, tones: ['white', 'silver'], about: 'clean-front board', art: 'veil' },
-  perchi:   { type: 'board', name: 'Perch I K1', price: 205, level: 6, socket: 'K1', ram: 'DDR5', size: 'ITX', fans: 1, rgb: 0, argb: 1, tones: ['black', 'grey'], about: 'tiny all-round board', art: 'slate' },
+  perchw:   { type: 'board', name: 'Perch White K1', price: 215, level: 6, socket: 'K1', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, wifi: 1200, tones: ['white', 'silver'], about: 'clean-front board', art: 'veil' },
+  perchi:   { type: 'board', name: 'Perch I K1', price: 205, level: 6, socket: 'K1', ram: 'DDR5', size: 'ITX', fans: 1, rgb: 0, argb: 1, wifi: 1200, tones: ['black', 'grey'], about: 'tiny all-round board', art: 'slate' },
   bastion:  { type: 'board', name: 'Bastion F3', price: 420, level: 7, socket: 'F3', ram: 'DDR5', fans: 3, rgb: 0, argb: 2, tones: ['grey', 'brown', 'black'], about: 'workstation board', art: 'slatepro' },
-  bastionmax: { type: 'board', name: 'Bastion Max F3', price: 760, level: 10, socket: 'F3', ram: 'DDR5', fans: 3, rgb: 0, argb: 3, leds: 20, tones: ['black', 'silver'], about: 'workstation flagship', art: 'basaltpro' },
+  bastionmax: { type: 'board', name: 'Bastion Max F3', price: 760, level: 10, socket: 'F3', ram: 'DDR5', fans: 3, rgb: 0, argb: 3, wifi: 2400, leds: 20, tones: ['black', 'silver'], about: 'workstation flagship', art: 'basaltpro' },
 
   swift8:   { type: 'ram', name: 'Swift 8 GB', price: 30, level: 1, ram: 'DDR4', gb: 8, tall: 31, bare: true, color: 0x2a6b45, tones: ['green'] },
   swift16:  { type: 'ram', name: 'Swift 16 GB', price: 55, level: 1, ram: 'DDR4', gb: 16, tall: 35, color: 0x23272b, tones: ['black'] },
@@ -90,6 +100,17 @@ export const PARTS = {
   yak16:    { type: 'gpu', name: 'Yak 16', price: 690, level: 6, speed: 118, watts: 140, length: 241, high: 111, thick: 38, noise: 30, shape: 'blower', vram: 16, color: 0x8fa396, tones: ['black', 'green'] },
   yak24:    { type: 'gpu', name: 'Yak 24', price: 1250, level: 7, speed: 160, watts: 230, length: 267, high: 111, thick: 39, noise: 32, shape: 'blower', vram: 24, color: 0x8fa396, tones: ['black', 'green'] },
   yak48:    { type: 'gpu', name: 'Yak 48', price: 2900, level: 9, speed: 205, watts: 300, length: 280, high: 111, thick: 39, noise: 34, shape: 'blower', vram: 48, color: 0xc99a2e, tones: ['black', 'brass'] },
+
+  // Cards for the spare slots. Wireless ones have an antenna to connect, and sound cards the speakers.
+  pigeon:   { type: 'card', name: 'Pigeon', price: 25, level: 2, gives: 'wifi', rate: 300, color: 0x2a6b45, tones: ['green', 'black'] },
+  pigeonw:  { type: 'card', name: 'Pigeon White', price: 60, level: 5, gives: 'wifi', rate: 1200, shell: 0xeef0f0, color: 0xb9c0c3, tones: ['white', 'silver'] },
+  pigeonx:  { type: 'card', name: 'Pigeon Express', price: 80, level: 6, gives: 'wifi', rate: 2400, shell: 0x23272b, color: 0xc2282d, tones: ['black', 'red'] },
+  nightjar: { type: 'card', name: 'Nightjar', price: 40, level: 3, gives: 'sound', rate: 100, color: 0x1f5f8c, tones: ['blue', 'black'] },
+  nightjarc: { type: 'card', name: 'Nightjar Concert', price: 95, level: 5, gives: 'sound', rate: 112, shell: 0x23272b, color: 0xe2683c, tones: ['black', 'orange'] },
+  nightjars: { type: 'card', name: 'Nightjar Studio', price: 230, level: 8, gives: 'sound', rate: 124, shell: 0x2b2d30, color: 0xc99a2e, tones: ['black', 'brass'] },
+  jamjar:   { type: 'card', name: 'Jam Jar', price: 140, level: 7, gives: 'capture', rate: 1080, shell: 0x3a4249, color: 0xb3261e, tones: ['grey', 'red'] },
+  jamjarx:  { type: 'card', name: 'Jam Jar Extra', price: 310, level: 9, gives: 'capture', rate: 2160, shell: 0x1b1f23, color: 0x6a4bd6, tones: ['black', 'violet'] },
+
   brick450: { type: 'psu', name: 'Brick 450', price: 45, level: 1, watts: 450, noise: 28, grade: 'bare' },
   brick550: { type: 'psu', name: 'Brick 550', price: 60, level: 1, watts: 550, noise: 28, grade: 'bare' },
   brick650: { type: 'psu', name: 'Brick 650', price: 80, level: 2, watts: 650, noise: 27, grade: 'black' },
@@ -208,7 +229,7 @@ export const PARTS = {
   cathedral: { type: 'headset', name: 'Cathedral', price: 390, level: 8, grams: 370, open: true, color: 0xb9c0c3, tones: ['silver', 'black'] },
 };
 
-export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', gpu: 'Graphics cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones' };
+export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', gpu: 'Graphics cards', card: 'Expansion cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones' };
 
 const tb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
 const colours = (p) => (p.tones ? `, ${p.tones.join(' and ')}` : '');
@@ -216,9 +237,10 @@ const lights = (p) => (p.leds ? ', lit' : '');
 export function specs(p) {
   switch (p.type) {
     case 'cpu': return `Socket ${p.socket}, speed ${p.speed}, ${p.cores} cores, ${p.watts} W${p.about ? `, ${p.about}` : ''}`;
-    case 'board': return `${sizeOf(p)}, socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
+    case 'board': return `${sizeOf(p)}, socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, ${['no spare card slot', 'one spare card slot', 'two spare card slots'][spareSlots(p).length]}${p.wifi ? ', wireless built in' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
     case 'ram': return `${p.ram}, one stick, ${p.tall} mm tall${colours(p)}${lights(p)}`;
     case 'gpu': return `${p.vram ? `For workstations, ${p.vram} GB of memory, speed` : 'Speed'} ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : ''}`;
+    case 'card': return `${GIVES[p.gives].name}, ${GIVES[p.gives].say(p.rate)}${{ wifi: ', with an antenna', sound: ', takes over the speakers', capture: ', records what is on the screen' }[p.gives]}${colours(p)}`;
     case 'psu': return `${p.small ? 'Small, ' : ''}${p.watts} W, ${p.noise} dB, ${{ bare: 'loose coloured wires', black: 'black cables', white: 'white', best: 'socket panel' }[p.grade]}`;
     case 'cooler': return `${p.rad ? `${p.rad} mm radiator` : `${p.height} mm tall`}, ${p.resist < 0.24 ? 'best' : p.resist < 0.32 ? 'strong' : 'basic'} cooling, ${p.noise ? `${p.noise} dB` : 'silent'}${p.wide ? ', covers the largest chips' : ''}${colours(p)}${lights(p)}`;
     case 'ssd': return `${tb(p.gb)}${p.sink ? ', with heatsink' : ''}`;

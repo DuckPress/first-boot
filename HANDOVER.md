@@ -4,8 +4,8 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 
 ## Where to begin
 
-- **State:** everything described here is built, passes its tests, and was published on 26 December 2026 (`e93325c`). No work is half done.
-- **Next:** nothing is promised. The user is playing the new version, so expect a list of notes from that first. After that comes stage 2 under "Next goals", when they ask for it.
+- **State:** everything described here is built and passes its tests. The published version is `e93325c`, from 26 December 2026. The expansion cards came after it, on the branch `expansion-cards`, for the user to play first. They are not published.
+- **Next:** the user's notes on the expansion cards. After that the second drive, and then the small screen, as agreed under "Next goals".
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
 
@@ -102,6 +102,9 @@ Browser testing tips:
 - `setPc()` and `setRoom()` in `scene.js` do nothing when they are asked for what is already there. At the desk only about six pictures a second are drawn.
 - Free build stays shut until the ending has been seen once. `prefs.finished` remembers that, so it survives a new shop.
 - Sunbeams are worked out in `effects.js` from the sun's shadow map, in high quality only, and skipped at night and in rain.
+- Expansion cards sit in `card1` and `card2`. `SPARE` in `parts.js` says how far each spare slot is below the graphics card, and a card thicker than that covers it. ATX boards have two, mATX one, ITX none.
+- `linkOf(pc, kind)` says how wireless, sound or capture is doing (`ok`, `none`, `off`, `lost`, `dead`, `bare`), and at what rate. The checklist, the customer's desktop and the robot all ask it. None of these faults stops a PC from starting, so `boot()` knows nothing of them. Every board has plain sound, and some have `wifi` built in.
+- `likely()` keeps a type of job away until three others have come in, looking at both sides of the moment it is due. `state.recent` remembers the last three. Special days, school PCs and the one free job a day do not follow it.
 - Things for the desk are parts like any other, in the slots of `DESK_SLOTS`, which need no PC. The `desk` and `keys` jobs have no PC at all, so never assume that a job has a case, a processor or a board.
 - A keyboard is a `kb` object of choices. `voice(kb)` turns it into numbers, and `sound.key()` plays them, so the ticket, the words and the sound always agree. `state.desk` is the shop's own keyboard, heard whenever something is typed.
 - Sockets are E1, V2, K1 and F3 (workstations, which need a `wide` cooler). A processor with `graphics` runs without a card: ask `canDraw(pc)`, never `pc.parts.gpu`.
@@ -147,7 +150,7 @@ Browser testing tips:
 
 ## Where things stand
 
-All of this is built and passes its tests: 172 parts in three sizes and four sockets, 30 kinds of job, 25 achievements, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
+All of this is built and passes its tests: 180 parts in three sizes and four sockets, 35 kinds of job, 25 achievements, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
 
 **Added on 25 December 2026, in this order:**
 
@@ -173,6 +176,12 @@ All of this is built and passes its tests: 172 parts in three sizes and four soc
 4. Firefox: slow graphics chips get normal quality, decided on the title screen
 5. An unplugged cooler no longer reads like missing thermal paste
 
+**Added on 26 December 2026, on the branch `expansion-cards`,** because the user finds the jobs samey:
+
+1. Eight expansion cards: Pigeon (wireless), Nightjar (sound) and Jam Jar (video capture)
+2. Five jobs: `nocable`, `complaint`, `hifi`, `stream` and `broadcast`. In `complaint` the PC starts normally, and the fault is found on its desktop, under Sound and internet
+3. No type of job comes back at once. Pacing hardly changed: the ending comes after about 4.4 hours for an average player
+
 **Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.6 for an average one and 7.3 for a new one. An average player does 4.9 jobs a day in the first five days, and has nothing to do for 16% of them. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
 
 **Never checked:**
@@ -184,6 +193,7 @@ All of this is built and passes its tests: 172 parts in three sizes and four soc
 - Opening `index.html` by double-clicking it
 - A real download of a photo or a shop file
 - In a browser: the heatwave, storm, sale and school days, and the "cores" and "make it smaller" jobs. Their rules are tested
+- How the test notes sound with each sound card, and how the crackle of a dead one does. Nobody has listened to them
 - Names. Quick searches found nothing for most new ones, but these were never searched: Tangerine, Clatter, Murmur, Quickstep, Biscuit, Rook, Harpsichord, Wren, Tortoise, Herald, Switchboard, Cathedral, Speed Bump, Slippers, Blush, Tundra. Nothing has had a real trademark check
 
 **From the user's play test, 26 December 2026.** Agreed in four stages. All four are built. Claude played days 1 and 2 with a real mouse in the browser pane, before the last two were built:
@@ -197,11 +207,12 @@ All of this is built and passes its tests: 172 parts in three sizes and four soc
 
 Agreed with the user, to be built in stages they can play one by one. Stage 1 (sizes) is done. The research is in `reports/Small PC builds and water loops.md`; Reddit could not be read for it.
 
-**Stage 2, new kinds of parts. This comes next.**
-- Expansion cards: wireless, sound and video capture. ITX boards have no slot to spare, which gives large boards a reason to exist. A thick graphics card covers the slot under it
-- A second drive: large and cheap, with its own bay and cable
-- A small screen inside the case, showing the temperature or a picture
-- Start in `SLOTS` (`rules.js`) and `layout.js`, then `models.js`. Each needs a job that asks for it, and moves for the robot
+**Stage 2, new kinds of parts.** Agreed with the user on 26 December 2026, to be played one at a time:
+1. Expansion cards. Built, see above
+2. A second drive: large and cheap, with its own bay and cable. More varied storage comes with it, because the drives now differ only in size
+3. A small screen inside the case, showing the temperature or a picture. New cases, fans, light strips and power supplies come with it. Parts for work need a real trade-off, but for these looks are reason enough
+
+Start in `SLOTS` (`rules.js`) and `layout.js`, then `models.js`. Each needs a job that asks for it, and moves for the robot
 
 **Stage 3, water loops from separate parts**
 - Pump, tank, radiators, blocks, fittings and tube, chosen and joined by the player

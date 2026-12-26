@@ -32,7 +32,7 @@ for (const [l, xp] of R.LEVELS.entries()) {
       if (job.type === type) same++;
       const start = R.boot(job.pc);
       if (job.type === 'diagnose') lights.add(start.light);
-      if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge'].includes(job.type), job.type);
+      if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge', 'broadcast'].includes(job.type), job.type);
       assert(!/[{}]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
       if (start.ok) R.pressPower(job.pc);
       assert(R.checklist(job).some((c) => c.must && !c.ok), `${job.type} arrives already finished`);
@@ -702,6 +702,32 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
   assert(jobs / days >= 3.3 && morning / (days / 2) < 4, `${jobs / days} jobs came during the day, and ${morning / (days / 2)} in the morning`); assert.equal(R.fromFile(R.toFile(s))?.later.length, s.later.length);
 }
 { const s = stateAt(TOP); while (R.bringMail(s, true).length || s.inbox.length < 8) R.endDay(s, rng); assert(s.inbox.filter((j) => !j.contract && !j.school).length <= 8); }
+// Expansion cards: a thick graphics card covers a slot, the smallest boards have none, and every cause of trouble looks different.
+{
+  const base = { case: 'gust', psu: 'brick1000', board: 'basalt', cpu: 'volt5', cooler: 'tower', ram1: 'flux16', ram2: null, ssd: 'dash500', gpu: 'lynx70', card1: null, card2: null, fan1: null, fan2: null, fan3: null, sleeves: null, hub: null, strip1: null, strip2: null, strip3: null };
+  const made = (more) => { const pc = R.withParts(R.randomPc(1, rng), { ...base, ...more }); if (pc) pc.panel = { on: false, screws: [false, false] }; return pc; };
+  assert(made({ card1: 'pigeon', card2: 'nightjar' })); assert(!made({ gpu: 'tiger90', card1: 'pigeon' })); assert(made({ gpu: 'tiger90', card2: 'pigeon' }), 'the lower slot is always free');
+  assert(made({ board: 'flintm', gpu: 'tiger85', card1: 'pigeon' })); assert(!made({ board: 'flintm', card1: 'pigeon' }), 'a thick card covers the only slot'); assert(!made({ board: 'flintm', gpu: 'tiger85', card2: 'pigeon' })); assert(!made({ board: 'flinti', card1: 'pigeon' }));
+  const full = made({ card1: 'pigeon' }); delete full.parts.gpu; assert(/slot of Pigeon/.test(R.whyNowhere(full, 'tiger90'))); assert.equal(R.whyNowhere(full, 'lynx70'), ''); assert(R.suits(made({ gpu: 'tiger90', card2: 'nightjar' }), 'pigeon')); assert(!R.suits(made({ board: 'flinti' }), 'pigeon'));
+  const plain = made({}); assert.equal(R.linkOf(plain, 'wifi').state, 'none'); assert.equal(R.linkOf(plain, 'sound').rate, 90); assert.equal(R.linkOf(made({ board: 'veil' }), 'wifi').rate, 1200); assert.equal(R.linkOf(made({ board: 'veil', card1: 'pigeonx' }), 'wifi').rate, 2400);
+  const pc = made({ card1: 'nightjar', card2: 'pigeon' }); const at = (kind) => R.linkOf(pc, kind).state; assert.equal(at('sound'), 'ok'); pc.cables.card1 = false; assert.equal(at('sound'), 'bare'); assert(R.targets(pc, 'cable').some((t) => t.slot === 'card1' && /speakers/.test(t.label))); pc.parts.card1.broken = true; assert.equal(at('sound'), 'dead'); pc.parts.card1.crooked = true; assert.equal(at('sound'), 'lost'); R.flipLink(pc, 'sound'); assert.equal(at('sound'), 'off'); assert.equal(at('wifi'), 'ok'); assert(R.boot(pc).ok, 'a card never stops a PC from starting');
+  // Taking a crooked card out and putting it back sets it straight, and it still has to work when an ordinary job goes back.
+  const s = stateAt(TOP); pc.parts.card1.screws = [false]; const card = R.act(s, pc, R.targets(pc, 'remove').find((t) => t.slot === 'card1' && t.kind === 'part')); assert(!card.crooked && card.broken);
+  const job = { pc: made({ card1: 'nightjar' }), goals: { clean: true }, before: { card1: 'nightjar' }, type: 'dust' }; job.pc.verified = true; const still = () => R.checklist(job).find((c) => /^Sound still/.test(c.text)).ok; assert(still()); delete job.pc.parts.card1; assert(!still());
+  const causes = new Set(); for (let i = 0; i < 80; i++) { const j = R.makeJob(stateAt(TOP), 'complaint', rng); if (j.type === 'complaint') causes.add(Object.keys(j.goals.cards)[0] + R.linkOf(j.pc, Object.keys(j.goals.cards)[0]).state); } assert.equal(causes.size, 8, [...causes].join());
+}
+// A type of job stays away until three others have come in. With only three types, it never comes twice in a row. Special days have their own mix.
+for (const [xp, apart] of [[0, 1], [R.LEVELS[1], 3], [TOP, 3]]) {
+  const s = { ...R.newGame(rng), xp }; let came = []; let looked = 0;
+  for (let d = 0; d < 60; d++) {
+    R.endDay(s, rng); if (s.event) { came = []; s.recent = []; }
+    const day = [...s.callers, ...s.later].sort((a, b) => a.at - b.at).map((c) => c.job.type); const list = [...came, ...s.recent.slice(-3), ...day];
+    if (!s.event) day.forEach((type, i) => { looked++; const k = list.length - day.length + i; assert(!list.slice(Math.max(0, k - apart), k).includes(type), `${type} came back too soon at ${xp} xp: ${list}`); });
+    for (s.time = R.OPEN; s.time < R.CLOSE; s.time += 5) { R.bringMail(s); while (R.atCounter(s).caller) R.refuseCaller(s); s.inbox = s.inbox.filter((j) => j.contract); }
+  }
+  assert(looked > 100);
+}
+{ const s = stateAt(TOP); const old = JSON.parse(JSON.stringify(s)); delete old.recent; assert.deepEqual(R.upgradeSave(old).recent, []); const file = JSON.parse(R.toFile(s)); delete file.shop.recent; assert(R.fromFile(JSON.stringify(file)), 'a file from before jobs took turns'); }
 // The side panel comes off and goes back on while the PC runs. Anything else switches it off.
 {
   const s = stateAt(TOP); let pc; do pc = R.randomPc(3, rng, false); while (R.twoSided(pc)); assert(R.pressPower(pc).ok); const go = (mode, want, held) => R.act(s, pc, R.targets(pc, mode, held).find(want), held);

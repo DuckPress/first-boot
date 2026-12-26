@@ -9,13 +9,13 @@ Sam Sanjay Sanna Selam Siti Sofia Stefan Tala Tara Tariq Tomas Tuan Uma Valentin
 
 // Regulars remember how their last visit went.
 export const REGULARS = {
-  'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup'], hello: 'Dear young person,', warm: 'You did such a lovely job last time. I have told my whole choir.', cold: 'I am giving you one more chance. My nephew says I should not.', bye: 'Kind regards, Mrs Okafor', joy: 'Oh, you clever thing. I shall sing about this on Sunday.', cross: 'I see. I shall have to ring my nephew.' },
+  'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup', 'hifi'], hello: 'Dear young person,', warm: 'You did such a lovely job last time. I have told my whole choir.', cold: 'I am giving you one more chance. My nephew says I should not.', bye: 'Kind regards, Mrs Okafor', joy: 'Oh, you clever thing. I shall sing about this on Sunday.', cross: 'I see. I shall have to ring my nephew.' },
   'Big Dave': { likes: ['score', 'loud', 'hot', 'tune'], hello: 'ALRIGHT MATE', warm: 'LAST ONE WAS SPOT ON. TOP WORK', cold: 'NOT BEING FUNNY BUT LAST TIME WAS ROUGH', bye: 'CHEERS, DAVE', joy: 'GET IN! LOOK AT THAT! COME HERE, YOU!', cross: 'NAH MATE. NAH.' },
   'Professor Lindqvist': { likes: ['cpu', 'ram', 'storage'], hello: 'To the technician.', warm: 'Your previous work was, statistically, excellent.', cold: 'I have documented the shortcomings of your previous work. Please improve upon them.', bye: 'Prof. E. Lindqvist', joy: 'Remarkable. I have no corrections.', cross: 'I shall be writing this down.' },
-  Pixelpanda: { likes: ['score', 'case', 'style', 'lights', 'shrink'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda', joy: 'omg. OMG. clip that', cross: 'oh. ok. that is a choice' },
-  'Mr Tan': { likes: ['replace', 'diagnose', 'storage'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.', joy: 'Good.', cross: 'Not good.' },
+  Pixelpanda: { likes: ['score', 'case', 'style', 'lights', 'shrink', 'stream'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda', joy: 'omg. OMG. clip that', cross: 'oh. ok. that is a choice' },
+  'Mr Tan': { likes: ['replace', 'diagnose', 'storage', 'nocable'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.', joy: 'Good.', cross: 'Not good.' },
   'Aunt Marisol': { likes: ['dust', 'case', 'virus', 'rescue'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol', joy: 'Ay, precious! You are too thin. I will bring food.', cross: 'It is fine. No, no. It is fine.' },
-  Vesper: { likes: ['double', 'diagnose', 'hot', 'mend'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.', joy: 'It is quiet now. Do you hear that? No. Exactly.', cross: 'It is still in there. I can tell.' },
+  Vesper: { likes: ['double', 'diagnose', 'hot', 'mend', 'complaint'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.', joy: 'It is quiet now. Do you hear that? No. Exactly.', cross: 'It is still in there. I can tell.' },
   'Coach Bruno': { likes: ['ram', 'cpu', 'build'], hello: "Let's go, champ!", warm: 'You brought the A game last time!', cold: 'We lost that last one. Shake it off. Do better.', bye: 'Hustle, Coach Bruno', joy: 'THAT is what I am talking about! Bring it in!', cross: 'Walk it off. Both of us. Walk it off.' },
 };
 
@@ -76,6 +76,37 @@ export const EMAILS = {
     ['Build me a PC', 'I want a brand new PC, built by you. Pick whatever you like, as long as it does what I need.'],
     ['First ever PC', 'I have saved since spring. I do not know what any of the parts are called. I trust you.'],
     ['Starting a studio', 'I need a machine that will not embarrass me in front of clients.'],
+  ],
+  nocable: [
+    ['No socket in the attic', 'My new room has everything except a hole in the wall for the network. Could it do without the cable? They tell me I need {goal}.'],
+    ['Somebody will trip', 'The network cable runs down the stairs and across the cat. I want it gone, and I still want my internet. {goal} or better, please.'],
+    ['Moving to the shed', 'The PC is going to the bottom of the garden, and a cable will not reach. {goal} should be plenty.'],
+  ],
+  hifi: [
+    ['There is a hiss', 'It was always there. Now I cannot stop hearing it. I would like proper sound, {goal} or better.'],
+    ['New speakers, old noise', 'I bought very good speakers, and now I hear exactly how bad the PC is. The man in the shop said {goal}.'],
+    ['Granny sings', 'We are putting her songs on the computer before she forgets the words. It has to sound right. {goal} at least.'],
+  ],
+  stream: [
+    ['I want to be live', 'My friends say people would watch me play. I need something that records the screen at {goal}. I already bought the chair.'],
+    ['Lessons for everybody', 'I teach piano, and half of my pupils have moved away. Please make it record in {goal}, so they can see my hands.'],
+    ['Old tapes', 'I have forty years of family films and one machine that still plays them. It has to record in {goal} while it still can.'],
+  ],
+  'no-wifi': [
+    ['No internet', 'Everything works except the internet. I have shouted at it and I have asked it nicely.'],
+    ['Off the map', 'It starts, it hums, it knows nobody. Everyone else in the house is online.'],
+    ['It was fine on Tuesday', 'And on Wednesday it was not. I changed nothing. My cousin was here, but he is good with computers.'],
+    ['Lonely computer', 'It used to have no wires and plenty of internet. Now it only has no wires.'],
+  ],
+  'no-sound': [
+    ['Silent films', 'Every film is a silent film now. Some of them are better for it. Please fix it anyway.'],
+    ['I have gone deaf, or it has', 'I had my ears checked. They are fine. So it must be the other thing.'],
+    ['The sound is wrong', 'It is not right. I cannot describe it, and I tried, and my wife asked me to stop. Everything else works.'],
+    ['After we tidied up', 'We cleaned behind the desk for the first time in years. The PC came out of it without its voice.'],
+  ],
+  broadcast: [
+    ['The full studio', 'I am leaving my job to do this properly. A new PC that records in {capture}, with sound of {sound}, and no network cable, because the studio is a caravan.'],
+    ['Radio with pictures', 'The town radio wants to be seen as well as heard. We need sound of {sound}, recording in {capture}, and wireless, all in one new PC. The last shop said it would not fit.'],
   ],
   double: [
     ['It got worse', 'I tried to fix it myself with a video. Now it is broken in a new way as well. Please do not laugh.'],

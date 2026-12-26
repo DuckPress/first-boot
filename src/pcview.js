@@ -7,7 +7,7 @@ import { COLOURS, lighting, ledKey } from './style.js';
 import { texture } from './textures.js';
 import { ROUTED, routeOf } from './cables.js';
 import { layoutOf } from './layout.js';
-import { BOARD_Z, bake, cast, finish, box, disc, mat, model, cablePath, tubePath, riser, screwSpots, radiatorBox, TANK_AT, LIQUID } from './models.js';
+import { BOARD_Z, bake, cast, finish, box, disc, mat, model, cablePath, tubePath, riser, screwSpots, radiatorBox, drawLead, TANK_AT, LIQUID } from './models.js';
 
 const HIGHLIGHT = 0xffc83d;
 const RANK = { screw: 0, cable: 0, dust: 0, route: 0, pick: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
@@ -116,6 +116,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       const { at, size, mid = [0, 0, 0] } = place;
       if (slot === 'panel' ? pc.panel.on : part) {
         const g = group(slot, slot === 'panel' ? model('panel', pc.parts.case.id) : model(slot, part.id, part.at, L, part.kb));
+        if (part?.crooked) { g.rotation.set(0, -0.16, -0.1); g.position.z += 0.06; } // one end is out of its slot, and sags
         if (slot === 'panel') screws('panel', pc.panel.screws); else if (slot !== 'case') screws(slot, part.screws, part);
         const t = find('part', slot);
         if (t) {
@@ -145,6 +146,11 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       const t = find('cable', id); const move = find('pick', id);
       if (!pc.cables[id] && !t && id !== 'riser') continue;
       if (id === 'riser') { const end = riser(pcGroup, L, !!pc.cables.riser); if (t) { end.material.color.set(HIGHLIGHT); glow(end, t); addHit(t, ...L.riser, 1, 0.5, 0.5); } continue; }
+      if (CABLES[id].lead) {
+        const [x, y, z] = places[id].at; const lead = new THREE.Group(); lead.position.set(x, y, z); pcGroup.add(lead); const shapes = drawLead(lead, PARTS[pc.parts[id].id].gives);
+        if (t) { glow(box(pcGroup, 0.42, 0.13, 0.13, HIGHLIGHT, x + 0.36, y + 0.02, z + 0.98), t); addHit(t, x + 0.36, y, z + 0.95, 0.55, 0.36, 0.4); // from inside, because the case hides the plug itself from most sides
+          for (const m of shapes) { m.material.color.set(HIGHLIGHT); glow(m, t); } addHit(t, x - 0.24, y + 0.1, z + 0.4, 0.45, 0.6, 0.7); } continue;
+      }
       const tube = CABLES[id].tube;
       const path = tube ? tubePath(pc, id) : new THREE.CatmullRomCurve3(cablePath(pc, id));
       const strand = (r, color, look = {}, dx = 0, dy = 0) => { const m = finish(new THREE.Mesh(new THREE.TubeGeometry(path, tube ? 90 : 40, r, 10), mat(color, look)), color, look); m.position.set(dx, dy, -dx); m.castShadow = m.receiveShadow = !look.transparent; pcGroup.add(m); if (move && m.material.emissive) glow(m, move); return m; };

@@ -1,6 +1,6 @@
 // Where everything sits in a PC, for each size of case, board and power supply. One unit is 90 mm, seen from the front.
 // Every PC keeps the same plan: the board hangs from the top left corner, with the power supply on the floor below it.
-import { PARTS, sizeOf } from './parts.js';
+import { PARTS, SPARE, sizeOf } from './parts.js';
 
 const BACK = -2.55; const BOARD_Z = -0.95;
 const BIG = [2.65, -2.65, 2.55]; // top, bottom and front of an ATX case
@@ -32,6 +32,7 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
     ram2: { at: [ram[1], 1.01, BOARD_Z + 0.09], size: [0.1, 1.5, 0.46], mid: [0, 0, 0.23], screws: [] },
     ssd: { at: [itx ? -1.5 : -1.41, itx ? 0.36 : 0.14, BOARD_Z + 0.08], size: [0.92, 0.27, 0.09], screws: [[0.55, 0, 0.04]] },
     gpu: { at: [-2.47, itx ? 0.12 : -0.06, BOARD_Z + 0.13], size: [tiny ? 2.6 : 3, 0.55, 1.45], mid: [tiny ? 1.3 : 1.5, -0.22, 0.72], screws: [[0.05, 0.15, 0.95]] },
+    ...Object.fromEntries(['card1', 'card2'].map((s, i) => [s, { at: [-2.47, -0.06 - ((SPARE[matx ? 'mATX' : 'ATX'][i] ?? 0) / 90), BOARD_Z + 0.13], size: [1.35, 0.2, 1.05], mid: [0.68, -0.08, 0.52], screws: [[0.05, 0.1, 0.95]] }])),
     fan1: { at: [front - 0.23, tiny ? 1.1 : 1.62, 0.05], size: [0.28, 1.33, 1.33], screws: [[0, 0.6, 0.73]] },
     fan2: { at: [front - 0.23, 0.2, 0.05], size: [0.28, 1.33, 1.33], screws: [[0, -0.6, 0.73]] },
     fan3: { at: [-1.0, top - 0.21, 0.05], size: [1.33, 0.28, 1.33], screws: [[0.6, 0, 0.73]] },
