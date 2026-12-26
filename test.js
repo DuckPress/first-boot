@@ -8,6 +8,7 @@ import { DAYS, SCHOOL } from './src/days.js';
 import * as R from './src/rules.js';
 import { robot as play } from './robot.js';
 import { ROUTED, HOLES, holesOf, routeOf, bestRoute, neatness } from './src/cables.js';
+import * as B from './src/bending.js';
 import * as KB from './src/keyboards.js';
 import { THEMES, styleScore, lighting } from './src/style.js';
 import { RANKS, GOALS, FINALE } from './src/goals.js';
@@ -210,7 +211,7 @@ for (let i = 0, low = 0; i < 6000; i++) {
   assert.equal(R.fitOut(state, 'oak'), 'Needs level 6'); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, state.fit.paint, R.appeal(state)], [850, 'cream', 1]);
   assert.equal(R.fitOut(state, 'teal'), ''); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, R.appeal(state)], [850, 1], 'changing back costs money or appeal');
   state.xp = TOP; assert.equal(R.fitOut(state, 'oak'), 'You cannot afford that yet'); state.cash = 1e5;
-  const places = R.maxJobs(state); for (const id of Object.keys(FITTINGS)) assert.equal(R.fitOut(state, id), ''); assert.equal(R.maxJobs(state), places + 3); assert.equal(R.maxJobs({ ...state, tools: ['shelf'] }), 8, 'more PCs than there are places to put them'); assert.equal(R.maxJobs(stateAt(0)), 4);
+  const places = R.maxJobs(state); for (const id of Object.keys(FITTINGS).sort((a, b) => [FITTINGS[a].needs || []].flat().length - [FITTINGS[b].needs || []].flat().length || (FITTINGS[a].level - FITTINGS[b].level))) { assert.equal(R.fitOut(state, id), '', id); if (R.ROOMS.includes(id)) { assert(!R.isOpen(state, id)); R.knock(state, id); assert(R.isOpen(state, id)); } } assert.equal(state.fit.standing, undefined); assert.equal(R.maxJobs(state), places + 7); assert.equal(R.maxJobs({ ...state, tools: ['shelf'] }), 12, 'more PCs than there are places to put them'); assert.equal(R.maxJobs(stateAt(0)), 4);
   const pay = (s) => { const j = R.makeJob(s, 'virus', seeded(3)); return j.pay - j.deposit; }; assert(pay(state) > pay(stateAt(TOP)), 'appeal does not pay');
   // The window takes only finished PCs of your own, up to its limit, and each can be sold later for the usual price.
   const PLACES = R.showPlaces(state); assert.equal(PLACES, 6);
@@ -292,6 +293,9 @@ for (let run = 0; run < 25; run++) {
   assert(PARTS[state.keepsake].type === 'case'); R.endDay(state, rng); assert(!his(), 'R. came back after the end');
 }
 
+{ // A shop file that is further in the story than its level allows does not freeze the game, and nobody writes to a free build.
+  const s = stateAt(R.LEVELS[3], { finale: 1, rep: 200 }); R.endDay(s, rng); assert(!s.callers.some((c) => c.job.finale)); assert.deepEqual(R.newFree(rng).later, []);
+}
 // The bank: whatever happens in a shop, the entries add up to the change in cash.
 {
   const came = new Set(); const night = () => { for (const m of state.mails) came.add(m.kind); R.endDay(state, rng); for (const m of state.mails) came.add(m.kind); }; const state = R.newGame(rng); let start = state.cash; const sum = () => state.ledger.reduce((n, l) => n + l.amount, 0); state.xp = TOP;
@@ -382,11 +386,15 @@ for (const late of [false, true]) {
   for (const j of jobs) { assert.equal(R.accept(s, j.id), ''); robot(s, j); paid += R.finish(s, j).bonus || 0; } assert.deepEqual([paid, s.school], [bonus, null]);
 }
 
+// The water bench tests a full, tight loop at once, and nothing else.
+{
+  const s = stateAt(TOP); const pc = R.withParts(R.randomPc(1, rng), { case: 'gust', board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: null, gpu: 'pika60', psu: 'brick1000', cooler: 'tidepool', hdd: null, fan1: null, fan2: null, fan3: null }); pc.coolant.tested = false; assert(R.airTest(s, pc)); s.fit.owned.push('backroom', 'wetbench'); pc.parts.cooler.screws[5] = false; assert.match(R.airTest(s, pc), /needle sinks/); pc.parts.cooler.screws[5] = true; pc.coolant.level = 2; assert.match(R.airTest(s, pc), /no full loop/); pc.coolant.level = 3; assert.equal(R.airTest(s, pc), ''); assert(pc.coolant.tested);
+}
 // The shop next door comes after the window, costs rent, and makes room.
 {
   const s = stateAt(TOP, { cash: 50000 }); assert.equal(R.fitOut(s, 'annex'), 'Needs Display window'); assert.equal(R.fitOut(s, 'window'), '');
-  s.jobs = [{ id: 1, type: 'build', deposit: 39000, pc: R.emptyPc() }]; assert.match(R.fitOut(s, 'annex'), /for customers' parts/); s.jobs = []; const [jobs, rent] = [R.maxJobs(s), R.rentOf(s)];
-  assert.equal(R.showPlaces(s), 2); assert.equal(R.fitOut(s, 'annex'), ''); assert.deepEqual([R.maxJobs(s) - jobs, R.rentOf(s) - rent, R.showPlaces(s)], [2, 400, 6]);
+  s.jobs = [{ id: 1, type: 'build', deposit: 39000, pc: R.emptyPc() }]; assert.match(R.fitOut(s, 'annex'), /for customers' parts/); s.jobs[0].deposit = 47000; assert.match(R.fitOut(s, 'backroom'), /for customers' parts/, 'a room was paid for with deposits'); s.jobs = []; const [jobs, rent] = [R.maxJobs(s), R.rentOf(s)];
+  assert.equal(R.showPlaces(s), 2); assert.equal(R.fitOut(s, 'annex'), ''); assert.deepEqual([R.maxJobs(s), R.showPlaces(s)], [jobs, 2], 'a room is of use before its wall is down'); assert.match(R.whyNotFitting(s, 'bigfloor'), /wall is still standing/); assert.deepEqual(R.fromFile(R.toFile(s))?.fit.standing, ['annex']); { const night = structuredClone(s); assert.deepEqual(R.endDay(night, rng).walls, ['annex']); assert(R.isOpen(night, 'annex'), 'the builders never came'); } R.knock(s, 'annex'); assert.deepEqual([R.maxJobs(s) - jobs, R.rentOf(s) - rent, R.showPlaces(s)], [2, 400, 6]);
 }
 
 // Cables: each can run through any hole the case has, the nearest hides it, and neat work is cooler, prettier and paid for.
@@ -526,6 +534,13 @@ for (const late of [false, true]) {
   assert(build({ gpu: 'lynx80w', cooler: 'tidepool' }));
 }
 
+// A lamp ends up on the screen in the colour that was asked for, whatever the film does to it, and never so bright that it bleaches.
+{
+  const { lampLight } = await import('./src/glow.js'); const { Color } = await import('three'); const { COLOURS } = await import('./src/style.js');
+  const film = (c) => { const mul = (m, x) => m.map((r) => r[0] * x[0] + r[1] * x[1] + r[2] * x[2]); const f = (n) => (n * (n + 0.0245786) - 0.000090537) / (n * (0.983729 * n + 0.432951) + 0.238081); return mul([[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]], mul([[0.59719, 0.35458, 0.04823], [0.076, 0.90834, 0.01566], [0.0284, 0.13383, 0.83777]], c.toArray().map((n) => (n * 1.95) / 0.6)).map(f)); };
+  for (const [name, hex] of Object.entries(COLOURS)) { if (name === 'Off') continue; const want = new Color(hex).lerp(new Color(1, 1, 1), 0.1).toArray().map((n) => n * 0.92); film(lampLight(new Color(), new Color(hex))).forEach((n, i) => assert(Math.abs(n - want[i]) < 0.03, `${name} comes out wrong: ${n.toFixed(2)}, not ${want[i].toFixed(2)}`)); }
+}
+
 // Lights: the two kinds of plug never mix, and too many lights are noticed.
 {
   const base = R.randomPc(1, rng); const build = (plan) => R.withParts(base, { case: 'gust', board: 'slate', cpu: 'ember3', ram1: 'swift16', ram2: null, gpu: 'pika60', psu: 'brick750', cooler: 'tower', fan1: null, fan2: null, fan3: null, ...plan });
@@ -562,6 +577,57 @@ for (const theme of Object.keys(THEMES)) {
   assert.equal(R.boot(job.pc).light, 'leak');
   assert.equal(R.endDay(state, rng).puddles, 1);
   assert.deepEqual([job.pc.coolant.level, job.pc.coolant.tested], [0, false]);
+}
+
+// A loop from separate parts: only the strict rules stop a player, any other order works, and whatever is joined first, the ring can always be closed.
+{
+  const base = { case: 'gust', psu: 'brick1000', board: 'basalt', cpu: 'volt7', ram1: 'flux16', ram2: null, ssd: 'dash500', gpu: 'lynx80w', card1: null, card2: null, hdd: null, screen: null, fan1: null, fan2: null, fan3: null, sleeves: null, hub: null, strip1: null, strip2: null, strip3: null, cooler: 'limpet', rad1: 'weir360', rad2: 'weir240', pump: 'otter', tank: 'pickle', fits: 'grip13', tube: 'noodle13' };
+  const made = (more) => R.withParts(R.randomPc(1, rng), { ...base, ...more }); const pc = made({}); assert(pc && R.closed(pc)); pc.panel = { on: false, screws: [false, false] };
+  assert(!made({ rad1: 'weir360a' }), 'copper met aluminium'); assert(!made({ tube: 'noodle16' }), 'the wrong tube fits'); assert(!made({ tube: 'icicle14' })); assert(made({ fits: 'collar14', tube: 'icicle14' })); assert(!made({ hdd: 'cellar2' })); assert(!made({ cooler: 'tidepool' })); assert(!made({ cooler: 'tower' })); assert(!made({ case: 'bramble', board: 'flintm' }));
+  assert(!made({ rad1: null, rad2: null }), 'a loop without a radiator runs'); assert(!made({ pump: null, tank: null, fits: null, tube: null, gpu: 'lynx70' }), 'a block without a pump runs'); assert(!made({ fan1: 'whiff' }), 'a fan went through a radiator'); assert(made({ rad2: null, fan1: 'whiff' }));
+  // More radiator is cooler, and the order costs three degrees at most.
+  assert(R.temperature(made({ rad2: null, rad1: 'weir240' })) > R.temperature(pc) + 8); const slack = R.temperature(pc); const first = slack; pc.joins = { pump: 'gpu', gpu: 'cooler', cooler: 'rad1', rad1: 'rad2', rad2: 'tank', tank: 'pump' }; assert(Math.abs(R.temperature(pc) - first - 3) <= 1); assert(R.boot(pc).ok);
+  // Joined at random, thousands of times, it never gets stuck and never runs the pump dry. Taking any part out and putting it back leaves a way to finish.
+  const s = stateAt(TOP); const joinUp = () => { if (!pc.parts.pump) return; for (let n = 0; R.looseEnds(pc).length; n++) { assert(n < 9); const ends = R.targets(pc, 'cable').filter((t) => t.kind === 'end'); assert(ends.length, 'open ports, and nothing to do about them'); const held = { tube: R.pick(ends, rng).slot }; const to = R.targets(pc, 'cable', held).filter((t) => t.kind === 'join'); assert(to.length, `stuck: ${held.tube} ${JSON.stringify(pc.joins)}`); R.act(s, pc, R.pick(to, rng), held); if (R.looseEnds(pc).length && rng() < 0.05) return; } assert(R.closed(pc)); assert.equal(R.joinsOf(pc).tank, 'pump'); };
+  for (let i = 0; i < 1500; i++) {
+    joinUp(); const slot = R.pick(['pump', 'tube', 'rad1', 'rad2', 'gpu', 'cooler'], rng); if (!pc.parts[slot]) continue; const part = pc.parts[slot]; part.screws.fill(false); if (slot === 'cooler') pc.paste = false;
+    const item = R.act(s, pc, R.targets(pc, 'remove').find((t) => t.kind === 'part' && t.slot === slot)); assert.equal(pc.coolant.level, 0); if (rng() < 0.4 && slot !== 'tube') joinUp();
+    if (slot === 'cooler') pc.paste = true; const back = R.targets(pc, 'install', item).find((t) => t.kind === 'slot' && t.slot === slot); assert(back, `${slot} will not go back: ${R.whyNotFit(pc, item.id, slot)}`); R.act(s, pc, back, item);
+  }
+  while (!R.closed(pc)) joinUp(); for (const p of Object.values(pc.parts)) p.screws.fill(true); for (const c of R.neededCables(pc)) pc.cables[c] = true; const go = (want, held) => R.act(s, pc, R.targets(pc, 'install', held).find(want), held);
+  // Every way it can go wrong shows itself, and no two that one repair can swap read the same.
+  const says = (change) => { const x = structuredClone(pc); change(x); const { light, text } = R.boot(x); assert(R.faultCount(x) > 0 || R.temperature(x) > 100, `nobody notices: ${text}`); assert.notEqual(light, 'ok'); return text; };
+  assert(R.canFill(pc)); while (R.canFill(pc)) go((t) => t.kind === 'fill', { coolant: 'red' }); assert(R.boot(pc).ok, R.boot(pc).text); assert.equal(R.faultCount(pc), 0);
+  const texts = [says((x) => { x.parts.pump.broken = true; }), says((x) => { delete x.cables.pump; }), says((x) => { x.coolant.murky = true; }), says((x) => { x.coolant.level = 1; }), says((x) => { x.parts.rad1.id = 'weir360a'; }), says((x) => { x.parts.fits.screws[1] = false; }), says((x) => { delete x.parts.rad1; delete x.parts.rad2; x.joins = { pump: 'cooler', cooler: 'gpu', gpu: 'tank', tank: 'pump' }; }), says((x) => { x.paste = false; })]; assert.equal(new Set(texts).size, texts.length);
+  // It stands overnight like a kit does, and runs dry when a ring is loose. Nonsense in a shop file is left out.
+  s.jobs = [{ ...R.makeJob(s, 'dust', rng), pc, due: 99 }]; assert.equal(R.endDay(s, rng).puddles, undefined); assert(pc.coolant.tested); pc.parts.fits.screws[0] = false; assert.equal(R.endDay(s, rng).puddles, 1); assert.equal(pc.coolant.level, 0);
+  assert.deepEqual(R.joinsOf({ ...pc, joins: { pump: 'moon', cooler: 'cooler', rad1: 'pump', gpu: 'rad2', cpu: 'gpu' } }), { gpu: 'rad2' }); assert.deepEqual(R.joinsOf({ ...pc, joins: 7 }), {}); assert(!R.closed({ ...pc, joins: { cooler: 'rad1', rad1: 'cooler', pump: 'tank', tank: 'pump', gpu: 'rad2', rad2: 'gpu' } }));
+}
+// The water: a faster pump, wider tube and good bends help it along, air and folded bends hold it back, and past a good stream more of it hardly cools any better.
+{
+  const base = { case: 'gust', psu: 'brick1000', board: 'basalt', cpu: 'volt7', ram1: 'flux16', ram2: null, ssd: 'dash500', gpu: 'lynx80w', card1: null, card2: null, hdd: null, screen: null, fan1: null, fan2: null, fan3: null, sleeves: null, hub: null, strip1: null, strip2: null, strip3: null, cooler: 'limpet', rad1: 'weir360', rad2: 'weir240', pump: 'otter', tank: 'pickle', fits: 'grip13', tube: 'noodle13' };
+  const from = R.randomPc(1, rng); const made = (more, change = () => {}) => { const pc = R.withParts(from, { ...base, ...more }); assert(pc); pc.dust = []; pc.on = true; change(pc); return pc; }; const hard = { fits: 'collar14', tube: 'icicle14' }; const bent = (n) => (pc) => { pc.bends = Object.fromEntries(R.stops(pc).map((s) => [s, n])); };
+  const [low, mid, high] = ['low', 'mid', 'high'].map((pump) => made({}, (pc) => { pc.pump = pump; })); const [q0, q1, q2] = [low, mid, high].map(R.flowOf); assert(q0 > 60 && q0 < q1 * 0.75 && q1 < q2 && q2 < 350, `${q0} ${q1} ${q2}`); assert(R.temperature(mid) - R.temperature(high) <= 2 && R.temperature(low) > R.temperature(high)); assert(R.noise(low) < R.noise(high));
+  assert(R.flowOf(made({ fits: 'grip16', tube: 'noodle16' })) > q1); const [good, plain, folded] = [95, 65, 10].map((n) => R.flowOf(made(hard, bent(n)))); assert(good === plain && folded < plain * 0.5, 'only a folded bend holds the water back'); assert(R.temperature(made(hard, bent(10))) > R.temperature(made(hard, bent(95))) + 3);
+  const airy = made({}, (pc) => { pc.coolant.air = 1; }); assert(R.flowOf(airy) < q1 * 0.85 && R.noise(airy) > R.noise(mid)); for (let i = 0; i < 90; i++) R.bleed(airy, 1); assert.equal(R.airIn(airy), 0, 'a good stream clears itself');
+  const slow = made({}, (pc) => { pc.coolant.air = 1; pc.pump = 'low'; pc.parts.pump.id = 'manatee'; }); for (let i = 0; i < 300; i++) R.bleed(slow, 1); assert(R.airIn(slow) > 0.4, 'a slow stream cannot empty a radiator at the top'); R.rock(slow); R.rock(slow); assert.equal(R.airIn(slow), 0);
+  assert.equal(R.flowOf(made({}, (pc) => { delete pc.joins.pump; })), 0); assert.equal(R.flowOf(made({}, (pc) => { pc.coolant.level = 0; })), 0); for (const odd of [NaN, 'x', -5, 1e9, null]) assert(Number.isFinite(R.temperature(made({}, (pc) => { pc.coolant.air = odd; pc.pump = odd; }))), 'nonsense in a shop file');
+  // Cards: on air they run warm, with a radiator of their own cooler, and on the loop cooler still. Two radiators never share a place.
+  const dry = { cooler: 'tower', rad1: null, rad2: null, pump: null, tank: null, fits: null, tube: null, fan1: null, fan2: null }; const heat = (more) => R.cardHeat(made({ ...dry, ...more })); assert(heat({ gpu: 'tiger90' }) > heat({ gpu: 'tiger90h' }) + 6); assert(R.cardHeat(mid) < heat({ gpu: 'lynx80h' }));
+  const two = made({ ...dry, cooler: 'drift360', gpu: 'tiger90h' }); assert.deepEqual([two.parts.cooler.at, two.parts.gpu.at], ['top', 'front']); assert.equal(R.withParts(from, { ...base, ...dry, cooler: 'drift360', gpu: 'tiger90h', fan3: 'whiff' }), null); assert.equal(R.withParts(from, { ...base, ...dry, gpu: 'tiger90h', case: 'crate' }), null);
+  // A cooler without a fan needs a breeze, and says so in its own words.
+  const calm = made({ ...dry, cooler: 'menhir', gpu: 'pika60', cpu: 'volt5' }); assert(R.temperature(calm) > R.temperature(made({ ...dry, cooler: 'menhir', gpu: 'pika60', cpu: 'volt5', fan1: 'moth', fan2: 'moth' })) + 10); assert(!R.neededCables(calm).includes('fan')); calm.parts.cpu.id = 'volt9'; assert.match(R.boot(calm).text, /does not move/); calm.paste = false; assert.doesNotMatch(R.boot(calm).text, /does not move/);
+}
+// Bending: every fault comes from something the player did. Good bends pay, bad ones still hold water, and nobody has to do it twice.
+{
+  let phase = 0; const heat = (b, seconds) => { b.gun = true; for (let t = 0; t < seconds; t += 0.05) { phase += 0.05; b.at = 0.5 - 0.5 * Math.cos(phase * 2.4); B.warm(b, 0.05); } b.gun = false; }; const cool = (b) => { for (let i = 0; !B.isSet(b); i++) { assert(i < 200); B.warm(b, 0.05); } };
+  const b = B.newTube(3); assert.equal(B.bendTo(b, 90), false, 'a cold tube moved'); assert.equal(b.angle, 0); assert.equal(B.letGo(b), null);
+  let secs = 0; while (Math.min(...b.heat) < 80) { assert(secs < 12, 'it takes for ever to get warm'); heat(b, 0.5); secs += 0.5; } b.gun = true; assert(b.burnt < 118, `an even sweep burnt it: ${b.burnt}`); assert(B.bendTo(b, 91)); b.gun = false; assert.equal(B.letGo(b), null); assert(b.angle < 91, 'it did not open up');
+  while (Math.min(...b.heat) < 80) heat(b, 0.5); B.bendTo(b, 90); cool(b); assert.equal(B.bendTo(b, 80), false, 'it moved after it had set'); const score = B.letGo(b); assert(score >= 90, `a careful bend got ${score}`); assert(B.canRepeat(b)); B.repeat(b); assert(B.isDone(b)); assert.equal(B.scoreOf(b), score);
+  const grade = (more) => B.grade({ kink: 0, burnt: 100, angle: 90, ...more }); assert.equal(grade({}), 100); assert(grade({ kink: 30 }) < 60 && grade({ burnt: 160 }) < 60 && grade({ angle: 70 }) < 60 && grade({ kink: 33, burnt: 400, angle: 20 }) === 10); assert.match(B.verdict({ kink: 0, burnt: 160, angle: 90 }), /bubbles/); assert.match(B.verdict({ kink: 30, burnt: 100, angle: 90 }), /cold/);
+  const lazy = B.newTube(4); assert(!B.canRepeat(lazy)); B.readyMade(lazy); assert.equal(B.scoreOf(lazy), 65); for (const x of [b, lazy, B.newTube(2), B.newTube(2, 80)]) assert(!/undefined|NaN/.test(B.bendHtml(x))); assert(!/undefined|NaN/.test(B.tubePicture({ ...B.newTube(1), angle: 120, heat: [0, 50, 90, 130, 200], burnt: 200, kink: 20 })));
+  const pay = (grade) => { const s = stateAt(TOP, { cash: 20000 }); let job; const dice = seeded(77); do job = R.makeJob(s, 'plumb', dice); while (!job.goals.hard); s.inbox.push(job); R.accept(s, job.id); robot(s, job); job.pc.bends = Object.fromEntries(Object.keys(job.pc.joins).map((k) => [k, grade])); assert.equal(R.craft(job.pc), grade); return R.finish(s, job).glass; };
+  assert.equal(pay(65), 0); assert(pay(80) > 0 && pay(95) > pay(80));
 }
 
 // Parts come in boxes. Nothing is in the stock before its box has been cut open, and what a client sends stays theirs.

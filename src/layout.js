@@ -4,6 +4,17 @@ import { PARTS, SPARE, sizeOf } from './parts.js';
 
 const BACK = -2.55; const BOARD_Z = -0.95;
 const BIG = [2.65, -2.65, 2.55]; // top, bottom and front of an ATX case
+const RAD_LENGTH = { 240: 3.08, 280: 3.5, 360: 4.41 }; export const radLength = (rad) => RAD_LENGTH[rad];
+// Where a radiator's middle sits, and how it is turned. In front it hangs low enough to leave room for another one at the top.
+export function radiatorPlace(rad, at, L) {
+  if (at === 'top') return { x: rad === 360 ? 0 : -0.35, y: L.top - 0.23, z: 0.06, turn: 0 };
+  return { x: L.front - 0.21, y: at === 'low' ? (rad === 360 ? -0.05 : -0.85) : L.top - 0.75 - RAD_LENGTH[rad] / 2, z: 0.06, turn: -Math.PI / 2 };
+}
+// The two ports at the end of the radiator, in case coordinates.
+export function radiatorPorts(rad, at, L) {
+  const p = radiatorPlace(rad, at, L); const end = RAD_LENGTH[rad] / 2 - 0.14;
+  return [0.28, -0.28].map((z) => (p.turn ? [p.x - 0.18, p.y - end, z + 0.06] : [p.x + end, p.y - 0.18, z + 0.06]));
+}
 const cache = new Map();
 export function layoutOf(pc) {
   const box = PARTS[pc?.parts.case?.id]; const board = PARTS[pc?.parts.board?.id]; const psu = PARTS[pc?.parts.psu?.id];
@@ -34,6 +45,10 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
     gpu: { at: [-2.47, itx ? 0.12 : -0.06, BOARD_Z + 0.13], size: [tiny ? 2.6 : 3, 0.55, 1.45], mid: [tiny ? 1.3 : 1.5, -0.22, 0.72], screws: [[0.05, 0.15, 0.95]] },
     ...Object.fromEntries(['card1', 'card2'].map((s, i) => [s, { at: [-2.47, -0.06 - ((SPARE[matx ? 'mATX' : 'ATX'][i] ?? 0) / 90), BOARD_Z + 0.13], size: [1.35, 0.2, 1.05], mid: [0.68, -0.08, 0.52], screws: [[0.05, 0.1, 0.95]] }])),
     hdd: { at: [0.75, bottom + 0.2, -0.45], size: [1.63, 0.32, 1.13], screws: [[-0.62, 0, 0.6], [0.62, 0, 0.6]] },
+    // A water loop from separate parts stands on the floor of a full-size case, next to the power supply.
+    rad1: { at: [-0.35, top - 0.23, 0.06], size: [3.08, 0.6, 1.33], screws: [] }, rad2: { at: [front - 0.21, 0, 0.06], size: [0.6, 3.08, 1.33], screws: [] },
+    pump: { at: [0.05, bottom + 0.3, 0.15], size: [0.8, 0.55, 0.8], screws: [[-0.3, 0.17, 0.42], [0.32, 0.17, 0.42]] }, tank: { at: [1.05, bottom + 0.93, 0.15], size: [0.88, 1.7, 0.88], screws: [[-0.32, -0.75, 0.45]] },
+    fits: { at: [1.05, bottom + 0.93, 0.15], size: [0.5, 1.5, 0.5], mid: [0.1, -0.14, 0.5], screws: [[0, 0.49, 0.42], [0.2, -0.75, 0.52]] }, tube: { at: [0.95, 0.45, 0.35], size: [0.9, 0.9, 0.3], screws: [] },
     screen: { at: tiny ? [0.4, 1.3, -1.03] : [1.35, 0.95, -1.03], size: [0.9, 0.67, 0.08], screws: [] },
     fan1: { at: [front - 0.23, tiny ? 1.1 : 1.62, 0.05], size: [0.28, 1.33, 1.33], screws: [[0, 0.6, 0.73]] },
     fan2: { at: [front - 0.23, 0.2, 0.05], size: [0.28, 1.33, 1.33], screws: [[0, -0.6, 0.73]] },

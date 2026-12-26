@@ -87,7 +87,13 @@ export const PARTS = {
   lynx70:   { type: 'gpu', name: 'Lynx 70', price: 450, level: 3, speed: 140, watts: 220, length: 290, high: 134, thick: 51, noise: 33, shape: 'dual', color: 0x3f9bd8, tones: ['black', 'blue'] },
   lynx70q:  { type: 'gpu', name: 'Lynx 70 Quiet', price: 510, level: 4, speed: 140, watts: 200, length: 305, high: 138, thick: 65, noise: 25, shape: 'triple', shell: 0xe8ebea, color: 0x8fa396, tones: ['white', 'silver'] },
   lynx80:   { type: 'gpu', name: 'Lynx 80', price: 620, level: 4, speed: 170, watts: 270, length: 315, high: 138, thick: 65, noise: 34, shape: 'triple', leds: 14, color: 0x2f6fb0, tones: ['black', 'grey'] },
-  lynx80w:  { type: 'gpu', name: 'Lynx 80 Hydro', price: 780, level: 8, speed: 178, watts: 270, length: 260, high: 153, thick: 29, noise: 0, shape: 'water', water: true, color: 0xd5dde2, tones: ['silver', 'black'] },
+  lynx80w:  { type: 'gpu', name: 'Lynx 80 Hydro', price: 780, level: 8, speed: 178, watts: 270, length: 260, high: 130, thick: 29, noise: 0, shape: 'water', water: true, drag: 0.34, metal: 'copper', color: 0xd5dde2, tones: ['silver', 'black'] },
+  lynx70w:  { type: 'gpu', name: 'Lynx 70 Hydro', price: 620, level: 8, speed: 147, watts: 220, length: 240, high: 130, thick: 29, noise: 0, shape: 'water', water: true, drag: 0.34, metal: 'copper', shell: 0xeceeed, color: 0x3f9bd8, tones: ['white', 'silver'] },
+  // Cards with a sealed cooler of their own: a pump and one small fan on the card, and two hoses to a radiator that has to hang somewhere.
+  lynx80h:  { type: 'gpu', name: 'Lynx 80 Hybrid', price: 740, level: 5, speed: 176, watts: 270, length: 262, high: 138, thick: 42, noise: 25, shape: 'hybrid', rad: 240, leds: 10, color: 0x2f6fb0, tones: ['black', 'blue'] },
+  tiger90h: { type: 'gpu', name: 'Tiger 90 Hybrid', price: 1090, level: 7, speed: 222, watts: 340, length: 285, high: 138, thick: 45, noise: 26, shape: 'hybrid', rad: 360, leds: 12, color: 0xe2683c, tones: ['black', 'red'] },
+  tiger99h: { type: 'gpu', name: 'Tiger 99 Hybrid', price: 2290, level: 10, speed: 302, watts: 450, length: 290, high: 138, thick: 48, noise: 28, shape: 'hybrid', rad: 360, leds: 16, white: true, shell: 0xeceeed, color: 0xc99a2e, tones: ['white', 'brass'] },
+  tiger95w: { type: 'gpu', name: 'Tiger 95 Hydro', price: 1620, level: 9, speed: 268, watts: 420, length: 285, high: 130, thick: 29, noise: 0, shape: 'water', water: true, drag: 0.34, metal: 'copper', color: 0xc2282d, tones: ['black', 'red'] },
   tiger85:  { type: 'gpu', name: 'Tiger 85', price: 750, level: 5, speed: 190, watts: 300, length: 304, high: 137, thick: 40, noise: 35, shape: 'slim', leds: 10, color: 0xf08a4b, tones: ['black', 'silver'] },
   tiger90:  { type: 'gpu', name: 'Tiger 90', price: 900, level: 6, speed: 215, watts: 340, length: 340, high: 142, thick: 68, noise: 36, shape: 'flagship', leds: 20, color: 0xe2683c, tones: ['black', 'red'] },
   tiger95:  { type: 'gpu', name: 'Tiger 95', price: 1400, level: 9, speed: 260, watts: 420, length: 355, high: 149, thick: 75, noise: 37, shape: 'flagship', leds: 24, color: 0xc2282d, tones: ['black', 'red'] },
@@ -138,7 +144,11 @@ export const PARTS = {
   twin:     { type: 'cooler', name: 'Twin Peak', price: 85, level: 4, resist: 0.25, height: 155, noise: 30, shape: 'dual', tones: ['black', 'silver'] },
   drift240: { type: 'cooler', name: 'Drift 240', price: 110, level: 4, resist: 0.2, height: 55, noise: 27, shape: 'aio', rad: 240, leds: 12, tones: ['black'] },
   glacier:  { type: 'cooler', wide: true, name: 'Glacier', price: 110, level: 5, resist: 0.22, height: 165, noise: 27, shape: 'dual', tones: ['silver', 'blue'] },
-  monolith: { type: 'cooler', name: 'Monolith', price: 110, level: 5, resist: 0.44, height: 158, noise: 0, shape: 'fanless', tones: ['black'] },
+  monolith: { type: 'cooler', name: 'Monolith', price: 110, level: 5, resist: 0.44, still: 0.62, height: 158, noise: 0, shape: 'fanless', tones: ['black'] },
+  // Coolers without a fan of their own. `resist` is what they manage in a gentle breeze from the case, and `still` what is left of that in dead air.
+  cairn:    { type: 'cooler', name: 'Cairn', price: 38, level: 3, resist: 0.62, still: 0.9, height: 69, noise: 0, shape: 'lump', tones: ['black'] },
+  wreath:   { type: 'cooler', name: 'Wreath', price: 85, level: 5, resist: 0.5, still: 0.74, height: 113, noise: 0, shape: 'wreath', tones: ['brown', 'brass'] },
+  menhir:   { type: 'cooler', name: 'Menhir', price: 150, level: 7, resist: 0.34, still: 0.56, height: 158, noise: 0, shape: 'menhir', tones: ['silver', 'grey'] },
   drift280: { type: 'cooler', wide: true, name: 'Drift 280', price: 130, level: 5, resist: 0.19, height: 55, noise: 26, shape: 'aio', rad: 280, leds: 12, white: true, tones: ['white'] },
   drift360: { type: 'cooler', wide: true, name: 'Drift 360', price: 160, level: 6, resist: 0.18, height: 55, noise: 25, shape: 'aio', rad: 360, leds: 16, tones: ['black'] },
   frost:    { type: 'cooler', wide: true, name: 'Frostbite', price: 135, level: 8, resist: 0.21, height: 168, noise: 25, shape: 'dual', leds: 10, tones: ['black', 'grey'] },
@@ -146,6 +156,29 @@ export const PARTS = {
   stubby:   { type: 'cooler', name: 'Stubby Tower', price: 65, level: 4, resist: 0.29, height: 128, noise: 29, shape: 'tower', tones: ['silver', 'black'] },
   frostmax: { type: 'cooler', wide: true, name: 'Frostbite Max', price: 190, level: 10, resist: 0.19, height: 168, noise: 22, shape: 'dual', leds: 10, tones: ['black', 'grey'] },
   tidepool: { type: 'cooler', wide: true, name: 'Tidepool loop kit', price: 750, level: 8, resist: 0.18, height: 40, noise: 22, shape: 'loop', rad: 360, loop: true, leds: 14, tones: ['silver', 'black'] },
+
+  // A water loop from separate parts, for full-size cases. A `waterblock` sits on the processor and does nothing by itself. `metal` has to be the same
+  // everywhere in one loop. `drag` is how hard it is to push water through a part, and `head` and `slip` say how hard a pump pushes: see flowOf in loop.js.
+  // And `bore` the same for the fittings and the tube. `pull` is how many watts each fan's worth of a radiator carries off per degree.
+  barnacle: { type: 'cooler', name: 'Barnacle block', price: 45, level: 8, resist: 0.11, height: 40, noise: 0, shape: 'block', waterblock: true, drag: 0.83, metal: 'aluminium', tones: ['silver', 'grey'] },
+  limpet:   { type: 'cooler', wide: true, name: 'Limpet block', price: 90, level: 8, resist: 0.08, height: 40, noise: 0, shape: 'block', waterblock: true, drag: 0.58, metal: 'copper', tones: ['black', 'silver'] },
+  limpetw:  { type: 'cooler', wide: true, name: 'Limpet block, white', price: 115, level: 9, resist: 0.075, height: 40, noise: 0, shape: 'block', waterblock: true, drag: 0.42, metal: 'copper', leds: 12, white: true, tones: ['white', 'silver'] },
+  weir240a: { type: 'rad', drag: 0.2, name: 'Weir Light 240', price: 45, level: 8, rad: 240, pull: 5, noise: 23, metal: 'aluminium', tones: ['black'] },
+  weir360a: { type: 'rad', drag: 0.28, name: 'Weir Light 360', price: 75, level: 8, rad: 360, pull: 5, noise: 24, metal: 'aluminium', tones: ['black'] },
+  weir240:  { type: 'rad', drag: 0.125, name: 'Weir 240', price: 80, level: 8, rad: 240, pull: 6, noise: 22, metal: 'copper', tones: ['black'] },
+  weir280:  { type: 'rad', drag: 0.12, name: 'Weir 280', price: 105, level: 8, rad: 280, pull: 6, noise: 21, metal: 'copper', white: true, tones: ['white'] },
+  weir360:  { type: 'rad', drag: 0.17, name: 'Weir 360', price: 150, level: 8, rad: 360, pull: 6, noise: 23, metal: 'copper', tones: ['black'] },
+  weir360w: { type: 'rad', drag: 0.17, name: 'Weir 360 White', price: 165, level: 9, rad: 360, pull: 6, noise: 23, metal: 'copper', white: true, tones: ['white'] },
+  otter:    { type: 'pump', head: 47.2, slip: 2.23, name: 'Otter pump', price: 50, level: 8, noise: 29, color: 0x23272b, tones: ['black'] },
+  manatee:  { type: 'pump', head: 38.8, slip: 1.52, name: 'Manatee pump', price: 95, level: 8, noise: 16, color: 0xc9d1d6, tones: ['silver'] },
+  pickle:   { type: 'tank', name: 'Pickle Jar tank', price: 40, level: 8, color: 0x23272b, tones: ['black'] },
+  demijohn: { type: 'tank', name: 'Demijohn tank', price: 85, level: 9, color: 0xeef0f2, leds: 10, tones: ['white'] },
+  grip13:   { type: 'fits', name: 'Grip fittings, soft 13', price: 45, level: 8, bore: 'soft 13 mm', color: 0xc9d1d6, tones: ['silver'] },
+  grip16:   { type: 'fits', name: 'Grip fittings, soft 16', price: 55, level: 8, bore: 'soft 16 mm', color: 0x2c3136, tones: ['black'] },
+  collar14: { type: 'fits', name: 'Collar fittings, hard 14', price: 95, level: 8, bore: 'hard 14 mm', hard: true, color: 0xc99a2e, tones: ['brass'] },
+  noodle13: { type: 'tube', name: 'Noodle tube 13', price: 15, level: 8, bore: 'soft 13 mm', tones: ['clear'] },
+  noodle16: { type: 'tube', name: 'Noodle tube 16', price: 20, level: 8, bore: 'soft 16 mm', thick: true, tones: ['clear'] },
+  icicle14: { type: 'tube', name: 'Icicle tube 14', price: 40, level: 8, bore: 'hard 14 mm', hard: true, tones: ['clear'] },
 
   dash250:  { type: 'ssd', name: 'Dash 250 GB', price: 30, level: 1, gb: 250, mbs: 3500 },
   dash500:  { type: 'ssd', name: 'Dash 500 GB', price: 45, level: 1, gb: 500, mbs: 3500 },
@@ -250,13 +283,13 @@ export const PARTS = {
   muffin:   { type: 'keyboard', name: 'Muffin Tin 40', price: 165, level: 6, tones: ['white', 'silver'], kb: { size: 'g40', case: 'aluminium', mount: 'gasket', plate: 'aluminium', switch: 'pebbledash', caps: 'flat', colour: 'milk', mods: ['stabs', 'lube', 'foam'] } },
   custom:   { type: 'keyboard', name: 'Custom keyboard', price: 60, level: 1, made: true, tones: ['white'], kb: { size: 'k65', case: 'plastic', mount: 'tray', plate: 'steel', switch: 'custard', caps: 'thin', colour: 'oatmeal', mods: [] } },
 
-  dormouse: { type: 'mouse', name: 'Dormouse', price: 14, level: 1, grams: 88, quiet: true, color: 0x3a4249, tones: ['black'] },
-  wren:     { type: 'mouse', name: 'Wren', price: 38, level: 2, grams: 76, wireless: true, color: 0xeef0f0, tones: ['white'] },
-  gnat:     { type: 'mouse', name: 'Gnat', price: 65, level: 3, grams: 52, color: 0x23272b, tones: ['black'] },
-  badger:   { type: 'mouse', name: 'Badger', price: 58, level: 3, grams: 128, upright: true, color: 0x565f5a, tones: ['grey'] },
-  tortoise: { type: 'mouse', name: 'Tortoise', price: 72, level: 4, grams: 170, ball: true, upright: true, quiet: true, color: 0x2c3136, tones: ['black', 'red'] },
-  hornet:   { type: 'mouse', name: 'Hornet', price: 135, level: 6, grams: 49, wireless: true, color: 0xf0b429, tones: ['yellow', 'black'] },
-  petalm:   { type: 'mouse', name: 'Petal mouse', price: 48, level: 4, grams: 69, wireless: true, quiet: true, color: 0xf0a3bf, tones: ['pink'] },
+  dormouse: { type: 'mouse', form: 'office', name: 'Dormouse', price: 14, level: 1, grams: 88, quiet: true, color: 0x3a4249, tones: ['black'] },
+  wren:     { type: 'mouse', form: 'travel', name: 'Wren', price: 38, level: 2, grams: 76, wireless: true, color: 0xeef0f0, tones: ['white'] },
+  gnat:     { type: 'mouse', form: 'comb', name: 'Gnat', price: 65, level: 3, grams: 52, color: 0x23272b, tones: ['black'] },
+  badger:   { type: 'mouse', form: 'upright', name: 'Badger', price: 58, level: 3, grams: 128, upright: true, color: 0x565f5a, tones: ['grey'] },
+  tortoise: { type: 'mouse', form: 'ball', name: 'Tortoise', price: 72, level: 4, grams: 170, ball: true, upright: true, quiet: true, color: 0x2c3136, tones: ['black', 'red'] },
+  hornet:   { type: 'mouse', form: 'sym', name: 'Hornet', price: 135, level: 6, grams: 49, wireless: true, color: 0xf0b429, tones: ['yellow', 'black'] },
+  petalm:   { type: 'mouse', form: 'ergo', name: 'Petal mouse', price: 48, level: 4, grams: 69, wireless: true, quiet: true, color: 0xf0a3bf, tones: ['pink'] },
 
   earmuff:  { type: 'headset', name: 'Earmuff', price: 22, level: 1, grams: 260, color: 0x23272b, tones: ['black'] },
   herald:   { type: 'headset', name: 'Herald', price: 60, level: 2, grams: 290, mic: true, color: 0x2c3136, tones: ['black', 'red'] },
@@ -266,7 +299,8 @@ export const PARTS = {
   cathedral: { type: 'headset', name: 'Cathedral', price: 390, level: 8, grams: 370, open: true, color: 0xb9c0c3, tones: ['silver', 'black'] },
 };
 
-export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', hdd: 'Big drives', gpu: 'Graphics cards', card: 'Expansion cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', screen: 'Small screens', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones' };
+// The shapes of the mice are in mice.js.
+export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', rad: 'Radiators', pump: 'Water pumps', tank: 'Water tanks', fits: 'Tube fittings', tube: 'Water tube', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', hdd: 'Big drives', gpu: 'Graphics cards', card: 'Expansion cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', screen: 'Small screens', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones' };
 
 const tb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
 const colours = (p) => (p.tones ? `, ${p.tones.join(' and ')}` : '');
@@ -276,12 +310,18 @@ export function specs(p) {
     case 'cpu': return `Socket ${p.socket}, speed ${p.speed}, ${p.cores} cores, ${p.watts} W${p.about ? `, ${p.about}` : ''}`;
     case 'board': return `${sizeOf(p)}, socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, ${['no spare card slot', 'one spare card slot', 'two spare card slots'][spareSlots(p).length]}${p.wifi ? ', wireless built in' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
     case 'ram': return `${p.ram}, one stick, ${p.tall} mm tall${colours(p)}${lights(p)}`;
-    case 'gpu': return `${p.vram ? `For workstations, ${p.vram} GB of memory, speed` : 'Speed'} ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : ''}`;
+    case 'gpu': return `${p.vram ? `For workstations, ${p.vram} GB of memory, speed` : 'Speed'} ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : p.rad ? `. Brings its own ${p.rad} mm radiator` : ''}`;
     case 'card': return `${GIVES[p.gives].name}, ${GIVES[p.gives].say(p.rate)}${{ wifi: ', with an antenna', sound: ', takes over the speakers', capture: ', records what is on the screen' }[p.gives]}${colours(p)}`;
     case 'psu': return `${p.small ? 'Small, ' : ''}${p.watts} W, ${p.noise} dB, ${{ bare: 'loose coloured wires', black: 'black cables', white: 'white', best: 'socket panel', copper: 'copper', pink: 'pink' }[p.grade]}`;
-    case 'cooler': return `${p.rad ? `${p.rad} mm radiator` : `${p.height} mm tall`}, ${p.resist < 0.24 ? 'best' : p.resist < 0.32 ? 'strong' : 'basic'} cooling, ${p.noise ? `${p.noise} dB` : 'silent'}${p.wide ? ', covers the largest chips' : ''}${colours(p)}${lights(p)}`;
+    case 'cooler': if (p.waterblock) return `${p.metal[0].toUpperCase()}${p.metal.slice(1)} water block, ${p.resist < 0.1 ? 'best' : 'strong'} cooling${p.wide ? ', covers the largest chips' : ''}. Needs a pump, a tank, a radiator, fittings and tube${colours(p)}${lights(p)}`;
+      return `${p.rad ? `${p.rad} mm radiator` : `${p.height} mm tall`}, ${p.resist < 0.24 ? 'best' : p.resist < 0.32 ? 'strong' : 'basic'} cooling, ${p.noise ? `${p.noise} dB` : 'no fan of its own, so it lives on a breeze through the case'}${p.wide ? ', covers the largest chips' : ''}${colours(p)}${lights(p)}`;
     case 'ssd': return `${tb(p.gb)}, reads ${p.mbs.toLocaleString('en-US')} MB/s${p.sink ? ', with heatsink' : ''}`;
     case 'case': return `${sizeOf(p)}${p.shape === 'sandwich' ? ', the card sits behind the board' : p.shape ? ', slim as a console' : ''}, looks ${'★'.repeat(p.look)}, ${p.small ? 'small power supplies only, ' : ''}cards to ${p.maxGpu} mm${p.thick ? ` long and ${p.thick} mm thick${p.thickBig ? ` (${p.thickBig} with a standard power supply)` : ''}` : ''}, coolers to ${p.maxCooler} mm${p.wall ? ', less beside a thick card' : ''}, ${p.maxRad ? `radiators to ${p.maxRad} mm` : 'no radiators'}${colours(p)}${p.air < 0.05 ? ', airy' : ''}${p.hush ? ', padded walls' : ''}`;
+    case 'rad': return `${p.rad} mm, ${p.metal}, carries off ${Math.round((p.rad / 120) * p.pull)} W for every degree, ${p.noise} dB${colours(p)}`;
+    case 'pump': return `Moves the water, ${p.head > 40 ? 'pushes hard' : 'smooth and steady'}, ${p.noise} dB${colours(p)}`;
+    case 'tank': return `Feeds the pump, and shows the coolant${colours(p)}${lights(p)}`;
+    case 'fits': return `For ${p.bore} tube${colours(p)}`;
+    case 'tube': return `${p.bore[0].toUpperCase()}${p.bore.slice(1)}${p.hard ? ', has to be bent to fit' : ', goes where you push it'}`;
     case 'hdd': return `${tb(p.rate)}, ${p.noise} dB, needs a bay, and slow`;
     case 'screen': return `${p.wide} by ${p.high} mm, for the back wall${p.wide > 90 ? ', not for the smallest cases' : ''}${colours(p)}`;
     case 'fan': return `${p.air >= 1.6 ? 'Strong' : p.air >= 1.2 ? 'Good' : 'Gentle'} airflow, ${p.noise} dB${colours(p)}${p.leds ? `, ${p.leds} lights (5 V)` : ''}`;

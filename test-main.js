@@ -86,6 +86,14 @@ function open() {
   const done = saved(); const [mine] = done.jobs; mine.pc.dust.fill(false); R.pressPower(mine.pc); assert(R.finish(done, mine).waiting); done.time += 10; const { cash } = done; const { due } = done.pickups[0]; disk.set('pc-workshop', JSON.stringify(done));
   g = open(); g.press('go-on'); g.go('counter'); await pause(5); await g.answer('ok'); assert.deepEqual([saved().pickups.length, saved().tally.counter], [0, 1]); assert(saved().cash >= cash + due, 'nobody paid');
 }
+{ // R. orders a PC that does not exist yet, so he brings none. The shop goes on, his order can be taken, and a save made while he waits still opens.
+  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), rep: 1000, jobs: [], inbox: [] }; R.endDay(s); assert.equal(s.callers[0].job.finale, 1); s.time = s.callers[0].at; s.event = null; const { id } = s.callers[0].job; disk.set('pc-workshop', JSON.stringify(s));
+  let g = open(); let seen = null; g.scene.setGuest = (who) => { seen = who; }; g.press('go-on'); g.frame(2); assert.deepEqual([seen?.name, seen?.box], ['R.', undefined]); g = open(); g.press('go-on'); g.go('counter'); await g.answer('yes'); assert(saved().jobs.some((j) => j.id === id), 'his order cannot be taken');
+}
+{ // Four swings bring a wall down, and only then is the room there.
+  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), cash: 9000, callers: [], inbox: [], later: [] }; assert.equal(R.fitOut(s, 'backroom'), ''); const jobs = R.maxJobs(s); disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on');
+  for (let i = 0; i < 4; i++) { assert.deepEqual(saved().fit.standing, ['backroom']); g.go('wall:backroom'); } assert.equal(saved().fit.standing, undefined); assert.equal(R.maxJobs(saved()), jobs + 2);
+}
 { // Part pictures are taken one at a time while the game runs, so a page full of them does not freeze it.
   disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), callers: [] })); const g = open(); g.press('go-on'); g.go('computer'); g.press('app', 'parts'); g.press('type', 'gpu'); assert.match(g.$('computer').innerHTML, /<img src="data:image\/svg[^"]*#pika40"/, 'the page waited for its pictures');
   document.shown = [{ id: 'pika50' }, { id: 'pika60' }]; const taken = []; g.scene.photo = (id) => { taken.push(id); return 'x'; }; g.frame(0.01); assert.deepEqual(taken, ['pika50'], 'a picture was taken for nobody'); g.frame(0.01); assert.deepEqual(taken, ['pika50', 'pika60']); assert.equal(document.shown[0].src, 'x');
@@ -122,6 +130,14 @@ function open() {
 { // The keyboard mat: build one, and it is paid for and in the stock.
   const s = { ...R.newGame(), cash: 1000, callers: [], inbox: [] }; s.fit.owned.push('keymat'); disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on'); g.go('keys'); await pause(5); g.press('kbtab', 'case'); g.press('kbpick', 'wood'); g.press('kbbuild');
   assert.equal(saved().items[0].kb.case, 'wood'); assert.equal(saved().cash, 1000 - KB.costOf(saved().items[0].kb)); await g.answer('ok');
+}
+{ // Two ports are joined with hard tube: the bending comes first, leaving puts the tube down, and a bend made well once can be repeated.
+  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), callers: [], inbox: [] }; let job; do job = R.makeJob(s, 'dust'); while (!(job.pc = R.withParts(job.pc, { case: 'gust', board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: null, gpu: 'lynx70', psu: 'brick1000', hdd: null, fan1: null, fan2: null, fan3: null, cooler: 'limpet', rad1: 'weir240', pump: 'otter', tank: 'pickle', fits: 'collar14', tube: 'icicle14' })));
+  s.inbox.push(job); R.accept(s, job.id); Object.assign(job.pc, { joins: {}, panel: { on: false, screws: [true, true] }, coolant: { color: 'clear', level: 0, murky: false, tested: false } }); disk.set('pc-workshop', JSON.stringify(s));
+  const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'cable'); const pc = () => saved().jobs[0].pc; const from = (slot) => g.work(R.targets(pc(), 'cable').find((t) => t.kind === 'end' && t.slot === slot)); const to = (tube, slot) => g.work(R.targets(pc(), 'cable', { tube }).find((t) => t.kind === 'join' && t.slot === slot));
+  from('tank'); assert.match(g.$('panel').innerHTML, /One end is on the water tank/); to('tank', 'pump'); assert.match(g.$('bend').innerHTML, /Bend 1 of/); await g.answer(''); assert.deepEqual(pc().joins, {}, 'a tube that was put down is on');
+  to('tank', 'pump'); g.press('gun'); globalThis.document.fire('input', { target: { dataset: { act: 'angle' }, value: '90' } }); g.press('letgo'); g.press('bendbuy'); g.press('bendok'); await pause(5); assert.deepEqual([pc().joins, pc().bends], [{ tank: 'pump' }, { tank: 65 }]);
+  from('pump'); from('pump'); assert.doesNotMatch(g.$('panel').innerHTML, /One end is on/); for (const [a, b] of [['pump', 'cooler'], ['cooler', 'rad1'], ['rad1', 'tank']]) { from(a); to(a, b); g.press('bendbuy'); g.press('bendok'); await pause(5); } assert.match(g.$('toast').textContent, /ring is closed/); assert(R.closed(pc()));
 }
 { // Compatibility mode is kept, and starts the game again with the shop saved.
   let again = 0; globalThis.location = { reload() { again++; } }; disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), cash: 555 })); const g = open(); g.press('go-on'); g.press('settings'); const flip = (on) => globalThis.document.fire('input', { target: { dataset: { act: 'compat' }, checked: on } });

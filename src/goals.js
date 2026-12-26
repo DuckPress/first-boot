@@ -35,6 +35,7 @@ export const GOALS = {
   gear: { name: 'Nothing we cannot do', text: 'Own all the gear for harder jobs.', cash: 500, of: GEAR.length, now: (s) => had(s.fit.owned, GEAR) },
   tools: { name: 'Full toolbox', text: 'Buy every tool at the Academy.', cash: 300, of: TOOLS.length, now: (s) => had(s.tools, TOOLS) },
   annex: { name: 'Through the wall', text: 'Take over the shop next door.', cash: 500, of: 1, now: (s) => had(s.fit.owned, ['annex']) },
+  floor: { name: 'Room to swing a hammer', text: 'Turn the whole place into one big floor.', cash: 800, of: 1, now: (s) => had(s.fit.owned, ['bigfloor']) },
   ten: { name: 'Ten in a row', text: 'Ten customers running give you five stars.', cash: 400, of: 10, now: (s) => s.tally.best },
   month: { name: 'A month of mornings', text: 'Open the shop on day 30.', cash: 300, of: 30, now: (s) => s.day },
   saved: { name: 'For a rainy day', text: 'Have $10,000 in the bank.', cash: 500, of: 10000, now: (s) => Math.max(0, s.cash) },

@@ -154,6 +154,21 @@ export const EMAILS = {
   ],
   'loop-murky': [['Pond water', 'My loop used to be clear pink. Now something is living in it, and the PC runs hot.']],
   'loop-leak': [['There is a stain on my desk', 'It is pink and it was not there on Monday. The PC keeps switching itself off.']],
+  hush: [
+    ['The last thing I can hear', 'I record birds, at night, at my desk. The fan on the processor is the last thing I can still hear. Take it away. The case may keep a slow one. {temp} °C or cooler, please.'],
+    ['A monk asked me to write', 'We copy old books here, and we do not speak before noon. The PC does. Can its processor live without a fan? It should stay at {temp} °C or cooler.'],
+  ],
+  'loop-air': [['My PC is thirsty', 'It gurgles like a bath. I have looked everywhere for a puddle and there is none, but the tank used to be full.']],
+  'loop-pump': [['Tick, tick, tick', 'The coolant used to dance about in the tank. Now it sits there and something ticks. The PC gives up after a minute.']],
+  'loop-crust': [['It looks like my kettle', 'My cousin put in a new radiator, a cheaper and lighter one. Since then everything grows a white crust, and the PC gets hot. My cousin says it is not that.']],
+  plumb: [
+    ['All of it under water', 'I want the processor and the graphics card on one loop. Separate parts, not a kit, because I like to say the names. It should stay at {temp} °C or cooler when I work it hard.'],
+    ['The deep end', 'My friends all have a kit. I want the real one: every part chosen by you, and the graphics card on the same water. Keep it at {temp} °C or cooler, please.'],
+  ],
+  'plumb-hard': [
+    ['Pipes like an old submarine', 'Processor and graphics card on one loop, with hard tube. Straight lines and proper corners. I will pay for good bends, and I will look at every one. {temp} °C or cooler, please.'],
+    ['For the front window', 'It goes in the window of my bar. One loop for the processor and the graphics card, in hard clear tube, bent as if a machine had done it. And no more than {temp} °C.'],
+  ],
   keys: [
     ['I want to hear it', 'I have listened to four hours of people typing, and now mine sounds wrong. I want one that sounds {sound}, with {feel}. {size}.{colour}'],
     ['A keyboard, but a proper one', 'I write all day. Build me one that sounds {sound}. Under my fingers I want {feel}. {size}.{colour}'],

@@ -2,6 +2,7 @@
 // what the daylight falls on, what shines after dark, and the names of the shops. Its light and shade are worked out here, once, and painted
 // into the corners, so it costs next to nothing to draw. room.js only tells it what colour the daylight is.
 import * as THREE from 'three';
+import { ADD_ONLY } from './glow.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { texture, SIGNS } from './textures.js';
 import { dice } from './people.js';
@@ -97,7 +98,7 @@ export function createStreet(scene, { floor, wall, window: atWindow, door: atDoo
   // Whatever is far away takes on the colour of the sky.
   const hazy = (m) => { m.onBeforeCompile = (s) => { s.uniforms.haze = haze; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFar;').replace('#include <project_vertex>', '#include <project_vertex>\nvFar = - mvPosition.z;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFar; uniform vec3 haze;').replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, haze, smoothstep( 60.0, 150.0, vFar ) * 0.8 );\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'street'; return m; };
   const day = hazy(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); const names = hazy(new THREE.MeshBasicMaterial({ map: texture('shopnames'), transparent: true, toneMapped: false }));
-  const night = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }); const group = new THREE.Group(); group.name = 'keep'; scene.add(group);
+  const night = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...ADD_ONLY }); const group = new THREE.Group(); group.name = 'keep'; scene.add(group);
   for (const [seed, way, gap] of [['the window', -1, atWindow], ['the door', 1, atDoor]]) {
     const { solid, glow, signs } = side(seed, gap); const g = new THREE.Group(); g.position.set(way * (wall + 0.3), floor - 0.03, 0); if (way < 0) { g.rotation.y = Math.PI; g.position.z = 2 * gap; } group.add(g);
     for (const [shape, material] of [[solid, day], [glow, night], [signs, names]]) { const m = new THREE.Mesh(shape, material); m.raycast = () => {}; g.add(m); }

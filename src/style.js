@@ -1,6 +1,7 @@
 // Lights, themes and the style score. Which looks go together is this game's opinion, so the numbers here are easy to change.
 import { PARTS } from './parts.js';
 import { neatness } from './cables.js';
+import { craft, FINE } from './loop.js';
 
 export const COLOURS = {
   'Ice white': '#eaf4ff', 'Warm white': '#ffb46b', Red: '#ff1a1a', Orange: '#ff6a00', Green: '#19ff5a', Cyan: '#00e5ff', Blue: '#1f55ff', Violet: '#6a2bff', Magenta: '#ff2bd6', Pink: '#ff6fb5', Off: '#000000',
@@ -26,7 +27,7 @@ export const WISHES = {
   strips: { text: 'two light strips', ok: (pc) => ['strip1', 'strip2', 'strip3'].filter((s) => pc.parts[s]).length >= 2 },
   memory: { text: 'memory that lights up', ok: (pc) => !!PARTS[pc.parts.ram1?.id]?.leds },
   sleeves: { text: 'a cable set', ok: (pc) => !!pc.parts.sleeves },
-  liquid: { text: 'liquid cooling', ok: (pc) => !!PARTS[pc.parts.cooler?.id]?.rad },
+  liquid: { text: 'liquid cooling', ok: (pc) => { const p = PARTS[pc.parts.cooler?.id]; return !!(p?.rad || p?.waterblock); } },
 };
 
 const FANS = ['fan1', 'fan2', 'fan3'];
@@ -52,7 +53,7 @@ export function whyNoPlug(pc, slot) {
 // Every lit part, with how many lights hang on the 5 V plugs and whether that is too many.
 export function lighting(pc) {
   const plugged = ledSlots(pc).filter((s) => pc.cables[ledKey(s)]);
-  const own = ['board', 'gpu', 'cooler', 'ram1', 'ram2', 'sleeves'].filter((s) => part(pc, s)?.leds);
+  const own = ['board', 'gpu', 'cooler', 'ram1', 'ram2', 'sleeves', 'tank'].filter((s) => part(pc, s)?.leds);
   const leds = plugged.filter((s) => part(pc, s).plug === 5).reduce((n, s) => n + part(pc, s).leds, 0);
   return { lit: [...plugged, ...own], leds, budget: ledBudget(pc), over: leds > ledBudget(pc), dark: ledSlots(pc).length - plugged.length };
 }
@@ -82,7 +83,7 @@ export function styleScore(pc, { theme, wish }, allPlugged) {
   const plain = { tones: part(pc, 'psu')?.grade === 'bare' ? ['yellow', 'red', 'black'] : ['black'] };
   const seen = { case: [part(pc, 'case')], gpu: [part(pc, 'gpu')], board: [part(pc, 'board')], cooler: [part(pc, 'cooler')], fans: fans.map((s) => part(pc, s)), ram: sticks.map((s) => part(pc, s)), sleeves: [part(pc, 'sleeves') || plain] };
   // A radiator brings its own fans, so a build without separate ones is judged by its cooler.
-  if (!fans.length && part(pc, 'cooler')?.rad) seen.fans = seen.cooler;
+  if (!fans.length && (part(pc, 'cooler')?.rad || pc.parts.rad1 || pc.parts.rad2)) seen.fans = seen.cooler;
   if (!fans.length && part(pc, 'case')?.places?.length === 0) seen.fans = seen.case; // nowhere to put one
   const good = [...(t.body || []), ...t.accent];
   let weight = 0;
@@ -104,7 +105,7 @@ export function styleScore(pc, { theme, wish }, allPlugged) {
   else lights = 25 * lampMatch(color, t.light) * (t.effects.includes(effect) ? 1 : 0.6);
 
   const tidy = Math.round(5 * neatness(pc)) + (allPlugged ? 5 : 0) + (STRIPS.some((s) => part(pc, s)?.id === 'dots' || part(pc, s)?.plug === 12) ? 0 : 5) + (light.dark || light.over || fault ? 0 : 5);
-  const finish = (new Set(fans.map((s) => pc.parts[s].id)).size <= 1 ? 5 : 0) + (new Set(sticks.map((s) => pc.parts[s].id)).size === 1 ? 5 : 0) + (!wish || WISHES[wish].ok(pc) ? 5 : 0);
+  const finish = Math.min(15, (craft(pc) >= FINE ? 5 : 0) + (new Set(fans.map((s) => pc.parts[s].id)).size <= 1 ? 5 : 0) + (new Set(sticks.map((s) => pc.parts[s].id)).size === 1 ? 5 : 0) + (!wish || WISHES[wish].ok(pc) ? 5 : 0)); // well bent tubes make up for something else
   const round = Math.round;
   return { colours: round(colours), lights: round(lights), tidy, finish, total: round(colours) + round(lights) + tidy + finish };
 }

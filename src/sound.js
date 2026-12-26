@@ -69,6 +69,7 @@ export function createSound(prefs) {
     dust() { puff(3600, 420, { type: 'highpass', loud: 0.07, rise: 0.05 }); },
     tie() { for (let i = 0; i < 8; i++) puff(1900 + i * 190, 13, { at: i * 0.026, loud: 0.15, q: 5 }); },
     pick() { puff(900, 60, { loud: 0.14, to: 1500 }); }, route() { puff(700, 200, { type: 'lowpass', loud: 0.3, rise: 0.05, to: 1400 }); puff(1500, 22, { at: 0.17, loud: 0.2, q: 3 }); }, untie() { puff(3000, 26, { loud: 0.3, q: 3 }); },
+    end() { puff(1200, 40, { loud: 0.18, q: 3 }); }, join() { puff(600, 90, { type: 'lowpass', loud: 0.4 }); puff(2200, 26, { at: 0.08, loud: 0.3, q: 4 }); },
     fill() { bubbles(6, 170, 330); }, drain() { bubbles(9, 110, 240); puff(700, 700, { loud: 0.05, rise: 0.1, to: 350 }); },
     gurgle() { bubbles(14, 90, 210); },
     paste() { puff(650, 220, { type: 'lowpass', loud: 0.28, rise: 0.06, to: 260 }); },

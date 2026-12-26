@@ -25,7 +25,9 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   }
   if (kit) unpack();
   const all = (mode, kind) => { while (look(mode, null, (t) => t.kind === kind)) go(mode, null, (t) => t.kind === kind); };
+  const was = {}; // where each radiator hung
   const take = (slot) => {
+    was[slot] = pc.parts[slot]?.at;
     const above = R.SLOT_IDS.filter((s) => R.SLOTS[s].needs === slot && pc.parts[s]).flatMap(take);
     let item = null;
     while (!item) item = go('remove', null, (t) => t.slot === slot);
@@ -35,7 +37,8 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
     if (slot === 'cooler' && !pc.paste) go('install', 'paste', (t) => t.kind === 'paste');
     // Like a person would, hang a radiator where nothing else still has to go.
     const later = (s) => pc.parts[s]?.id || out[s]?.id || (s in plan ? plan[s] : job.before[s]);
-    const front = PARTS[item.id].rad && (later('fan3') || PARTS[later('ram1')]?.tall > 50 || PARTS[later('ram2')]?.tall > 50);
+    const own = R.RAD_SLOTS.includes(slot) && PARTS[item.id].rad; const other = own && R.RAD_SLOTS.find((s) => s !== slot); const same = own && item.id === job.before[slot] && was[slot] !== 'low' && was[slot];
+    const front = own && (same ? same === 'front' : (PARTS[later(other)]?.rad && later(other) === job.before[other] && (pc.parts[other]?.at || was[other]) === 'top') || (later('fan3') || PARTS[later('ram1')]?.tall > 50 || PARTS[later('ram2')]?.tall > 50));
     go('install', item, (t) => t.kind === 'slot' && t.slot === slot && (!front || t.i === 1));
   };
   while (pc.panel.on) go('remove', null, (t) => t.slot === 'panel');
@@ -66,6 +69,11 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   for (const s of R.CARD_SLOTS) if (pc.parts[s]?.crooked) fit(s, take(s)[0].item);
   if (!pc.paste || pc.parts.cooler.at === 'low') { const [c] = take('cooler'); fit('cooler', c.item); }
   all('cable', 'cable');
+  // Any end will do to start with. The other end goes where most people would put it, if that is still free.
+  while (look('cable', null, (t) => t.kind === 'end')) {
+    const { slot } = R.targets(pc, 'cable').find((t) => t.kind === 'end'); const held = { tube: slot }; const next = R.joinAll(pc)[slot];
+    go('cable', held, R.targets(pc, 'cable', held).some((t) => t.kind === 'join' && t.slot === next) ? (t) => t.kind === 'join' && t.slot === next : (t) => t.kind === 'join');
+  }
   all('cable', 'untie');
   for (const c of ROUTED) if (!pc.tidy && pc.cables[c] && routeOf(pc, c) !== bestRoute(pc, c)) {
     go('cable', null, (t) => t.kind === 'pick' && t.slot === c);
@@ -78,6 +86,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   pc.virus = false; // the scan on the test screen
   const result = R.pressPower(pc);
   assert(result.ok, `${job.type}: ${result.text}`);
+  while (R.airIn(pc)) { did('look'); R.rock(pc); }
   for (const kind of Object.keys(job.goals.cards || {})) if (R.linkOf(pc, kind).state === 'off') { did('look'); R.flipLink(pc, kind); }
   if (job.goals.files) assert.equal(R.restore(state, job), '');
   if (job.goals.same) { did('tune'); assert(R.setTune(pc, R.limitOf(pc) - 2), 'it will not run any faster'); }

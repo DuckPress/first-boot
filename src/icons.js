@@ -7,7 +7,7 @@ export const SIGNS = {
   safe: sign('M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'), unsafe: sign('M12 4l9 16H3zM12 10v4M12 17v.1'),
   jobs: sign('M14.500 6.500a4 4 0 0 1 5-1l-2.500 2.500 1 2 2 .5 1.500-2a4 4 0 0 1-6 4.500L8 20.500 4 16.500 11.500 9a4 4 0 0 1 3-2.500z'), parts: sign('M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'), used: sign('M4 5h16v11H4zM12 16v4M8 20h8'),
   shop: sign('M4 10l2-5h12l2 5M5 10v9h14v-9M4 10h16M10 19v-5h4v5'), rent: sign('M4 11l8-7 8 7M6 10v10h12V10'), goals: sign('M12 4l2.500 5 5.500.8-4 3.900 1 5.500-5-2.700-5 2.700 1-5.500-4-3.900 5.500-.8z'),
-  window: sign('M4 5h16v14H4zM8 9h8v6H8z'), bench2: sign('M3 8h18M6 8v11M18 8v11M6 13h12'), annex: sign('M3 20V10l6-5 6 5v10zM15 20h6v-8l-6-2M8 20v-5h2v5'),
+  window: sign('M4 5h16v14H4zM8 9h8v6H8z'), bench2: sign('M3 8h18M6 8v11M18 8v11M6 13h12'), annex: sign('M3 20V10l6-5 6 5v10zM15 20h6v-8l-6-2M8 20v-5h2v5'), backroom: sign('M4 20V5h16v15M9 20V10h6v10M12 5v2'), bigfloor: sign('M3 8l9-4 9 4v12H3zM8 20v-8M16 20v-8'), wetbench: sign('M3 9h18M5 9v10M19 9v10M12 12c2 3 2 4 0 5-2-1-2-2 0-5'),
   solder: sign('M4 20l6-6M9 11l4 4 7-9-2-2z'), rig: sign('M5 4h14v7H5zM5 13h14v7H5zM8 7.500h.1M8 16.500h.1M12 7.500h4M12 16.500h4'), tuner: sign('M13 3L5 14h6l-1 7 9-12h-6z'), keymat: sign('M3 7h18v10H3zM7 10.500h.1M11 10.500h.1M15 10.500h.1M8 14h8'),
 };
 export const ICONS = {

@@ -5,12 +5,14 @@ import { TREE } from './tree.js';
 import { HOLES, ROUTED, holesOf, routeOf, neatness, untie, runNeatly } from './cables.js';
 import { FITTINGS, LOOKS, PLACES } from './fittings.js';
 import { DAYS, SCHOOL } from './days.js';
+import { LOOP_SLOTS, RAD_AT, FINE, stops, joinsOf, looseEnds, closed, canJoin, joinAll, clash, crusty, rise, afterCard, craft, flowOf, airIn, speedOf } from './loop.js';
 import { CONTRACTS, OFFER_DAYS, CLIENT_WORDS } from './contracts.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
 import { NOTES, SYMPTOMS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS } from './people.js';
 import { THEMES, ledSlots, ledKey, whyNoPlug } from './style.js';
 import { assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
 export * from './jobs.js';
+export { stops, joinsOf, looseEnds, closed, joinAll, craft, flowOf, airIn, bleed, rock, SPEEDS, speedOf, CARRIES, CARRIES_UP } from './loop.js';
 
 export const SLOTS = {
   case:   { type: 'case', screws: 0, needs: null, name: 'case' },
@@ -34,6 +36,13 @@ export const SLOTS = {
   strip2: { type: 'strip', screws: 0, needs: 'case', name: 'front light strip' },
   strip3: { type: 'strip', screws: 0, needs: 'case', name: 'floor light strip' },
   screen: { type: 'screen', screws: 0, needs: 'case', name: 'small screen' },
+  // A water loop from separate parts: see loop.js.
+  rad1:   { type: 'rad', screws: 2, needs: 'case', name: 'top radiator' },
+  rad2:   { type: 'rad', screws: 2, needs: 'case', name: 'front radiator' },
+  pump:   { type: 'pump', screws: 2, needs: 'case', name: 'water pump' },
+  tank:   { type: 'tank', screws: 1, needs: 'case', name: 'water tank' },
+  fits:   { type: 'fits', screws: 2, needs: 'tank', name: 'tube fittings' },
+  tube:   { type: 'tube', screws: 0, needs: 'fits', name: 'water tube' },
   // These lie on the bench in front of the PC, and need none.
   keyboard: { type: 'keyboard', screws: 0, needs: null, name: 'keyboard' },
   mouse:  { type: 'mouse', screws: 0, needs: null, name: 'mouse' },
@@ -53,7 +62,8 @@ export const CABLES = {
   // What hangs on the back of an expansion card: see `lead` below.
   card1: { from: 'card1', to: 'card1', lead: true }, card2: { from: 'card2', to: 'card2', lead: true },
   hdd: { from: 'psu', to: 'hdd', name: 'cables of the big drive' }, screen: { from: 'board', to: 'screen', name: 'cable of the small screen' },
-  // Water loops only. The third tube goes by way of the graphics card when that has a water block.
+  pump: { from: 'pump', to: 'board', name: 'pump cable' },
+  // The tubes of a loop kit. The third tube goes by way of the graphics card when that has a water block.
   tube1: { from: 'cooler', to: 'cooler', name: 'tube from the pump to the processor', tube: true },
   tube2: { from: 'cooler', to: 'cooler', name: 'tube to the radiator', tube: true },
   tube3: { from: 'cooler', to: 'cooler', name: 'tube back to the tank', tube: true },
@@ -87,10 +97,16 @@ const LEADS = { wifi: 'antenna', sound: 'speakers' };
 export const cableName = (pc, c) => (CABLES[c].lead ? LEADS[part(pc, c).gives] : CABLES[c].name);
 export function neededCables(pc) {
   const loop = part(pc, 'cooler')?.loop; const wet = part(pc, 'gpu')?.water;
-  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].lead || LEADS[part(pc, c).gives]) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
+  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'fan' || !(part(pc, 'cooler').waterblock || part(pc, 'cooler').still)) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].lead || LEADS[part(pc, c).gives]) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
 }
 export const looseLights = (pc) => ledSlots(pc).filter((s) => !pc.cables[ledKey(s)] && !whyNoPlug(pc, s));
-export const allPlugged = (pc) => neededCables(pc).every((c) => pc.cables[c]) && !looseLights(pc).length;
+export const allPlugged = (pc) => neededCables(pc).every((c) => pc.cables[c]) && !looseLights(pc).length && !looseEnds(pc).length;
+// Whether this PC holds a water loop that can be filled: a kit, or a pump and a tank of its own.
+export const hasLoop = (pc) => !!(part(pc, 'cooler')?.loop || (pc.parts.pump && pc.parts.tank));
+const looseRing = (pc) => !!(part(pc, 'cooler')?.loop ? pc.parts.cooler : pc.parts.fits)?.screws.includes(false);
+// Something in here counts on separate loop parts to keep it cool.
+const onWater = (pc) => !!part(pc, 'cooler')?.waterblock || (!!part(pc, 'gpu')?.water && !part(pc, 'cooler')?.loop);
+const isPlumbing = (p) => !!p.waterblock || LOOP_SLOTS.some((s) => SLOTS[s].type === p.type);
 
 // How tall the cooler ends up. A fan pushed up by tall memory counts too.
 const TOWERS = ['tower', 'dual', 'arch'];
@@ -101,12 +117,14 @@ const tallest = (pc) => Math.max(0, ...['ram1', 'ram2'].map((s) => part(pc, s)?.
 export const RADIATOR_AT = { top: 'at the top', front: 'at the front' };
 export const RAD_DEPTH = 55; // a front radiator and its fans take this much away from the graphics card
 // What stops a radiator from hanging in each place. Customers sometimes have one mounted too low, which players never do.
+export const RAD_SLOTS = ['cooler', 'gpu']; // parts that may bring a radiator of their own, and so have to choose a place for it
+const radsAt = (pc) => ['cooler', 'gpu', 'rad1', 'rad2'].flatMap((s) => (part(pc, s)?.rad ? [RAD_AT[s] || (pc.parts[s].at === 'low' ? 'front' : pc.parts[s].at)] : []));
 export function radiatorSpots(pc, p) {
-  const box = part(pc, 'case');
+  const box = part(pc, 'case'); const used = radsAt(pc); const card = p.type === 'gpu' ? p : part(pc, 'gpu');
   const both = !box.maxRad ? `${box.name} has no room for a radiator.` : p.rad > box.maxRad ? `${box.name} only holds radiators to ${box.maxRad} mm.` : '';
   return {
-    top: both || (pc.parts.fan3 ? 'A fan is in the way at the top.' : tallest(pc) > 50 ? 'The memory is too tall for a radiator above it.' : ''),
-    front: both || (pc.parts.fan1 || pc.parts.fan2 ? 'Fans are in the way at the front.' : part(pc, 'gpu')?.length > box.maxGpu - RAD_DEPTH ? 'The graphics card leaves no room at the front.' : ''),
+    top: both || (used.includes('top') ? 'There is already a radiator at the top.' : pc.parts.fan3 ? 'A fan is in the way at the top.' : tallest(pc) > 50 ? 'The memory is too tall for a radiator above it.' : ''),
+    front: both || (used.includes('front') ? 'There is already a radiator at the front.' : pc.parts.fan1 || pc.parts.fan2 ? 'Fans are in the way at the front.' : card?.length > box.maxGpu - RAD_DEPTH ? 'The graphics card leaves no room at the front.' : ''),
   };
 }
 
@@ -135,26 +153,35 @@ export function whyNotFit(pc, id, slot) {
   }
   if (slot === 'gpu') { const under = CARD_SLOTS.find((s) => pc.parts[s] && covers(p, board, s)); if (under) return `${p.name} is so thick that it needs the slot of ${part(pc, under).name}.`; }
   if (p.type === 'hdd' && sizeOf(box) === 'ITX') return `${box.name} has no bay for a big drive.`;
-  if ((p.type === 'hdd' && part(pc, 'cooler')?.loop) || (p.loop && pc.parts.hdd)) return 'The tank of a water loop stands where a big drive goes.';
+  if (isPlumbing(p)) {
+    if (sizeOf(box) !== 'ATX') return `${box.name} is too small for a water loop from separate parts. The tank has nowhere to stand.`;
+    if (lid?.rad && !p.waterblock) return `${lid.name} is a loop of its own.`;
+    if (slot === 'tube' && p.bore !== part(pc, 'fits').bore) return `${p.name} is ${p.bore}. ${part(pc, 'fits').name} hold ${part(pc, 'fits').bore}.`;
+  }
+  if (slot === 'cooler' && p.rad && LOOP_SLOTS.some((s) => pc.parts[s])) return `${p.name} is a loop of its own, and there are parts of another one in here.`;
+  const other = p.metal && clash(pc, p, slot); if (other) return `${p.name} is ${p.metal}, and ${other.name} is ${other.metal}. In the same water they eat each other.`;
+  if (p.type === 'rad') { const why = radiatorSpots(pc, p)[slot === 'rad1' ? 'top' : 'front']; if (why) return why; }
+  if (slot === 'cooler' && part(pc, 'gpu')?.water && !p.loop && !p.waterblock && !pc.parts.pump) return `${part(pc, 'gpu').name} has no fans. It needs a water loop.`;
+  if ((p.type === 'hdd' && (part(pc, 'cooler')?.loop || pc.parts.pump || pc.parts.tank)) || ((p.loop || p.type === 'pump' || p.type === 'tank') && pc.parts.hdd)) return 'The tank of a water loop stands where a big drive goes.';
   if (p.type === 'screen' && box.shape) return `${box.name} is too slim for a screen.`;
   if (p.type === 'screen' && p.wide > 90 && sizeOf(box) === 'ITX') return `${p.name} is too wide for ${box.name}.`;
   if (p.type === 'fan' && box.places?.length === 0) return `${box.name} is too slim for fans.`;
   if (p.type === 'fan' && box.places && !box.places.includes(slot)) return `${box.name} has no place for a ${SLOTS[slot].name}.`;
   if (slot === 'cpu' && p.socket !== board.socket) return `${p.name} needs socket ${p.socket}. ${board.name} has ${board.socket}.`;
   if (p.type === 'ram' && p.ram !== board.ram) return `${board.name} takes ${board.ram}, not ${p.ram}.`;
-  const at = pc.parts.cooler?.at;
-  const room = box?.maxGpu - (at === 'front' || at === 'low' ? RAD_DEPTH : 0);
+  const used = radsAt(pc); const front = used.includes('front'); const top = used.includes('top');
+  const room = box?.maxGpu - (front ? RAD_DEPTH : 0);
   if (slot === 'gpu' && p.length > room) return `${p.name} is ${p.length - room} mm too long for ${box.name}${room < box.maxGpu ? ' with that radiator' : ''}.`;
   if (slot === 'gpu' && box.wall && lid && !lid.rad && coolerHeight(lid, tallest(pc)) > coolerRoom(box, p)) return `${p.name} pushes the wall ${coolerHeight(lid, tallest(pc)) - coolerRoom(box, p)} mm too far towards ${lid.name}.`;
-  if (slot === 'gpu' && p.water && !part(pc, 'cooler')?.loop) return `${p.name} has no fans. It needs a water loop.`;
-  if (slot === 'cooler' && p.rad) { const spots = radiatorSpots(pc, p); if (spots.top && spots.front) return spots.top; }
+  if (slot === 'gpu' && p.water && !lid?.loop && !lid?.waterblock && !pc.parts.pump) return `${p.name} has no fans. It needs a water loop.`;
+  if (RAD_SLOTS.includes(slot) && p.rad) { const spots = radiatorSpots(pc, p); if (spots.top && spots.front) return p.type === 'gpu' ? `${p.name} has a radiator to hang. ${spots.front}` : spots.top; }
   const cooler = slot === 'cooler' ? p : part(pc, 'cooler'); const tall = Math.max(tallest(pc), p.tall || 0);
   if ((slot === 'cooler' || p.type === 'ram') && cooler && !cooler.rad) {
     const space = coolerRoom(box, part(pc, 'gpu')); const over = coolerHeight(cooler, tall) - space;
     if (over > 0) return `${cooler.name} would be ${over} mm too tall for ${box.name}${coolerHeight(cooler, tall) > cooler.height ? ' over that memory' : space < box.maxCooler ? ' beside that card' : ''}.`;
   }
-  if (p.type === 'ram' && at === 'top' && p.tall > 50) return `${p.name} would hit the radiator.`;
-  if ((slot === 'fan3' && at === 'top') || ((slot === 'fan1' || slot === 'fan2') && (at === 'front' || at === 'low'))) return 'The radiator is in the way.';
+  if (p.type === 'ram' && top && p.tall > 50) return `${p.name} would hit the radiator.`;
+  if ((slot === 'fan3' && top) || ((slot === 'fan1' || slot === 'fan2') && front)) return 'The radiator is in the way.';
   if (p.type === 'fan' && board && FAN_SLOTS.filter((s) => pc.parts[s]).length >= board.fans) return `${board.name} can only run ${board.fans} case fan${board.fans > 1 ? 's' : ''}.`;
   return '';
 }
@@ -167,11 +194,12 @@ export function whyNowhere(pc, id) {
 
 // Would this part suit the PC if its current one came out first? Used by the shop filter.
 export function suits(pc, id) {
-  const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves', card: 'card1' }[PARTS[id].type] || PARTS[id].type;
+  const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves', card: 'card1', rad: 'rad1' }[PARTS[id].type] || PARTS[id].type;
   if (slot === 'strip1') return !pc.parts.board || !whyNoPlug({ ...pc, parts: { ...pc.parts, strip1: { id } } }, 'strip1');
   if (slot === 'fan1') return part(pc, 'case')?.places?.length !== 0; // a fan can always take the place of another, but the slimmest cases have none
   if (SLOTS[slot].needs && !pc.parts[SLOTS[slot].needs]) return true;
   if (slot === 'card1') { const { card1, card2, ...rest } = pc.parts; return !whyNowhere({ ...pc, parts: rest }, id); }
+  if (slot === 'rad1') { const { rad1, rad2, ...rest } = pc.parts; return !whyNowhere({ ...pc, parts: rest }, id); }
   const { [slot]: _, ...parts } = pc.parts;
   if (!['case', 'board'].includes(slot)) return !whyNotFit({ ...pc, parts }, id, slot);
   // Everything else has to go back in around a new case or board.
@@ -194,15 +222,28 @@ export const load = (pc) => eats(pc, 'cpu') + eats(pc, 'gpu') + 100;
 // Fans beyond what the motherboard can run stay still.
 const spinning = (pc) => FAN_SLOTS.filter((s) => pc.parts[s] && !pc.parts[s].broken).slice(0, part(pc, 'board').fans).map((s) => part(pc, s));
 const dustiness = (pc) => pc.dust.filter(Boolean).length;
+// Degrees that the heat of everything adds to the air in the case. Water carries most of what a card on it makes straight out.
+const warmth = (pc, flow) => (eats(pc, 'cpu') + eats(pc, 'gpu') * (part(pc, 'gpu')?.water || part(pc, 'gpu')?.rad ? 0.4 : 1)) * (part(pc, 'case').air / (1 + 0.7 * flow));
+const breeze = (pc) => spinning(pc).reduce((sum, f) => sum + f.air, 0) + ['cooler', 'gpu', 'rad1', 'rad2'].reduce((sum, s) => sum + (part(pc, s)?.rad || 0), 0) / 200; // radiator fans move air as well
+const onLoop = (pc) => eats(pc, 'cpu') * (part(pc, 'cooler')?.waterblock ? 1 : 0) + (part(pc, 'gpu')?.water ? eats(pc, 'gpu') : 0);
+// The graphics card under load, or 0 without one. One on air keeps to about the same, one with its own radiator is a good deal cooler, and one on the loop cooler still.
+export function cardHeat(pc) {
+  const p = part(pc, 'gpu'); if (!p) return 0; const watts = eats(pc, 'gpu'); const kit = part(pc, 'cooler')?.loop;
+  const own = p.water ? (kit ? watts / 18 : rise(pc, onLoop(pc))) + watts * (0.03 + 1.5 / Math.max(5, flowOf(pc))) : p.rad ? watts / (p.rad / 20) + watts * 0.05 : 26 + watts * 0.055;
+  return Math.round(24 + warmth(pc, breeze(pc)) + own + dustiness(pc) * (p.water ? 0.5 : 1.5));
+}
 export function temperature(pc) {
   const cpu = eats(pc, 'cpu');
-  const flow = spinning(pc).reduce((sum, f) => sum + f.air, 0) + (part(pc, 'cooler').rad || 0) / 200; // radiator fans move air as well
-  const inside = (cpu + eats(pc, 'gpu')) * (part(pc, 'case').air / (1 + 0.7 * flow));
-  return Math.round(24 + inside + cpu * part(pc, 'cooler').resist + dustiness(pc) * 2 + (1 - neatness(pc)) * 2); // loose cables stand in the wind
+  const lid = part(pc, 'cooler'); const flow = breeze(pc);
+  const inside = warmth(pc, flow);
+  const water = lid.waterblock ? rise(pc, onLoop(pc)) + (cpu * 3) / Math.max(5, flowOf(pc)) + (afterCard(pc) ? 3 : 0) : 0; // whatever else is on the water warms it too
+  return Math.round(24 + inside + water + cpu * (lid.still ? lid.still + (lid.resist - lid.still) * Math.min(1, flow / 1.5) : lid.resist) + // a cooler without a fan needs somebody else's breeze
+    dustiness(pc) * 2 + (1 - neatness(pc)) * 2); // loose cables stand in the wind
 }
 export function noise(pc) {
-  const all = [drawer(pc), part(pc, 'cooler'), part(pc, 'psu'), ...spinning(pc), ...(pc.parts.hdd ? [part(pc, 'hdd')] : [])];
-  return Math.round(10 * Math.log10(all.reduce((sum, p) => sum + 10 ** (p.noise / 10), 0)) - part(pc, 'case').hush + dustiness(pc) * 0.4);
+  const all = [drawer(pc), part(pc, 'cooler'), part(pc, 'psu'), ...spinning(pc), ...['hdd', 'pump', 'rad1', 'rad2'].filter((s) => pc.parts[s]).map((s) => part(pc, s))];
+  const loud = (p) => p.noise + (p.type === 'pump' ? 16 * Math.log10(speedOf(pc) / 0.75) + 6 * airIn(pc) : 0); // air in a pump is the sound of a bath running out
+  return Math.round(10 * Math.log10(all.reduce((sum, p) => sum + 10 ** (loud(p) / 10), 0)) - part(pc, 'case').hush + dustiness(pc) * 0.4);
 }
 export function benchmark(pc) {
   const fps = (part(pc, 'cpu').speed ** -4 + drawer(pc).speed ** -4) ** -0.25; // the lower of two limits, softened
@@ -223,13 +264,25 @@ export function boot(pc) {
   if (!canDraw(pc) || pc.parts.gpu?.broken || neededCables(pc).some((c) => ['gpu', 'riser'].includes(c) && !pc.cables[c])) return stop('vga', 'It sounds alive, but the screen is black. The VGA light stays on.');
   if (bad('ssd')) return stop('boot', 'White text on a black screen: “No boot device found.” The BOOT light stays on.');
   const cooler = part(pc, 'cooler');
-  if (cooler?.loop && pc.coolant.level && pc.parts.cooler.screws.includes(false)) return stop('leak', 'A coloured drop falls on the graphics card. Everything switches off.');
+  if (hasLoop(pc) && pc.coolant.level && looseRing(pc)) return stop('leak', 'A coloured drop falls on the graphics card. Everything switches off.');
   if (cooler?.rad && !cooler.loop && pc.parts.cooler.broken) return stop('heat', 'The pump reads 0 RPM. Seconds later the processor passes 105 °C and everything switches off.');
   if (cooler?.rad && pc.parts.cooler.at === 'low') return stop('heat', 'You hear gurgling, like a drain. The processor climbs past 105 °C and everything switches off.');
   if (cooler?.loop && pc.coolant.murky) return stop('heat', 'It warms up slowly, minute by minute, until the processor passes 105 °C. The coolant looks like pond water.');
   if (cooler?.loop && (pc.coolant.level < FULL || neededCables(pc).some((c) => CABLES[c].tube && !pc.cables[c]))) return stop('heat', 'The pump whines, dry. The processor passes 105 °C and everything switches off.');
+  if (onWater(pc)) {
+    if (!pc.parts.pump || !pc.parts.tank) return stop('heat', 'It is very quiet. Nothing moves the water, and in less than a minute the processor passes 105 °C and everything switches off.');
+    if (!pc.cables.pump) return stop('heat', 'The water stands as still as a pond. In less than a minute the processor passes 105 °C and everything switches off.');
+    if (pc.parts.pump.broken) return stop('heat', 'Something clicks, over and over, where a pump should hum. The processor passes 105 °C and everything switches off.');
+    if (pc.coolant.murky) return stop('heat', 'It warms up slowly, minute by minute, until the processor passes 105 °C. The coolant looks like pond water.');
+    if (crusty(pc)) return stop('heat', 'The water hardly gets through. There is a white crust round the joints, like in an old kettle. The processor passes 105 °C and everything switches off.');
+    if (!closed(pc) || pc.coolant.level < FULL) return stop('heat', 'The pump gurgles and spits, half on air. The processor passes 105 °C and everything switches off.');
+    if (!pc.parts.rad1 && !pc.parts.rad2) return stop('heat', 'The water goes round and round, and is warmer every time. The processor passes 105 °C and everything switches off.');
+    if (cooler && pc.paste && temperature(pc) > 100) return stop('heat', 'It runs well for ten minutes. By then the tubes are too hot to touch, and the processor passes 105 °C.');
+  }
   // Taking the cooler off to add paste unplugs it too. In the same words as missing paste, it would seem that the paste had done nothing.
-  if (cooler && (pc.parts.cooler.broken || !pc.cables.fan)) return stop('heat', 'A picture appears, but nothing turns on the cooler. A minute later the processor passes 105 °C and everything switches off.');
+  if (cooler?.still && pc.parts.cooler.broken) return stop('heat', 'A picture appears. The cooler stays stone cold, while the processor under it passes 105 °C and everything switches off.');
+  if (cooler?.still && pc.paste && temperature(pc) > 100) return stop('heat', 'It runs for a good while, without a sound. By then the cooler is too hot to touch, the air round it does not move, and the processor passes 105 °C.');
+  if (cooler && (pc.parts.cooler.broken || (neededCables(pc).includes('fan') && !pc.cables.fan))) return stop('heat', 'A picture appears, but nothing turns on the cooler. A minute later the processor passes 105 °C and everything switches off.');
   if (!cooler || !pc.paste || temperature(pc) > 100) return stop('heat', 'A picture appears. A minute later the processor passes 105 °C and everything switches off.');
   if (load(pc) > part(pc, 'psu').watts) return stop('trip', 'It starts, a game begins to load, and the whole PC cuts out.');
   return { ok: true, light: 'ok', text: '' };
@@ -263,6 +316,7 @@ export function faultCount(pc) {
     ...['psu', 'board', 'cpu', 'cooler', 'ssd'].map((s) => !parts[s] || parts[s].broken), !canDraw(pc) || parts.gpu?.broken, !parts.ram1 && !parts.ram2, ...['ram1', 'ram2'].map((s) => parts[s]?.broken),
     ...neededCables(pc).map((c) => !pc.cables[c]), parts.cpu && parts.cooler && !pc.paste, parts.cooler?.at === 'low',
     ...EXTRA_SLOTS.flatMap((s) => [parts[s]?.broken, parts[s]?.crooked]),
+    onWater(pc) && (!parts.pump || !parts.tank || !closed(pc) || coolant.level < FULL), parts.pump?.broken, hasLoop(pc) && !wet && coolant.murky, !wet && parts.fits?.screws.includes(false), crusty(pc),
     wet && coolant.murky, wet && !coolant.murky && (coolant.level < FULL || parts.cooler.screws.includes(false)),
   ];
   return wrong.filter(Boolean).length;
@@ -285,7 +339,6 @@ export const targets = (pc, mode, held) => everything(pc, mode, held).filter((t)
 function everything(pc, mode, held) {
   const list = [];
   const add = (kind, slot, i, label) => list.push({ kind, slot, i, label });
-  const cooler = part(pc, 'cooler');
   const screws = (slot, have, want) => have.forEach((tight, i) => tight !== want && add('screw', slot, i, `${want ? 'Tighten' : 'Loosen'} ${slot === 'panel' ? 'side panel' : SLOTS[slot].name} screw`));
   if (pc.panel.on) {
     if (mode === 'remove') {
@@ -312,7 +365,8 @@ function everything(pc, mode, held) {
       for (const slot of SLOT_IDS) {
         if (whyNotFit(pc, held.id, slot)) continue;
         const p = PARTS[held.id];
-        if (slot === 'cooler' && p.rad) { const spots = radiatorSpots(pc, p); ['top', 'front'].forEach((at, i) => spots[at] || list.push({ kind: 'slot', slot, i, rad: p.rad, label: `Fit ${p.name} with the radiator ${RADIATOR_AT[at]}` })); }
+        if (RAD_SLOTS.includes(slot) && p.rad) { const spots = radiatorSpots(pc, p); ['top', 'front'].forEach((at, i) => spots[at] || list.push({ kind: 'slot', slot, i, rad: p.rad, label: `Fit ${p.name} with the radiator ${RADIATOR_AT[at]}` })); }
+        else if (p.type === 'rad') list.push({ kind: 'slot', slot, i: slot === 'rad1' ? 0 : 1, rad: p.rad, at: RAD_AT[slot], label: `Hang ${p.name} ${RADIATOR_AT[slot === 'rad1' ? 'top' : 'front']}` });
         else add('slot', slot, 0, p.type === 'strip' || p.type === 'fan' ? `Fit ${p.name}, ${SLOTS[slot].name}` : `Fit ${p.name}`);
       }
     }
@@ -323,6 +377,12 @@ function everything(pc, mode, held) {
       add('route', held.cable, -1, 'Let it hang loose');
       return list;
     }
+    if (held?.tube) { // one end is on, and the other is in the hand
+      for (const s of stops(pc)) if (canJoin(pc, held.tube, s)) add('join', s, 0, `Push the other end on to the ${SLOTS[s].name}`);
+      add('end', held.tube, 0, 'Pull the tube off again');
+      return list;
+    }
+    for (const s of looseEnds(pc)) add('end', s, 0, `Start a tube at the ${SLOTS[s].name}`);
     for (const c of neededCables(pc)) if (!pc.cables[c]) add('cable', c, 0, `${CABLES[c].tube ? 'Push in' : 'Plug in'} the ${cableName(pc, c)}`);
     for (const s of looseLights(pc)) add('cable', ledKey(s), 0, `Plug in the ${SLOTS[s].name}`);
     if (!list.length && neededCables(pc).length && !pc.tidy) {
@@ -330,13 +390,13 @@ function everything(pc, mode, held) {
       add('tie', null, 0, 'Tie the cables down');
     } else if (!list.length && pc.tidy && neatness(pc) < 1) add('untie', null, 0, 'Cut the tie');
   }
-  if (mode === 'clean' && cooler?.loop && pc.coolant.murky) add('drain', 'cooler', 0, 'Drain the loop');
+  if (mode === 'clean' && hasLoop(pc) && pc.coolant.murky) add('drain', 'cooler', 0, 'Drain the loop');
   if (mode === 'clean') pc.dust.forEach((d, i) => d && add('dust', null, i, 'Blow away dust'));
   return list;
 }
 
 // A loop can be filled once every tube is in.
-export const canFill = (pc) => !!part(pc, 'cooler')?.loop && pc.coolant.level < FULL && !pc.coolant.murky && neededCables(pc).every((c) => !CABLES[c].tube || pc.cables[c]);
+export const canFill = (pc) => hasLoop(pc) && pc.coolant.level < FULL && !pc.coolant.murky && (!!part(pc, 'cooler')?.loop || closed(pc)) && neededCables(pc).every((c) => !CABLES[c].tube || pc.cables[c]);
 
 // What it feels like when a part will not move.
 export function whyNotTouch(pc, mode, slot) {
@@ -351,14 +411,20 @@ export const ownerOf = (item) => item.keep || item.from;
 export const isElses = (item, job) => !!ownerOf(item) && ownerOf(item) !== job.id;
 const loose = ({ screws, at, crooked, ...item }) => item; // a part once it is out of its PC
 const isDecor = (slot) => DESK_SLOTS.includes(slot) || slot === 'sleeves' || slot === 'hub' || slot === 'screen' || !!slot?.startsWith('strip') || !!slot?.startsWith('led-');
-const dryLoop = (pc) => Object.assign(pc.coolant, { level: 0, murky: false, tested: false });
+// A part of a loop that comes out takes its tubes along. One that goes in opens the ring at the tank, or there would be no way to join it.
+function openRing(pc, slot, gone) {
+  if (slot === 'tube') { pc.joins = {}; pc.bends = {}; }
+  for (const [from, to] of Object.entries(pc.joins || {})) if (gone ? from === slot || to === slot : to === 'tank') { delete pc.joins[from]; delete pc.bends?.[from]; }
+}
+const isWet = (id, slot) => !!(PARTS[id].loop || PARTS[id].water || PARTS[id].waterblock || LOOP_SLOTS.includes(slot));
+const dryLoop = (pc) => Object.assign(pc.coolant, { level: 0, murky: false, tested: false, air: 0 });
 
 // Carries out one target. Returns the item that was taken out, if any.
 export function act(state, pc, target, held) {
   const { kind, slot, i } = target;
   if (slot !== 'panel') pc.on = false; // nobody works inside a PC with the power on, but the side panel comes and goes as it likes
   // Screws, dust and the side panel cannot change how it runs, so earlier results still count.
-  if (slot !== 'panel' && ['part', 'slot', 'paste', 'cable', 'fill', 'drain'].includes(kind) && !isDecor(slot)) Object.assign(pc, { verified: false, score: 0 });
+  if (slot !== 'panel' && ['part', 'slot', 'paste', 'cable', 'join', 'fill', 'drain'].includes(kind) && !isDecor(slot)) Object.assign(pc, { verified: false, score: 0 });
   if (kind === 'screw') {
     const screws = slot === 'panel' ? pc.panel.screws : pc.parts[slot].screws;
     const to = !screws[i];
@@ -371,7 +437,7 @@ export function act(state, pc, target, held) {
     delete pc.parts[slot];
     for (const c of Object.keys(CABLES)) if (CABLES[c].from === slot || CABLES[c].to === slot) delete pc.cables[c];
     for (const c of Object.keys(pc.cables)) if (c === ledKey(slot) || (c.startsWith('led-') && (slot === 'board' || slot === 'hub'))) delete pc.cables[c];
-    if (PARTS[id].loop || PARTS[id].water) dryLoop(pc);
+    if (isWet(id, slot)) { dryLoop(pc); openRing(pc, slot, true); }
     untie(pc);
     if (slot === 'cooler' || slot === 'cpu') pc.paste = false;
     if (pc.tune && ['cpu', 'gpu', 'board'].includes(slot)) pc.tune = 0;
@@ -382,8 +448,8 @@ export function act(state, pc, target, held) {
   else if (kind === 'slot') {
     state.items.splice(state.items.indexOf(held), 1);
     pc.parts[slot] = { ...held, screws: Array(screwCount(held.id, slot)).fill(false) };
-    if (PARTS[held.id].rad) pc.parts[slot].at = ['top', 'front'][i];
-    if (PARTS[held.id].water) dryLoop(pc);
+    if (PARTS[held.id].rad) pc.parts[slot].at = RAD_AT[slot] || ['top', 'front'][i];
+    if (isWet(held.id, slot)) { dryLoop(pc); openRing(pc, slot, false); }
     if (pc.tidy) untie(pc);
   }
   if (kind === 'paste') pc.paste = true;
@@ -391,15 +457,26 @@ export function act(state, pc, target, held) {
     for (const c of owns(state, 'cables') ? [...neededCables(pc), ...looseLights(pc).map(ledKey)] : [slot]) pc.cables[c] = true;
     if (owns(state, 'neat') && allPlugged(pc)) runNeatly(pc);
   }
+  if (kind === 'join') {
+    pc.joins = { ...joinsOf(pc), [held.tube]: slot }; if (held.grade !== undefined) pc.bends = { ...pc.bends, [held.tube]: held.grade }; else delete pc.bends?.[held.tube];
+    if (owns(state, 'neat') && allPlugged(pc)) runNeatly(pc);
+  }
   if (kind === 'tie') { untie(pc); pc.tidy = true; } // notes where each cable runs, then holds it there
   if (kind === 'untie') untie(pc);
   if (kind === 'route') pc.routes = { ...pc.routes, [slot]: Object.keys(HOLES)[i] || 'loose' };
-  if (kind === 'fill') Object.assign(pc.coolant, { color: held.coolant, level: pc.coolant.level + 1, tested: false });
+  if (kind === 'fill') Object.assign(pc.coolant, { color: held.coolant, level: pc.coolant.level + 1, tested: false, air: 1 });
   if (kind === 'drain') dryLoop(pc);
   if (kind === 'dust') { if (owns(state, 'blower')) pc.dust.fill(false); else pc.dust[i] = false; }
   return null;
 }
 
+// The water bench pumps air into a loop and watches the needle. A tight loop passes at once, and needs no night on the shelf.
+export function airTest(state, pc) {
+  if (!hasFitting(state, 'wetbench')) return 'You have nothing to test it with.';
+  if (!hasLoop(pc) || pc.coolant.level < FULL || pc.coolant.murky) return 'There is no full loop to test.';
+  if (looseRing(pc)) return 'The needle sinks, slowly. Somewhere a ring is loose.';
+  Object.assign(pc.coolant, { tested: true, air: 0 }); return '';
+}
 export function pressPower(pc) {
   const result = boot(pc);
   pc.on = result.ok;
@@ -474,11 +551,16 @@ export function restore(state, job) {
 
 // ---------- The shop ----------
 
-export const rentOf = (state) => BILLS[levelOf(state) - 1] + (hasFitting(state, 'annex') ? 400 : 0);
+export const rentOf = (state) => BILLS[levelOf(state) - 1] + ROOMS.reduce((n, id) => n + (hasFitting(state, id) ? FITTINGS[id].rent : 0), 0);
 export function levelOf(state) { return LEVELS.filter((xp) => state.xp >= xp).length; }
 export const nextLevelXp = (state) => LEVELS[levelOf(state)] ?? null;
 // One PC on the bench, and the rest on the six spots of the shelf and the second bench: scene.js has no room for more than eight.
-export const maxJobs = (state) => (owns(state, 'shelf') ? 5 : 4) + (hasFitting(state, 'bench2') ? 1 : 0) + (hasFitting(state, 'annex') ? 2 : 0);
+// The back room has a shelf of its own for four more, two of them once the shop is one big floor. That makes twelve.
+export const maxJobs = (state) => (owns(state, 'shelf') ? 5 : 4) + (hasFitting(state, 'bench2') ? 1 : 0) + ROOMS.reduce((n, id) => n + (isOpen(state, id) ? FITTINGS[id].jobs : 0), 0);
+export const ROOMS = Object.keys(FITTINGS).filter((id) => FITTINGS[id].kind === 'room');
+// A room is of use once its wall has come down. Walls that have been paid for and still stand are listed in `fit.standing`.
+export const isOpen = (state, id) => hasFitting(state, id) && !state.fit.standing?.includes(id);
+export function knock(state, id) { state.fit.standing = (state.fit.standing || []).filter((x) => x !== id); if (!state.fit.standing.length) delete state.fit.standing; }
 export const jobDays = (state, job) => job.days + (owns(state, 'patience') && !job.rush ? 1 : 0);
 export const daysLeft = (state, job) => job.due - state.day;
 export const rushMissed = (state, job) => !!job.rush && (state.day > job.arrived || state.time > job.rush.by);
@@ -513,7 +595,7 @@ function dropUnknown(state) {
   for (const j of state.jobs) nameParts(j);
   state.fit ??= newFit(); // shops saved before they could be done up
   state.display = (state.display || []).filter(whole);
-  state.fit.owned = state.fit.owned.filter((id) => FITTINGS[id]);
+  state.fit.owned = state.fit.owned.filter((id) => FITTINGS[id]); if (state.fit.standing) { state.fit.standing = [state.fit.standing].flat().filter((id) => ROOMS.includes(id) && state.fit.owned.includes(id)); if (!state.fit.standing.length) delete state.fit.standing; }
   for (const kind of Object.keys(LOOKS)) if (FITTINGS[state.fit[kind]]?.kind !== kind) state.fit[kind] = newFit()[kind];
   if (!DAYS[state.event?.id]) state.event = null;
   if (!(state.school?.by > 0)) state.school = null;
@@ -557,7 +639,7 @@ export function upgradeSave(old, rng = Math.random) {
 export const FREE_PCS = 8; // one on each bench and six on the shelf
 // A workshop with everything in it and nobody waiting. It is a shop like any other, so the bench, the room and the files all work the same.
 export function newFree(rng = Math.random) {
-  const state = { ...newGame(rng, true), free: true, xp: LEVELS.at(-1), cash: 0, inbox: [], callers: [], tools: Object.keys(TREE), notes: [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((s) => `fault:${s}`)] };
+  const state = { ...newGame(rng, true), free: true, xp: LEVELS.at(-1), cash: 0, inbox: [], callers: [], later: [], tools: Object.keys(TREE), notes: [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((s) => `fault:${s}`)] };
   state.fit = { ...newFit(), owned: Object.keys(FITTINGS).filter((id) => FITTINGS[id].price) };
   addFree(state);
   return state;
@@ -718,7 +800,7 @@ export function cleanUp(job, chosen) {
 // Everything a shop is known for. An older shop starts from the stars it already has.
 const newName = (ratings = []) => ({
   event: null, pastDays: [], school: null, contract: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
-  tally: { served: ratings.length, streak: 0, best: 0, counter: 0, rush: 0, flips: 0, style: 0, loops: 0, mend: 0, rescue: 0, tune: 0, keys: 0, neat: 0, contracts: 0 },
+  tally: { served: ratings.length, streak: 0, best: 0, counter: 0, rush: 0, flips: 0, style: 0, loops: 0, mend: 0, rescue: 0, tune: 0, keys: 0, plumb: 0, neat: 0, contracts: 0 },
 });
 export const rankOf = (state) => RANKS.filter((r) => state.rep >= r.at).length - 1;
 // How popular the shop is, from 0 to 100, by its latest reviews. The rank is for ever, but this can fall again.
@@ -750,7 +832,7 @@ function planCallers(state, rng) {
     const at = Math.round((state.day <= 2 ? OPEN + 60 : OPEN + 30) + ((i + rng()) * (state.day <= 2 ? 150 : 390)) / count);
     state.callers.push({ at, came: false, job: nextJob(state, open, rng, at, !state.relaxed && at < OPEN + 90, true) });
   }
-  const ready = state.finale > 0 || (rankOf(state) === RANKS.length - 1 && level >= FINALE_LEVEL);
+  const ready = level >= FINALE_LEVEL && (state.finale > 0 || rankOf(state) === RANKS.length - 1); // a smaller shop never thinks up what R. asks for, and would look for it for ever
   if (ready && state.finale < FINALE.length && ![...state.jobs, ...state.pickups].some((j) => j.finale)) {
     state.callers.unshift({ at: OPEN + 15, came: false, job: finaleJob(state, state.finale, rng) });
   }
@@ -913,10 +995,10 @@ const promised = (state) => state.jobs.reduce((sum, j) => sum + j.deposit, 0);
 export function whyNotFitting(state, id) {
   const { price, level } = FITTINGS[id];
   if (hasFitting(state, id)) return '';
-  if (FITTINGS[id].needs && !hasFitting(state, FITTINGS[id].needs)) return `Needs ${FITTINGS[FITTINGS[id].needs].name}`;
+  const missing = [FITTINGS[id].needs || []].flat().find((x) => !isOpen(state, x)); if (missing) return `Needs ${FITTINGS[missing].name}${hasFitting(state, missing) ? ', and its wall is still standing' : ''}`;
   if (levelOf(state) < level) return `Needs level ${level}`;
   if (state.cash < price) return 'You cannot afford that yet';
-  const kept = price > 5000 ? promised(state) : 0;
+  const kept = price > 1500 ? promised(state) : 0;
   return state.cash - kept < price ? `$${kept.toLocaleString('en-US')} of your money is for customers' parts` : '';
 }
 // Buys it if need be, and puts it up.
@@ -924,11 +1006,11 @@ export function fitOut(state, id, rng = Math.random) {
   const why = whyNotFitting(state, id);
   if (why) return why;
   const { kind, price } = FITTINGS[id];
-  if (!hasFitting(state, id)) { pay(state, -price, FITTINGS[id].name, 'shop'); state.fit.owned.push(id); if (kind === 'gear' && !state.free) state.inbox.push(makeJob(state, JOB_TYPES.find((t) => JOBS[t].gear === id), rng)); } // word gets out at once
+  if (!hasFitting(state, id)) { pay(state, -price, FITTINGS[id].name, 'shop'); state.fit.owned.push(id); if (kind === 'room') state.fit.standing = [...(state.fit.standing || []), id]; if (kind === 'gear' && !state.free) state.inbox.push(makeJob(state, JOB_TYPES.find((t) => JOBS[t].gear === id), rng)); } // word gets out at once
   if (LOOKS[kind]) state.fit[kind] = id;
   return '';
 }
-export const showPlaces = (state) => (hasFitting(state, 'window') ? PLACES.window : 0) + (hasFitting(state, 'annex') ? PLACES.annex : 0);
+export const showPlaces = (state) => (hasFitting(state, 'window') ? PLACES.window : 0) + (isOpen(state, 'annex') ? PLACES.annex : 0);
 export const canDisplay = (state) => state.display.length < showPlaces(state);
 // A finished PC of your own goes in the window. It can be sold from there on any later day.
 export function putInWindow(state, job) {
@@ -1011,8 +1093,9 @@ export function finish(state, job) {
   const xp = Math.round((job.xp * stars * (style >= 90 ? 1.5 : 1)) / 5);
   const praise = style >= 75 ? Math.round((job.pay - job.deposit) * (style >= 90 ? 0.5 : 0.25) * (owns(state, 'stylist') ? 1.5 : 1)) : 0;
   const neat = job.messy && neatness(job.pc) === 1 ? Math.round((job.pay - job.deposit) * 0.1) : 0; // only for cables you have put right yourself
+  const bent = job.goals.hard ? craft(job.pc) : 0; const glass = bent >= FINE ? Math.round((job.pay - job.deposit) * (bent >= 90 ? 0.3 : 0.15)) : 0;
   dropJob(state, job);
-  const done = { type: job.type, name: job.name, stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise + neat, neat, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0, school: job.school };
+  const done = { type: job.type, name: job.name, stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise + neat + glass, neat, glass, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0, school: job.school };
   if (!job.inPerson) return settle(state, done);
   state.pickups.push({ ...done, at: state.time + COLLECT_IN, came: false, inPerson: true, box: job.pc.parts.case.id });
   return { waiting: true, name: job.name };
@@ -1115,10 +1198,11 @@ export function endDay(state, rng = Math.random) {
   news.earned = state.cash - state.today.cash;
   // Full loops stand overnight. Any fitting left loose lets them run dry.
   for (const { pc } of state.jobs) {
-    if (!part(pc, 'cooler')?.loop || pc.coolant.level < FULL) continue;
-    if (pc.parts.cooler.screws.includes(false)) { dryLoop(pc); news.puddles = (news.puddles || 0) + 1; } else if (!pc.coolant.murky) pc.coolant.tested = true;
+    if (!hasLoop(pc) || pc.coolant.level < FULL) continue;
+    if (looseRing(pc)) { dryLoop(pc); news.puddles = (news.puddles || 0) + 1; } else if (!pc.coolant.murky) Object.assign(pc.coolant, { tested: true, air: 0 }); // overnight the last bubbles find their own way up
   }
   for (const i of state.items) if (i.until) i.until = 0; // the rig works through the night
+  if (state.fit.standing) { news.walls = state.fit.standing; delete state.fit.standing; } // whoever leaves a wall to the builders finds it gone in the morning
   for (const ids of state.orders) arrive(state, ids);
   state.orders = [];
   if (state.day % BILL_EVERY === 0) { news.bill = rentOf(state); pay(state, -news.bill, 'Rent and power', 'rent'); post(state, 'bank', 'Piggybank', 'Rent and power paid', `$${news.bill} has left your account for rent and power. The next one is due on day ${state.day + BILL_EVERY}.`); }

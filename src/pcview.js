@@ -2,15 +2,17 @@
 // It needs no screen, so test.js can check that nothing the player must click is ever missing.
 import * as THREE from 'three';
 import { PARTS } from './parts.js';
-import { CABLES, FULL, neededCables, screenLit } from './rules.js';
+import { CABLES, FULL, neededCables, screenLit, hasLoop } from './rules.js';
+import { joinsOf, closed, port, gradeOf, flowOf, airIn } from './loop.js';
 import { COLOURS, faceOf, lighting, ledKey } from './style.js';
 import { texture } from './textures.js';
 import { ROUTED, routeOf } from './cables.js';
 import { layoutOf } from './layout.js';
-import { BOARD_Z, bake, cast, finish, box, disc, mat, model, cablePath, tubePath, riser, screwSpots, radiatorBox, drawLead, TANK_AT, LIQUID } from './models.js';
+import { lampLight, lampMaterial, markLamp, addHalo, halos } from './glow.js';
+import { BOARD_Z, bake, cast, finish, box, disc, mat, model, cablePath, tubePath, joinPath, riser, screwSpots, radiatorBox, drawLead, TANK_AT, LIQUID } from './models.js';
 
 const HIGHLIGHT = 0xffc83d;
-const RANK = { screw: 0, cable: 0, dust: 0, route: 0, pick: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
+const RANK = { screw: 0, cable: 0, dust: 0, route: 0, pick: 0, end: 0, join: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
 // Copies of moulded parts share their shapes, so only what belongs to this PC may go. Materials are left to the browser: they hold nothing
 // on the graphics card but a claim on their shader, and when the last claim goes, the next click has to wait for that shader to be built again.
 export const free = (group) => group.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); });
@@ -38,6 +40,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
   let fans = [];
   let partGroups = {};
   let lamps = [];
+  let stream = null; // what drifts along with the water: see flow()
   let home = null; let base = 0; // where a full-size PC stands, and which way it looks
   let plan = null; let side = 0;
   // Turns the PC on its spot. Smaller cases stand on the same spot, in the middle of it.
@@ -57,7 +60,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
   function set(pc, targets = [], light = '', focus = null, melt = whole) {
     free(pcGroup);
     pcGroup.clear();
-    hits = []; pulsing = []; fans = []; partGroups = {}; lamps = [];
+    hits = []; pulsing = []; fans = []; partGroups = {}; lamps = []; stream = null; const runs = [];
     inside.intensity = 0;
     if (!pc) return;
     const L = layoutOf(pc); const places = L.slots;
@@ -85,7 +88,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       addHit(t, x, y, z, Math.max(w, 0.4), Math.max(h, 0.4), d + 0.1);
     };
     const screws = (slot, have, part) => screwSpots(slot, part, L).forEach(([x, y, z], i) => {
-      const tight = have[i]; const fitting = slot === 'cooler' && i >= 4;
+      const tight = have[i]; const fitting = slot === 'fits' || (slot === 'cooler' && i >= 4);
       const away = L.sandwich && (slot === 'gpu' || (slot === 'panel' && side)) ? -1 : 1; // on the far side of the wall, everything faces the other way
       if (away < 0 && slot === 'panel') z = -1.12 - L.back - 0.07;
       const g = new THREE.Group(); if (away < 0) g.rotation.y = Math.PI;
@@ -109,6 +112,20 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     const drip = (x, y, z) => { for (let k = 0; k < 4; k++) { const d = disc(pcGroup, 0.035 + k * 0.006, 0.05, liquid(), x + (k % 2) * 0.02, y - k * 0.2 - k * k * 0.03, z, 10, { rough: 0.1 }); d.rotation.x = 0; } const p = disc(pcGroup, 0.34, 0.015, liquid(), x, -2.6, 0.5, 20, { rough: 0.08 }); p.rotation.x = 0; p.scale.x = 1.5; };
     const liquid = () => LIQUID[pc.coolant.murky ? 'murky' : pc.coolant.color];
 
+    // The joined tubes, with a collar at every port. With `t`, a click anywhere on them takes the whole lot out.
+    const joints = (t) => {
+      const p = PARTS[pc.parts.tube.id]; const metal = PARTS[pc.parts.fits.id].color; const r = p.thick ? 0.105 : 0.09;
+      const joins = joinsOf(pc); const order = []; for (let at = joins.tank ? 'tank' : Object.keys(joins)[0]; at && joins[at] && !order.includes(at); at = joins[at]) order.push(at); for (const at of Object.keys(joins)) if (!order.includes(at)) order.push(at);
+      const wetTo = Math.ceil((order.length * pc.coolant.level) / FULL); // the coolant creeps on from the tank, tube by tube, with every squeeze
+      for (const [n, from] of order.entries()) {
+        const to = joins[from]; const wet = n < wetTo; const path = joinPath(pc, from, to, gradeOf(pc, from), !p.hard); if (wet) runs.push(path);
+        const strand = (radius, color, look) => { const m = finish(new THREE.Mesh(new THREE.TubeGeometry(path, 90, radius, 10), mat(color, look)), color, look); m.castShadow = m.receiveShadow = !look.transparent; pcGroup.add(m); return m; };
+        if (wet) strand(r - 0.024, liquid(), { rough: 0.15, emissive: liquid(), emissiveIntensity: 0.08 });
+        const skin = strand(r, 0xeaf6fa, { transparent: true, opacity: wet ? 0.24 : 0.36, rough: 0.04, depthWrite: false });
+        for (const [x, y, z] of [port(pc, from, true), port(pc, to, false)]) disc(pcGroup, r + 0.03, 0.13, metal, x, y, z, 16, { metal: 0.9, rough: 0.28 });
+        if (t) { glow(skin, t); for (const k of [0.5, 0.35, 0.65, 0.2, 0.8]) { const at = path.getPointAt(k); addHit(t, at.x, at.y, at.z, 0.34, 0.34, 0.34); } }
+      }
+    };
     for (const slot of ['case', ...Object.keys(places)]) {
       if (!desk && ['keyboard', 'mouse', 'headset'].includes(slot)) continue;
       const part = pc.parts[slot]; const p = PARTS[part?.id];
@@ -119,10 +136,12 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         if (part?.crooked) { g.rotation.set(0, -0.16, -0.1); g.position.z += 0.06; } // one end is out of its slot, and sags
         if (slot === 'panel') screws('panel', pc.panel.screws); else if (slot !== 'case') screws(slot, part.screws, part);
         const t = find('part', slot);
+        if (slot === 'tube') { g.visible = !closed(pc); joints(t); if (t && !g.visible) continue; }
         if (t) {
           glowAll(g, t);
           // A liquid cooler sprawls over the whole case, so it is picked up by its pump.
           if (p?.rad && p.type === 'cooler') addHit(t, at[0], at[1], at[2] + 0.35, 1, 1, 0.8);
+          else if (p?.rad && p.type === 'gpu') addHit(t, at[0] + p.length / 180, at[1] - p.thick / 180, at[2] + p.high / 180, p.length / 90, Math.max(0.3, p.thick / 90), p.high / 90 + 0.1);
           else {
             const b = new THREE.Box3().setFromObject(g);
             const c = b.getCenter(new THREE.Vector3()).sub(pcGroup.position); const s = b.getSize(new THREE.Vector3());
@@ -132,7 +151,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       }
       for (const t of targets) {
         if (t.kind !== 'slot' || t.slot !== slot) continue;
-        if (t.rad) { const b = radiatorBox(t.rad, ['top', 'front'][t.i], L); ghost(t, ...b.size, b.x, b.y, b.z); } else ghost(t, ...size, at[0] + mid[0], at[1] + mid[1], at[2] + mid[2]);
+        if (t.rad) { const b = radiatorBox(t.rad, t.at || ['top', 'front'][t.i], L); ghost(t, ...b.size, b.x, b.y, b.z); } else ghost(t, ...size, at[0] + mid[0], at[1] + mid[1], at[2] + mid[2]);
       }
     }
     const [cx, cy, cz] = places.cpu.at;
@@ -151,6 +170,11 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         if (t) { glow(box(pcGroup, 0.42, 0.13, 0.13, HIGHLIGHT, x + 0.36, y + 0.02, z + 0.98), t); addHit(t, x + 0.36, y, z + 0.95, 0.55, 0.36, 0.4); // from inside, because the case hides the plug itself from most sides
           for (const m of shapes) { m.material.color.set(HIGHLIGHT); glow(m, t); } addHit(t, x - 0.24, y + 0.1, z + 0.4, 0.45, 0.6, 0.7); } continue;
       }
+      if (id === 'pump') { // from the back of the pump up to the edge of the board
+        const [x, y, z] = places.pump.at; const { at: [bx, by], size: [bw, bh] } = places.board; const line = [[x, y + 0.1, z - 0.4], [x + 0.1, y + 0.35, -0.7], [bx + bw / 2 + 0.12, by - bh / 2 + 0.05, -0.9], [bx + bw / 2 - 0.08, by - bh / 2 + 0.3, BOARD_Z + 0.08]].map((p) => new THREE.Vector3(...p));
+        if (t) { glow(box(pcGroup, 0.2, 0.14, 0.14, HIGHLIGHT, ...line[0].toArray()), t); const end = box(pcGroup, 0.2, 0.2, 0.14, HIGHLIGHT, ...line[3].toArray()); glow(end, t); addHit(t, ...line[3].toArray(), 0.5, 0.5, 0.5); addHit(t, x, y + 0.25, z - 0.3, 0.5, 0.4, 0.5); } else pcGroup.add(finish(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 30, 0.025, 8), mat(0x15181b, { rough: 0.8 })), 0x15181b, { rough: 0.8 }));
+        continue;
+      }
       if (id === 'hdd' || id === 'screen') {
         const [x, y, z] = places[id].at; const board = places.board; const edge = board.at[0] + board.size[0] / 2; const low = board.at[1] - board.size[1] / 2;
         const wire = (r, color, points) => { const m = finish(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((v) => new THREE.Vector3(...v))), 30, r, 8), mat(color, { rough: 0.8 })), color, { rough: 0.8 }); pcGroup.add(m); };
@@ -166,10 +190,10 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       const strand = (r, color, look = {}, dx = 0, dy = 0) => { const m = finish(new THREE.Mesh(new THREE.TubeGeometry(path, tube ? 90 : 40, r, 10), mat(color, look)), color, look); m.position.set(dx, dy, -dx); m.castShadow = m.receiveShadow = !look.transparent; pcGroup.add(m); if (move && m.material.emissive) glow(m, move); return m; };
       if (t) strand(0.06, HIGHLIGHT, { transparent: true, opacity: 0.25 });
       else if (tube) {
-        if (pc.coolant.level) strand(['white', 'pink'].includes(pc.coolant.color) ? 0.085 : 0.066, liquid(), { rough: 0.15, emissive: liquid(), emissiveIntensity: 0.08 });
+        runs.push(path); if (pc.coolant.level) strand(['white', 'pink'].includes(pc.coolant.color) ? 0.085 : 0.066, liquid(), { rough: 0.15, emissive: liquid(), emissiveIntensity: 0.08 });
         strand(0.09, 0xeaf6fa, { transparent: true, opacity: 0.22, rough: 0.04, depthWrite: false });
       } else if (id === 'fan') strand(0.025, 0x1b2024, { rough: 0.8 });
-      else if (set) for (let k = 0; k < 6; k++) { const m = strand(0.024, set.color, { rough: 0.9 }, (k % 3) * 0.05 - 0.05, Math.floor(k / 3) * 0.052 - 0.026); if (set.lit) { m.material.dispose(); m.material = new THREE.MeshBasicMaterial(); m.name = 'lamp'; m.userData.slot = 'sleeves'; delete m.userData.finish; } }
+      else if (set) for (let k = 0; k < 6; k++) { const m = strand(0.024, set.color, { rough: 0.9 }, (k % 3) * 0.05 - 0.05, Math.floor(k / 3) * 0.052 - 0.026); if (set.lit) { m.material.dispose(); m.material = lampMaterial(); m.name = 'lamp'; m.userData.slot = 'sleeves'; delete m.userData.finish; } }
       else if (cheap) [0xd8b12c, 0xb3261e, 0x1b1f23, 0xd9702b].forEach((c, k) => strand(0.026, c, { rough: 0.7 }, (k % 2) * 0.05 - 0.025, Math.floor(k / 2) * 0.05 - 0.025));
       else strand(0.065, 0x15181b, { rough: 0.8 });
       const end = path.getPointAt(1);
@@ -189,12 +213,13 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         const [x, y] = Object.values(L.holes)[t.i] || L.loose || [L.psuRight + 0.4, L.psuTop + 0.1]; const z = t.i < 0 ? L.loose?.[2] ?? 0.6 : -1; const wide = t.i === 0;
         const m = mark(x, y, z, wide ? 0.6 : 0.3, wide ? 0.3 : t.i < 0 ? 0.3 : 0.75, 0.06, 0.5); Object.assign(m.material, { depthTest: false, transparent: true, opacity: 0.8 }); m.renderOrder = 5;
       }
-      if (t.kind === 'tie' || t.kind === 'untie') mark(...(L.tie || [L.tiny ? L.psuRight + 0.55 : 1.2, L.bottom + 0.3, 0.4]), 0.34, 0.1, 0.34, 0.7); // on the floor of the case, clear of every cable
+      if (t.kind === 'end' || t.kind === 'join') { const m = mark(...port(pc, t.slot, t.kind === 'end'), 0.24, 0.24, 0.24, 0.34); Object.assign(m.material, { depthTest: false, transparent: true, opacity: 0.85 }); m.renderOrder = 5; } // a radiator can hide its own port
+      if (t.kind === 'tie' || t.kind === 'untie') mark(...(L.tie || [L.tiny ? L.psuRight + 0.55 : 1.2, L.bottom + 0.3, hasLoop(pc) ? 0.75 : 0.4]), 0.34, 0.1, 0.34, 0.7); // on the floor of the case, clear of every cable
       if (t.kind === 'fill') mark(TANK_AT.x, TANK_AT.y + 0.72, TANK_AT.z, 0.3, 0.1, 0.3, 0.9);
       if (t.kind === 'drain') mark(TANK_AT.x, TANK_AT.y - 0.75, TANK_AT.z + 0.5, 0.2, 0.2, 0.12, 0.9);
     }
     if (pc.tidy) for (const id of ROUTED) if (pc.cables[id]) { const p = new THREE.CatmullRomCurve3(cablePath(pc, id)).getPointAt(0.3); box(pcGroup, 0.2, 0.06, 0.2, 0x0b0d0e, p.x, p.y, p.z, { round: 0.02 }); }
-    if (PARTS[pc.parts.cooler?.id]?.loop && pc.coolant.level) { const h = (1.06 * pc.coolant.level) / FULL; const m = disc(pcGroup, 0.29, h, liquid(), TANK_AT.x, TANK_AT.y - 0.5 + h / 2, TANK_AT.z, 24, { rough: 0.1, emissive: liquid(), emissiveIntensity: 0.07, transparent: pc.coolant.color === 'clear', opacity: 0.6 }); m.rotation.x = 0; }
+    if (hasLoop(pc) && pc.coolant.level) { const h = (1.06 * pc.coolant.level) / FULL; const m = disc(pcGroup, 0.29, h, liquid(), TANK_AT.x, TANK_AT.y - 0.5 + h / 2, TANK_AT.z, 24, { rough: 0.1, emissive: liquid(), emissiveIntensity: 0.07, transparent: pc.coolant.color === 'clear', opacity: 0.6 }); m.rotation.x = 0; }
 
     if (pc.parts.screen && pc.on && screenLit(pc)) {
       const { wide, high } = PARTS[pc.parts.screen.id]; const [x, y, z] = places.screen.at; const what = faceOf(pc) === 'temp' ? `temp ${Math.round(pc.heat || 40)}` : faceOf(pc);
@@ -226,8 +251,28 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       });
     }
     for (const t of targets) console.assert(hits.some((h) => same(h.userData.target, t)), `Nothing to click for: ${t.label}`);
+    if (pc.on && !whole && !still && runs.length && flowOf(pc)) stream = drift(runs, pc);
     if (pc.on) pcGroup.traverse((o) => { if (o.name === 'rotor') fans.push(o); });
     lightUp(pc); if (melt) bake(pcGroup, true); else keepShapes(pcGroup); face(side);
+  }
+
+  // ---------- Moving water ----------
+  // Clear coolant that moves looks like coolant that stands still, so bubbles have to show it: a few fine ones always, and a crowd of fat ones while there is air in the loop.
+  const BUBBLE = new THREE.SphereGeometry(1, 8, 6); BUBBLE.userData.shared = true;
+  function drift(runs, pc) {
+    const air = airIn(pc); const each = 2 + Math.round(air * 7); const m = new THREE.InstancedMesh(BUBBLE, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 + air * 0.3, roughness: 0.1, depthTest: true }), runs.length * each); m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 3; m.name = 'bubbles'; pcGroup.add(m);
+    // Each path is measured once, so that moving a bubble costs next to nothing.
+    const lines = runs.map((path) => { const long = path.getLength(); return { long, spots: path.getSpacedPoints(48) }; });
+    return { m, lines, each, air, speed: flowOf(pc) / 150 };
+  }
+  const at = new THREE.Vector3(); const pose = new THREE.Matrix4();
+  function flow(now) {
+    if (!stream) return; const { m, lines, each, air, speed } = stream; const t = now / 1000; let n = 0;
+    for (const [i, { long, spots }] of lines.entries()) for (let k = 0; k < each; k++) {
+      const own = ((k * 0.618 + i * 0.37) % 1); const f = ((own + (t * speed * (0.9 + own * 0.2)) / long) % 1) * 48; const a = Math.floor(f); at.lerpVectors(spots[a], spots[a + 1], f - a);
+      const size = 0.013 + (0.01 + air * 0.026) * own; at.y += 0.02; at.z += 0.07; pose.makeScale(size, size, size).setPosition(at); m.setMatrixAt(n++, pose); // bubbles ride along the upper side
+    }
+    m.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- Coloured light ----------
@@ -237,34 +282,34 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     const { lit, over } = lighting(pc); const { color, effect, fault } = pc.glow;
     const working = pc.on && color !== 'Off';
     const slotOf = (o) => { while (o && o.userData.slot === undefined) o = o.parent; return o?.userData.slot; };
-    let dot = 0;
+    let dot = 0; const found = [];
     pcGroup.traverse((o) => {
       if (o.name !== 'lamp') return;
       const slot = slotOf(o);
       o.material = o.material.userData.shared ? o.material.clone() : o.material;
       o.material.userData = {};
-      if (!working || !lit.includes(slot)) { o.material.color.set(0x101315); return; }
+      markLamp(o.material, 0); if (!working || !lit.includes(slot)) { o.material.color.set(0x101315); return; }
       const p = PARTS[pc.parts[slot].id];
       let mode = fault === 'odd' && slot === 'strip2' ? 'odd' : fault === 'half' && slot.startsWith('strip') ? 'half' : effect;
       if (p.plug === 12 && NEEDS_5V.includes(mode)) mode = mode === 'rainbow' ? 'cycle' : 'static';
       if (o.userData.dots && mode === 'rainbow') mode = 'dots';
       const picture = { rainbow: 'rainbow', comet: 'comet', starry: 'stars', half: 'half' }[mode];
       if (picture) o.material.map = texture(picture);
-      lamps.push({ m: o.material, mode, nth: dot++, weak: over && slot === lit.filter((s) => pc.cables[ledKey(s)]).at(-1) });
+      found.push(o); lamps.push({ m: o.material, mode, nth: dot++, weak: over && slot === lit.filter((s) => pc.cables[ledKey(s)]).at(-1) });
     });
+    if (!whole && !still) found.forEach((o, i) => { lamps[i].halo = addHalo(o); }); // once the search is over, because a halo hangs on its lamp
     lampColor.set(COLOURS[color]);
     lampHeat = pc.on ? heatOf(pc) : 0;
     if (lamps.length) { inside.color.copy(lampColor); inside.intensity = 2.8; }
   }
   const lampColor = new THREE.Color(); let lampHeat = 0; const hue = new THREE.Color();
   const heatOf = (pc) => Math.min(1, Math.max(0, (pc.heat - 40) / 45));
-  // Blue and red look dim to the eye, so they burn brighter to glow as much as white does.
-  const strength = (c) => Math.min(4, Math.max(1.5, 1.2 / (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b + 0.001)));
+  const light = new THREE.Color();
   function shine(now) {
     if (!lamps.length) return;
     const t = still ? 0 : now / 1000;
     texture('rainbow').offset.x = -t / 5; texture('half').offset.x = 0; texture('comet').offset.x = -t / 1.5; texture('stars').offset.x = Math.floor(t * 1.2) * 0.13;
-    for (const { m, mode, nth, weak } of lamps) {
+    for (const { m, mode, nth, weak, halo } of lamps) {
       let level = 1;
       if (mode === 'rainbow' || mode === 'half') hue.set(0xffffff);
       else if (mode === 'cycle') hue.setHSL((t / 12) % 1, 1, 0.55);
@@ -273,13 +318,14 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       else if (mode === 'heat') hue.setHSL(0.36 * (1 - lampHeat), 1, 0.5);
       else { hue.copy(lampColor); if (mode === 'breathing') level = still ? 1 : 0.2 + 0.8 * (0.5 - 0.5 * Math.cos((t * Math.PI) / 2)); }
       if (weak) level *= still ? 0.3 : 0.15 + 0.25 * Math.abs(Math.sin(t * 9) * Math.sin(t * 2.3));
-      m.color.copy(hue).multiplyScalar(strength(hue) * level);
+      if (m.map && mode !== 'comet' && mode !== 'starry') m.color.setScalar(0.75 * level); else m.color.copy(lampLight(light, hue)).multiplyScalar(0.15 + 0.85 * level); // a picture has its own colours
+      markLamp(m, level); if (halo) { halo.visible = halos.on; halo.material.color.copy(m.map && mode === 'rainbow' ? light.setHSL((t / 5) % 1, 0.8, 0.5) : hue); halo.material.opacity = 0.8 * level; }
       if (nth === 0) { inside.color.copy(mode === 'rainbow' ? hue.setHSL((t / 5) % 1, 0.8, 0.6) : hue); inside.intensity = 2.8 * level; }
     }
   }
 
   return {
-    group: pcGroup, set, shine, face, get side() { return side; },
+    group: pcGroup, set, shine, flow, face, get side() { return side; },
     part: (slot) => partGroups[slot],
     screw: (t) => pcGroup.children.find((c) => c.userData.screw === `${t.slot}${t.i}`),
     spot: (target) => hits.find((h) => same(h.userData.target, target)),

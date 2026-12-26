@@ -3,19 +3,20 @@
 import { PARTS, SIZES, SPARE, GIVES, sizeOf } from './parts.js';
 import * as KB from './keyboards.js';
 import { neatness } from './cables.js';
+import { RAD_AT, joinAll, craft } from './loop.js';
 import { DAYS } from './days.js';
 import { NAMES, REGULARS, EMAILS } from './people.js';
 import { COLOURS, FACES, faceOf, THEMES, WISHES, STRIPS, styleScore, lighting, ledSlots, ledKey, whyNoPlug } from './style.js';
-import { canDraw, linkOf, flipLink, bestRate, SLOTS, SLOT_IDS, FAN_SLOTS, EXTRA_SLOTS, screenLit, FULL, DUST_SPOTS, pick, part, emptyPc, neededCables, looseLights, allPlugged, RAD_DEPTH, radiatorSpots, rank, whyNotFit, ramGb, load, temperature, noise, benchmark, boot, looseScrews, burn, levelOf, APPEAL_PAY, hasFitting, appeal } from './rules.js';
+import { canDraw, linkOf, flipLink, bestRate, SLOTS, SLOT_IDS, FAN_SLOTS, EXTRA_SLOTS, screenLit, FULL, DUST_SPOTS, pick, part, emptyPc, neededCables, looseLights, allPlugged, RAD_DEPTH, radiatorSpots, rank, whyNotFit, hasLoop, RAD_SLOTS, ramGb, load, temperature, noise, benchmark, boot, looseScrews, burn, levelOf, APPEAL_PAY, hasFitting, appeal } from './rules.js';
 
 const idsOf = (type, level) => Object.keys(PARTS).filter((id) => PARTS[id].type === type && PARTS[id].level <= level && !PARTS[id].made);
 // A radiator adds two screws, a loop adds a fitting at each tube end that matters.
-export const screwCount = (id, slot) => SLOTS[slot].screws + (PARTS[id].loop ? 5 : PARTS[id].rad ? 2 : 0);
-export const fitted = (id, slot, used, at) => ({ id, broken: false, used, screws: Array(screwCount(id, slot)).fill(true), ...(at ? { at } : {}) });
-const everyday = (id) => !PARTS[id].loop && !PARTS[id].water && !PARTS[id].vram; // loops, what hangs on them, and cards for work are only ever asked for by name
+export const screwCount = (id, slot) => SLOTS[slot].screws + (PARTS[id].loop ? 5 : RAD_SLOTS.includes(slot) && PARTS[id].rad ? 2 : 0);
+export const fitted = (id, slot, used, at = RAD_AT[slot]) => ({ id, broken: false, used, screws: Array(screwCount(id, slot)).fill(true), ...(at ? { at } : {}) });
+const everyday = (id) => !PARTS[id].loop && !PARTS[id].water && !PARTS[id].waterblock && !PARTS[id].vram; // loops, what hangs on them, and cards for work are only ever asked for by name
 const idsFor = (gives, level) => Object.keys(PARTS).filter((id) => PARTS[id].gives === gives && PARTS[id].level <= level);
 const cardSpot = (pc, id) => EXTRA_SLOTS.find((s) => !whyNotFit(pc, id, s));
-const plugAll = (pc) => { for (const c of [...neededCables(pc), ...looseLights(pc).map(ledKey)]) pc.cables[c] = true; };
+const plugAll = (pc) => { for (const c of [...neededCables(pc), ...looseLights(pc).map(ledKey)]) pc.cables[c] = true; if (pc.parts.tube) pc.joins = joinAll(pc); };
 
 export const WHOLE = ['case', 'psu', 'board', 'cpu', 'cooler', 'ram1', 'ssd', 'gpu']; // what every PC that comes in has, except that some can do without a card
 const APU = 20; // graphics good enough for a light game
@@ -55,6 +56,7 @@ export function randomPc(level, rng, used = true) {
 // A new PC with a wish for some kinds of part, put together in the order a person would do it. Returns null when nothing works.
 // `gpu: false` leaves the card out, and `two` asks for a pair of sticks.
 export function assemble(level, rng, wish) {
+  if (Object.entries(wish).some(([type, ok]) => typeof ok === 'function' && !idsOf(type, level).some((id) => ok(PARTS[id])))) return null; // no need to try a hundred times
   for (let i = 0; i < 150; i++) {
     const pc = emptyPc();
     const put = (slot) => { const { type } = SLOTS[slot]; const fit = idsOf(type, level).filter((id) => (everyday(id) || (wish[type] && PARTS[id].vram)) && (!wish[type] || wish[type](PARTS[id])) && !whyNotFit(pc, id, slot)); if (!fit.length) return false; const id = pick(fit, rng); pc.parts[slot] = fitted(id, slot, false, PARTS[id].rad && ['top', 'front'].find((s) => !radiatorSpots(pc, PARTS[id])[s])); return true; };
@@ -71,25 +73,25 @@ export const partIds = (pc) => Object.fromEntries(SLOT_IDS.filter((s) => pc.part
 // The same PC with some parts swapped, or null when they would not fit or would not run. Built up from nothing,
 // in the order a person would do it, so every rule about size and space is checked.
 export function withParts(pc, plan) {
-  const next = { ...pc, parts: {}, cables: {}, paste: true };
+  const next = { ...pc, parts: {}, cables: {}, joins: {}, paste: true };
   const want = (slot) => (slot in plan ? plan[slot] : pc.parts[slot]?.id);
   for (const slot of SLOT_IDS) {
     const id = want(slot);
     if (!id) continue;
     if (whyNotFit(next, id, slot)) return null;
     const old = pc.parts[slot];
-    if (old?.id === id) { next.parts[slot] = { ...old }; } else {
+    if (old?.id === id) { if (old.at && !RAD_AT[slot] && radiatorSpots(next, PARTS[id])[old.at === 'low' ? 'front' : old.at]) return null; next.parts[slot] = { ...old }; } else {
       let at;
-      if (PARTS[id].rad) {
-        const spots = radiatorSpots(next, PARTS[id]);
+      if (RAD_SLOTS.includes(slot) && PARTS[id].rad) {
+        const spots = radiatorSpots(next, PARTS[id]); const stays = RAD_SLOTS.filter((s) => s !== slot && pc.parts[s]?.at && want(s) === pc.parts[s].id).map((s) => pc.parts[s].at); // nobody moves the other one for it
         const long = PARTS[want('gpu')]?.length > PARTS[next.parts.case.id].maxGpu - RAD_DEPTH; const tall = ['ram1', 'ram2'].some((s) => PARTS[want(s)]?.tall > 50);
-        at = !spots.top && !want('fan3') && !tall ? 'top' : !spots.front && !want('fan1') && !want('fan2') && !long ? 'front' : null;
+        at = !spots.top && !want('fan3') && !want('rad1') && !tall && !stays.includes('top') ? 'top' : !spots.front && !stays.includes('front') && !want('rad2') && !want('fan1') && !want('fan2') && !long ? 'front' : null;
         if (!at) return null;
       }
       next.parts[slot] = fitted(id, slot, false, at);
     }
   }
-  if (part(next, 'cooler')?.loop) next.coolant = { color: 'clear', level: FULL, murky: false, tested: true };
+  if (hasLoop(next)) next.coolant = { color: 'clear', level: FULL, murky: false, tested: true };
   plugAll(next);
   return boot(next).ok ? next : null;
 }
@@ -293,12 +295,27 @@ export const DESK_WISHES = {
   talk: { slot: 'headset', name: 'Headphones with a microphone', text: 'headphones I can shout at my friends with', ok: (p) => p.mic }, alone: { slot: 'headset', name: 'Headphones that keep the world out', text: 'headphones that make the office go away', ok: (p) => p.block }, airy: { slot: 'headset', name: 'Open headphones', text: 'headphones that sound like sitting in the room with the band', ok: (p) => p.open }, light: { slot: 'headset', name: 'Headphones of 260 g or less', text: 'headphones I can wear until midnight', ok: (p) => p.grams <= 260 },
 };
 const styleWords = (theme, wish) => ({ theme: THEMES[theme].name, words: THEMES[theme].words, wish: WISHES[wish]?.text || 'something nice inside' });
-// Fits a filled water loop to a PC that can hold one.
-function giveLoop(pc) {
-  const start = withParts(pc, { cooler: 'tidepool', fan3: null });
+// The parts of a loop that go together, for a PC that can hold one, or null. `card` puts a graphics card on the same water.
+function plumbing(pc, level, rng, { hard = false, card = null } = {}) {
+  if (pc.parts.hdd) return null;
+  const any = (type, ok = () => true) => idsOf(type, level).filter((id) => ok(PARTS[id]));
+  for (let i = 0; i < 12; i++) {
+    const metal = card ? 'copper' : pick(['copper', 'copper', 'aluminium'], rng); const fits = pick(any('fits', (p) => !!p.hard === hard), rng);
+    const rads = any('rad', (p) => p.metal === metal); const both = card || rng() < 0.4; const top = both || rng() < 0.6; const front = both || !top;
+    const plan = {
+      cooler: pick(any('cooler', (p) => p.waterblock && p.metal === metal), rng), ...(card ? { gpu: card } : {}), ...(top ? { fan3: null, rad1: pick(rads, rng) } : {}), ...(front ? { fan1: null, fan2: null, rad2: pick(rads, rng) } : {}),
+      pump: pick(any('pump'), rng), tank: pick(any('tank'), rng), fits, tube: pick(any('tube', (p) => p.bore === PARTS[fits].bore), rng),
+    };
+    for (const s of FAN_SLOTS) if (plan[s] === null && !pc.parts[s]) delete plan[s];
+    if (withParts(pc, plan)) return plan;
+  }
+  return null;
+}
+// Fits a filled water loop to a PC that can hold one: a kit, or the parts in `plan`.
+function giveLoop(pc, plan = { cooler: 'tidepool', fan3: null }) {
+  const start = withParts(pc, plan);
   if (!start) return false;
-  Object.assign(pc, { parts: start.parts, cables: start.cables, coolant: { ...start.coolant, color: 'pink' } });
-  pc.parts.cooler.used = true;
+  Object.assign(pc, { parts: start.parts, cables: start.cables, joins: start.joins, coolant: { ...start.coolant, color: 'pink' } });
   return true;
 }
 Object.assign(JOBS, {
@@ -331,11 +348,34 @@ Object.assign(JOBS, {
     return plan ? { pay: 750 + 550, plan, goals: { loop: true } } : null;
   } },
   loopfix: { level: 8, xp: 150, days: 5, make(pc, level, rng) {
-    if (!giveLoop(pc)) return null;
-    const murky = rng() < 0.5;
-    if (murky) pc.coolant.murky = true; else { pc.parts.cooler.screws[4 + Math.floor(rng() * 3)] = false; pc.coolant.level = 2; }
-    pc.coolant.tested = false;
-    return { mail: murky ? 'loop-murky' : 'loop-leak', pay: 240, goals: { loop: true } };
+    const plan = rng() < 0.65 && plumbing(pc, level, rng); if (!giveLoop(pc, plan || undefined)) return null;
+    const cause = pick(plan ? ['murky', 'leak', 'air', 'pump', 'crust'] : ['murky', 'leak'], rng); const { parts, coolant } = pc; const goals = { loop: true };
+    coolant.tested = false;
+    if (cause === 'murky') coolant.murky = true;
+    if (cause === 'leak') { if (plan) parts.fits.screws[Math.floor(rng() * 2)] = false; else parts.cooler.screws[4 + Math.floor(rng() * 3)] = false; coolant.level = 2; }
+    if (cause === 'air') coolant.level = 1;
+    if (cause === 'pump') { parts.pump.broken = true; return { mail: 'loop-pump', pay: 230, refund: part(pc, 'pump').price, vague: true, goals }; }
+    if (cause === 'crust') { // somebody has mixed their metals
+      const slot = ['rad1', 'rad2'].find((s) => parts[s] && part(pc, s).metal === 'copper' && PARTS[`weir${part(pc, s).rad}a`]); if (!slot) return null;
+      const { id } = parts[slot]; parts[slot].id = `weir${PARTS[id].rad}a`;
+      return { mail: 'loop-crust', pay: 240 + PARTS[id].price * 1.15, plan: { [slot]: id }, goals };
+    }
+    return { mail: `loop-${cause}`, pay: 240, goals };
+  } },
+  // The processor and the graphics card on one loop, from separate parts. How warm it may get decides how much radiator it takes.
+  plumb: { level: 8, gear: 'wetbench', xp: 330, days: 7, make(pc, level, rng) {
+    const cards = idsOf('gpu', level).filter((id) => PARTS[id].water && PARTS[id].speed >= (part(pc, 'gpu')?.speed || 0)); if (!cards.length) return null;
+    const hard = rng() < 0.5; const plan = plumbing(pc, level, rng, { hard, card: pick(cards, rng) }); if (!plan) return null;
+    const temp = temperature({ ...withParts(pc, plan), dust: [] }) + 6;
+    return { mail: hard ? 'plumb-hard' : 'plumb', words: { temp }, pay: (hard ? 760 : 600) + planCost(plan) * 1.03, plan, goals: { loop: true, card: true, temp, ...(hard ? { hard: true } : {}) } };
+  } },
+  // Not one fan on the processor. Somebody has to work out where the breeze comes from instead.
+  hush: { level: 5, xp: 125, days: 4, make(pc, level, rng) {
+    if (part(pc, 'cooler').still || part(pc, 'cpu').watts > 110) return null;
+    const options = idsOf('cooler', level).filter((id) => PARTS[id].still).flatMap((cooler) => [{ cooler }, { cooler, fan1: 'moth' }, { cooler, fan1: 'moth', fan2: 'moth' }]).filter((plan) => { const next = withParts(pc, plan); return next && temperature(next) <= 84; });
+    if (!options.length) return null;
+    const plan = pick(options, rng); const temp = temperature({ ...withParts(pc, plan), dust: [] }) + 5;
+    return { words: { temp }, pay: 130 + planCost(plan) * 1.12, plan, goals: { fanless: true, temp } };
   } },
   // Two jobs without a PC: things for the desk, and a keyboard built to order. They only come by mail.
   desk: { level: 2, xp: 60, days: 3, mail: true, make(pc, level, rng) {
@@ -389,6 +429,7 @@ Object.assign(JOBS, {
   } },
   // Small, quiet and without a card, but fit for a light game: only a processor with good graphics can do that.
   lounge: { level: 5, xp: 170, days: 5, mail: true, make(pc, level, rng) {
+    if (level < 5) return null; // before that no small board takes such a processor
     const small = (p) => sizeOf(p) === 'ITX'; const next = assemble(level, rng, { case: small, board: small, cpu: (p) => p.graphics >= APU, gpu: false, cooler: (p) => !p.rad });
     if (!next) return null;
     const goals = { size: 'ITX', nocard: true, noise: noise(next) + 2, score: Math.floor((benchmark(next) * 0.95) / 50) * 50, ram: ramGb(next), storage: part(next, 'ssd').gb };
@@ -423,6 +464,7 @@ Object.assign(JOBS, {
   } },
   // Three things to bring and two slots to put them in, so the board has to do one of them itself, and the graphics card has to be thin.
   broadcast: { level: 9, xp: 270, days: 6, mail: true, make(pc, level, rng) {
+    if (!idsFor('capture', level).length) return null;
     const next = assemble(level, rng, { case: (p) => sizeOf(p) === 'ATX', board: (p) => sizeOf(p) === 'ATX' && p.wifi, cpu: (p) => p.cores >= 8, gpu: (p) => !p.vram && p.speed >= 140 && p.thick <= SPARE.ATX[0], ram: (p) => p.gb >= 16, two: true });
     if (!next) return null;
     const cards = { wifi: 1200 };
@@ -514,6 +556,7 @@ function keptValue({ pc, before, goals }) {
     && atLeast('speed', 'cpu') && (goals.letters || goals.vram || atLeast('speed', 'gpu')) && (before.gpu || pc.parts.gpu || atLeast('graphics', 'cpu')) && atLeast('gb', 'ssd') && atLeast('mbs', 'ssd') && (goals.size || atLeast('price', 'screen')) && atLeast('gb', 'ram1', 'ram2')
     && (goals.noise || goals.style || goals.size || atLeast('price', 'psu'))
     && (goals.noise || goals.temp || goals.cpu || goals.cores || change || atLeast('price', 'cooler'))
+    && atLeast('price', 'rad1', 'rad2') && atLeast('price', 'pump') && atLeast('price', 'tank', 'fits', 'tube')
     && (goals.cpu || goals.cores || goals.size || atLeast('price', 'board'))
     && (goals.look || goals.style || goals.size || atLeast('price', 'case'))
     && (goals.noise || change || FAN_SLOTS.filter((s) => pc.parts[s]).length >= FAN_SLOTS.filter((s) => before[s]).length);
@@ -552,8 +595,11 @@ export function checklist(job) {
   }
   if (goals.same) must('The same processor and graphics card', ['cpu', 'gpu'].every((s) => pc.parts[s]?.id === before[s]));
   if (goals.lights) must('Every light working, and in step', !pc.glow.fault && !lighting(pc).dark && lighting(pc).lit.length);
-  if (goals.liquid) must('Liquid cooling fitted', part(pc, 'cooler')?.rad);
-  if (goals.loop) { must('Cooled by a water loop', part(pc, 'cooler')?.loop); must('Loop left full overnight without a drip', pc.coolant.tested); }
+  if (goals.liquid) must('Liquid cooling fitted', part(pc, 'cooler')?.rad || part(pc, 'cooler')?.waterblock);
+  if (goals.fanless) must('No fan on the processor', part(pc, 'cooler')?.still);
+  if (goals.card) must('The graphics card on the same water', part(pc, 'gpu')?.water);
+  if (goals.hard) must(`Hard tube, bent to fit${part(pc, 'tube')?.hard && craft(pc) ? ` (bends ${craft(pc)} of 100)` : ''}`, part(pc, 'tube')?.hard);
+  if (goals.loop) { must('Cooled by a water loop', part(pc, 'cooler')?.loop || part(pc, 'cooler')?.waterblock); must('Loop full and tight, by a night on the shelf or a test on the water bench', pc.coolant.tested); }
   if (goals.temp) must(`${goals.temp} °C or cooler`, pc.verified && temperature(pc) <= goals.temp);
   if (goals.noise) must(`${goals.noise} dB or quieter`, pc.verified && noise(pc) <= goals.noise);
   must('Seen starting up properly', pc.verified);

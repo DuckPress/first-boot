@@ -11,6 +11,7 @@ import { createPcView, free } from './pcview.js';
 import { createRoom, FLOOR } from './room.js';
 import { createHands } from './hands.js';
 import { CornerPass, softenShadows } from './effects.js';
+import { improveGlow, halos } from './glow.js';
 import { createVisitors } from './visitor.js';
 import { createStudio } from './studio.js';
 import { texture } from './textures.js';
@@ -40,6 +41,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let shadowsAt = 0;
   const waiting = new THREE.Group();
   room.shelf.add(waiting);
+  const more = new THREE.Group(); room.shelf2.add(more); // the shelf in the back room takes what the first one has no place for
   const honour = new THREE.Group(); room.annex.add(honour);
   const parcels = new THREE.Group();
   scene.add(parcels);
@@ -125,19 +127,19 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let drawnRoom = '';
   function setRoom({ pcs, boxes, spare = null, shown = [], keepsake = null, dark = false }) {
     windows.forEach((w, i) => { const pc = shown[i] || null; if (w.pc !== pc || w.dark !== dark) { stale = 2; w.pc = pc; w.dark = dark; w.v.set(pc && { ...pc, on: !dark }); } });
-    const same = JSON.stringify([pcs, boxes, spare, keepsake, room.annex.visible]); if (same === drawnRoom) return;
+    const same = JSON.stringify([pcs, boxes, spare, keepsake, room.annex.visible, room.store.visible]); if (same === drawnRoom) return;
     drawnRoom = same; stale = 2;
     free(second); second.clear();
     second.userData.go = spare ? `job:${spare.id}` : undefined;
     if (spare) { second.add(waitingPc(spare.box, spare.name)); second.scale.setScalar(0.72); second.position.y = -0.66; }
-    free(waiting); waiting.clear();
+    free(waiting); waiting.clear(); free(more); more.clear();
     parcelsOut = boxes.length > 0;
     pcs.forEach(({ id, box: caseId, name }, i) => {
       const g = waitingPc(caseId, name);
       g.userData.go = `job:${id}`;
       g.scale.setScalar(0.5);
-      g.position.set(i % 2 ? 1.6 : -1.6, [-0.64, -4.04, 2.76][Math.floor(i / 2)], 0);
-      waiting.add(g);
+      const n = i % 6; g.position.set(n % 2 ? 1.6 : -1.6, [-0.64, -4.04, 2.76][Math.floor(n / 2)], 0);
+      (i < 6 ? waiting : more).add(g);
     });
     free(honour); honour.clear();
     if (keepsake) {
@@ -155,6 +157,18 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     });
   }
 
+  // ---------- The hammer ----------
+  // Every swing knocks pieces out of the wall. They fall, bounce once and are swept up.
+  const rubble = [];
+  function smash(id, k) {
+    const wall = room.marks[id]; if (!wall) return; hands.reach({ x: 0, y: 0.1 }, 'push'); stale = 2; const mid = new THREE.Vector3(); wall.getWorldPosition(mid); wall.rotation.z = (k % 0.5 ? 1 : -1) * 0.012;
+    { const x = (k - 0.6) * 2.4; const h = box(wall, 0.9 + k * 0.7, 0.7 + k * 0.9, 0.03, 0x2a2521, x, 0.5 - k, -0.06, { rough: 1, round: 0 }); h.rotation.z = k * 2; } // a hole, with the dark behind it
+    for (let i = 0; i < (still ? 0 : 8 + k * 14); i++) { const s = 0.18 + Math.random() * 0.34; const m = box(scene, s, s * 0.8, s * 0.6, i % 3 ? 0xd9d2c4 : 0xa9604a, mid.x + (Math.random() - 0.5) * 3, mid.y + (Math.random() - 0.5) * 3, mid.z - 0.3, { rough: 1, round: 0 }); m.castShadow = false; rubble.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 4, -2 - Math.random() * 5), t: 0 }); }
+  }
+  function fall(dt) {
+    for (const r of [...rubble]) { r.t += dt; r.v.y -= 22 * dt; r.m.position.addScaledVector(r.v, dt); r.m.rotation.x += dt * 5; r.m.rotation.z += dt * 3; if (r.m.position.y < FLOOR + 0.15) { r.m.position.y = FLOOR + 0.15; r.v.set(r.v.x * 0.4, Math.abs(r.v.y) * 0.25, r.v.z * 0.4); } if (r.t > 2.2) { rubble.splice(rubble.indexOf(r), 1); r.m.removeFromParent(); r.m.geometry.dispose(); } }
+  }
+
   // ---------- Walking ----------
   const EYE = FLOOR + 8.3;
   const SPEED = 9;
@@ -163,6 +177,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const STAND = { bench: { x: 0, z: 7.4, yaw: 0, pitch: -0.26 }, desk: { x: -8.4, z: 4.9, yaw: 0.45, pitch: -0.22 } };
   const SOLID = [[-4.8, 4.8, -2.2, 2.6], [-14.6, -7.6, -3.6, 2.4], [7.6, 14.6, -5, 0.2], [8, 10, 9.1, 14.1]]; // bench, desk, shelf, counter
   const PARCELS = [-13.3, -11.1, 7.2, 11.4]; const BENCH2 = [-4.4, 2, 11.2, 14.6]; const PLINTH = [-17, -13.6, 1.1, 10.9];
+  const BACK = [[8.3, 14.9, 21.9, 25]]; const WET = [13.8, 17, 16.4, 22.4]; const PILLARS = [[-3.9, -2.9, 14.6, 15.7], [4.9, 5.9, 14.6, 15.7]];
   const BODY = 1.1;
   const REACH = 11;
   let parcelsOut = false;
@@ -171,9 +186,13 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let stride = 0;
   let walking = 0;
   // The workshop, and through the archway to the shop next door.
-  const inside = (x, z) => (x > -15.8 && x < 15.6 && z > -3.6 && z < 13.6) || (room.annex.visible && ((x > -10.1 && x < -6.9 && z > 13 && z < 17.5) || (x > -13.9 && x < 1.9 && z > 16.5 && z < 20.4 && !(x > -0.7 && z < 19.4))));
+  const within = (x, z, x0, x1, z0, z1) => x > x0 && x < x1 && z > z0 && z < z1;
+  const inside = (x, z) => within(x, z, -15.8, 15.6, -3.6, 13.6)
+    || (room.annex.visible && (within(x, z, -10.1, -6.9, 13, 17.5) || within(x, z, -13.9, 1.9, 16.5, 20.4)))
+    || (room.store.visible && (within(x, z, 4.1, 6.3, 13, 17.5) || within(x, z, 4.4, 15.9, 16.5, 23.8)))
+    || (room.whole && (within(x, z, -10.1, 12.1, 13, 17.5) || within(x, z, 1.5, 5, 16.5, 20.4)));
   const blocked = (x, z) => !inside(x, z)
-    || [...SOLID, ...(parcelsOut ? [PARCELS] : []), ...(room.bench2.visible ? [BENCH2] : []), ...(room.plinth.visible ? [PLINTH] : [])].some(([x0, x1, z0, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);
+    || [...SOLID, ...(parcelsOut ? [PARCELS] : []), ...(room.bench2.visible ? [BENCH2] : []), ...(room.plinth.visible ? [PLINTH] : []), ...(room.store.visible ? BACK : []), ...(room.wet && room.store.visible ? [WET] : []), ...(room.whole ? PILLARS : [])].some(([x0, x1, z0, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);
   const facing = () => new THREE.Vector3(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
   const eye = () => new THREE.Vector3(player.x, EYE + (still ? 0 : Math.abs(Math.sin(stride)) * 0.14 * walking), player.z);
   function turn(dx, dy) {
@@ -187,17 +206,18 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     let side = on('KeyD') - on('KeyA') + stick.x;
     const size = Math.hypot(ahead, side);
     if (size > 1) { ahead /= size; side /= size; }
-    const dx = (-Math.sin(player.yaw) * ahead + Math.cos(player.yaw) * side) * SPEED * dt;
-    const dz = (-Math.cos(player.yaw) * ahead - Math.sin(player.yaw) * side) * SPEED * dt;
+    const pace = SPEED * (on('ShiftLeft', 'ShiftRight') ? 1.6 : 1); // the shop can grow to three times its size
+    const dx = (-Math.sin(player.yaw) * ahead + Math.cos(player.yaw) * side) * pace * dt;
+    const dz = (-Math.cos(player.yaw) * ahead - Math.sin(player.yaw) * side) * pace * dt;
     const { x, z } = player;
     // A parcel can land where you stand, so someone already inside a solid may always walk out.
     const stuck = blocked(x, z);
     if (stuck || !blocked(x + dx, z)) player.x += dx;
     if (stuck || !blocked(player.x, z + dz)) player.z += dz;
-    const moved = Math.hypot(player.x - x, player.z - z) / (SPEED * dt || 1);
+    const moved = Math.hypot(player.x - x, player.z - z) / (pace * dt || 1);
     walking += (Math.min(moved, 1) - walking) * Math.min(dt * 10, 1);
     const foot = Math.floor(stride / Math.PI);
-    stride += dt * 9 * walking;
+    stride += dt * pace * walking;
     if (Math.floor(stride / Math.PI) !== foot) onSound('step');
   }
 
@@ -273,7 +293,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let mouseSpeed = 1;
   const busy = () => view !== 'room' || document.querySelector('dialog[open]');
   addEventListener('keydown', (e) => {
-    if (busy() || e.ctrlKey || e.metaKey || e.altKey || !/^(Key[WASD]|Arrow\w+)$/.test(e.code)) return;
+    if (busy() || e.ctrlKey || e.metaKey || e.altKey || !/^(Key[WASD]|Arrow\w+|Shift\w+)$/.test(e.code)) return;
     e.preventDefault();
     keys.add(e.code);
   });
@@ -338,7 +358,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) }));
   const handsPass = new RenderPass(hands.scene, hands.camera);
   handsPass.clear = false; handsPass.clearDepth = true;
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.5, 1.05);
+  const bloom = improveGlow(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.6, 1.05));
   const corners = new CornerPass(camera, room.sun, room.windowAt);
   for (const pass of [new RenderPass(scene, camera), corners, handsPass, bloom, new OutputPass()]) composer.addPass(pass);
   // Asks the graphics card how long it was busy, and draws a little smaller for as long as it cannot keep up. Not every browser can tell.
@@ -373,7 +393,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (saving.on) keepUp(Math.min(now - last, 200));
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    onFrame(dt); hover();
+    onFrame(dt); hover(); if (rubble.length) fall(dt);
     if (hold?.target.kind === 'box') {
       const { go } = hold.target; const from = hold.k; hold.k += dt / 0.9; lids.get(go)?.open(Math.min(1, hold.k)); if (!from || (from < 0.65 && hold.k >= 0.65)) onSound(from ? 'part' : 'tape');
       onHover({ target: hold.target, x: hold.x, y: hold.y, progress: Math.min(hold.k, 1) }); hands.reach({ x: 0.25, y: -0.62 }, 'push');
@@ -434,7 +454,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     visitors.update(dt, camera.position);
     if (room.swing(doorOpen, dt)) stale = Math.max(stale, 1);
     if (visitors.ready() !== wasReady) { wasReady = visitors.ready(); if (view === 'room') onLook(looking); }
-    pcView.shine(now);
+    pcView.shine(now); if (view !== 'desk') pcView.flow(still ? 0 : now);
     second.visible = view !== 'bench'; // the bench camera can swing back this far
     // At the desk the page covers the monitor, and only the wall behind it shows. A few pictures a second are plenty.
     if (view === 'desk' && !glide && drawn && now - drawn < 150) return;
@@ -455,7 +475,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   resize();
 
   return {
-    prepare, warm, setPc, setRoom, setView, slide, startHold, stopHold, use, lock, unlock,
+    smash, prepare, warm, setPc, setRoom, setView, slide, startHold, stopHold, use, lock, unlock,
     // The sun creeps. Its shadows are drawn again every few minutes on the clock, and not for each of them.
     setClock(light, shown) { room.setClock(light, shown); if (Math.abs(light - shadowsAt) > 0.08) { shadowsAt = light; stale = Math.max(stale, 1); } },
     setLamps(level, screen) { room.setLamps(level, screen); },
@@ -482,7 +502,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     // The room as it would look with these fittings.
     photoRoom(fit, w, h, nextDoor) {
       drawn = 0; const now = lastFit; room.dress(fit);
-      const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); if (nextDoor) { cam.position.set(-8.9, 2.6, 11.4); cam.lookAt(-6.2, -0.9, 23); } else { cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5); }
+      const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); const from = { annex: [[-8.9, 2.6, 11.4], [-6.2, -0.9, 23]], backroom: [[5, 2.8, 12.6], [11.5, -2.2, 23.5]], wetbench: [[7.2, 2.4, 17.2], [15.2, -2.6, 19.8]], bigfloor: [[14.6, 5.4, -1.5], [-4.5, -2.6, 21]] }[nextDoor]; if (from) { cam.position.set(...from[0]); cam.lookAt(...from[1]); } else { cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5); }
       const hidden = visitors.group.visible; visitors.group.visible = false;
       const picture = studio.snap(scene, cam, w, h);
       visitors.group.visible = hidden; if (now) room.dress(now);
@@ -490,7 +510,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     },
     nearness: () => (view === 'bench' ? 1 : Math.min(1, 4 / Math.max(4, camera.position.length() - 4))),
     setMouseSpeed(n) { mouseSpeed = n; },
-    setQuality(wanted) { const high = wanted && !saving.on; fancy = high; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : saving.on ? sharp : Math.min(devicePixelRatio, 1.5)); room.setShadows(high ? 2048 : 1024, high); stale = 2; resize(); },
+    setQuality(wanted) { const high = wanted && !saving.on; fancy = high; halos.on = !high && !saving.on; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : saving.on ? sharp : Math.min(devicePixelRatio, 1.5)); room.setShadows(high ? 2048 : 1024, high); stale = 2; resize(); },
     setTool: hands.setTool,
     setStick(x, y) { stick = { x, y }; },
     reach(at, kind) { hands.reach(toScreen(at.x, at.y), kind); },
