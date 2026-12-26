@@ -457,7 +457,7 @@ function visit() {
   if (came) ui.hello = caller ? `${caller.job.name} comes in, carrying a PC.` : `${pickup.name} is here for the PC.`; // said when they reach the door
   ui.guest = caller ? { caller } : pickup ? { pickup } : null;
   const who = caller?.job || pickup;
-  scene.setGuest(who ? { key: caller ? `in${who.id}` : `out${who.name}${who.at}`, name: who.name, box: caller ? who.pc.parts.case.id : who.box, bringing: !!caller } : null);
+  scene.setGuest(who ? { key: caller ? `in${who.id}` : `out${who.name}${who.at}`, name: who.name, box: caller ? who.pc.parts.case?.id : who.box, bringing: !!caller } : null);
   if (came || left || wrote || gone) renderTop();
 }
 async function talk() {

@@ -38,7 +38,7 @@ export function createVisitors(scene, { still, onDoor, onMove, onEnter = () => {
     if (!want) return;
     guest = Object.assign(createPerson(want.name), { key: want.key, box: want.box, far: 0, wait: leaving.length ? 2.4 : 0.35, bringing: want.bringing, takes: !want.bringing, mood: '', t: 0, talk: 0, stride: 0, going: 0, yaw: 0, hands: [new THREE.Vector3(), new THREE.Vector3()].map((at) => ({ at, k: 0 })), in: true });
     guest.g.visible = false; group.add(guest.g);
-    if (want.bringing) carry(guest, want.box); else onCounter(want.box);
+    if (want.box) { if (want.bringing) carry(guest, want.box); else onCounter(want.box); } // somebody who wants a PC built brings none
   }
   function place(a, back, only = false) {
     let d = Math.max(0, Math.min(a.far, total)); let i = 0;

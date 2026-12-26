@@ -64,6 +64,7 @@ function reachable(t) {
     people.talk(1); people.takesPc(false); people.set(null); assert(wait(9)); assert.equal(people.group.children.length, 0, `${name} left something behind`);
     people.set({ key: `out${name}`, name, box: 'gust', bringing: false }); assert.equal(people.group.children.length, 2); wait(6); people.react('happy'); wait(1); people.set(null); wait(10); assert.equal(people.group.children.length, 0);
   }
+  people.set({ key: 'order', name: 'R.', box: undefined, bringing: true }); wait(8); assert(people.ready(), 'somebody without a PC never gets to the counter'); people.takesPc(true); people.set(null); wait(9); assert.equal(people.group.children.length, 0);
   people.set({ key: 'a', name: 'Kofi', box: 'gust', bringing: true }); wait(1); people.set({ key: 'b', name: 'Mei', box: 'crate', bringing: false }, true); wait(8); assert(people.ready()); people.set(null, true); assert.equal(people.group.children.length, 0);
 }
 
