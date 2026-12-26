@@ -176,6 +176,13 @@ export function fan(parent, r, x, y, z, { color = 0x59636b, frame = 0x23272b, bl
   return g;
 }
 
+// The wire guard over a fan, flat and facing +z.
+function guard(parent, r, color) {
+  const g = new THREE.Group(); parent.add(g); const flat = (from, to) => g.add(finish(new THREE.Mesh(new THREE.RingGeometry(from, to, 28), mat(color, DARK)), color, DARK));
+  for (const k of [0.97, 0.73, 0.49]) flat(r * k - 0.022, r * k); flat(0, r * 0.24); for (const a of [0.785, 2.356]) box(g, r * 1.9, 0.026, 0.006, color, 0, 0, -0.002, { ...DARK, round: 0 }).rotation.z = a;
+  return g;
+}
+
 // ---------- Where things go ----------
 
 // `at` is the origin of each part, `size` and `mid` its empty outline, `screws` are relative to `at`: see layout.js.
@@ -491,13 +498,17 @@ export function drawLead(g, gives) {
 
 const WIRES = [0xd8b12c, 0xb3261e, 0x1b1f23, 0xd9702b, 0x1b1f23, 0xd8b12c];
 export const DRAW = {
-  psu(whole, p) {
-    const g = new THREE.Group(); whole.add(g); if (p.small) g.scale.set(0.624, 0.74, 0.832); // the same box, three sizes down
+  psu(whole, p, id, slot, plan) {
     const c = { bare: 0x9aa4ab, black: 0x23272b, white: 0xe9ecec, best: 0x1b1f23, copper: 0xa8653c, pink: 0xf0b3c8 }[p.grade]; const steel = p.grade === 'bare' ? METAL : { rough: 0.55, metal: 0.4 };
-    box(g, 1.78, 0.96, 1.67, c, 0, 0, 0, { ...steel, round: 0.03 });
+    const [w, h, d, r] = p.small ? [1.11, 0.71, 1.39, 0.46] : [1.78, 0.96, 1.67, 0.7]; const all = new THREE.Group(); whole.add(all); if (plan?.slim) all.rotation.x = Math.PI; // lying on its side in a slim case, it turns its fan to you
+    box(all, w, h - 0.2, d, c, 0, -0.1, 0, { ...steel, round: 0.03 });
+    { const top = new THREE.Group(); top.rotation.x = Math.PI; all.add(top); shroud(top, w, d, 0.2, 0, 0, -h / 2, [[0, r]], c, steel, 0x2c3136, 0.19); const wires = guard(top, r + 0.03, p.grade === 'white' ? 0xc9d1d6 : 0x8b979f); wires.position.y = -h / 2 - 0.004; wires.rotation.x = Math.PI / 2; }
+    mainsFace(all, -w / 2, 0, 0, h, d);
+    const g = new THREE.Group(); all.add(g); if (p.small) g.scale.set(0.624, 0.74, 0.832); // the same faces, three sizes down
     box(g, 1.1, 0.52, 0.01, p.grade === 'bare' ? 0xf4f1e8 : p.grade === 'white' ? 0x8fa396 : 0x3a4046, -0.05, 0, 0.838, plain); box(g, 0.62, 0.1, 0.01, p.grade === 'best' ? 0xc99a2e : 0xf4f6f7, -0.24, 0.12, 0.845, plain); for (let i = 0; i < 3; i++) box(g, 0.5 - i * 0.1, 0.035, 0.01, p.grade === 'bare' ? 0x57646b : 0xb6bfc5, -0.3, -0.02 - i * 0.08, 0.845, plain);
     for (const [a, b] of [[-0.8, -0.4], [0.8, 0.4]]) disc(g, 0.05, 0.02, 0xc9d1d6, a, b, 0.84, 6, SHINE);
-    if (!['bare', 'black'].includes(p.grade)) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) box(g, 0.02, 0.2, 0.38, 0x0b0d0e, 0.89, 0.28 - i * 0.28, 0.5 - k * 0.48, plain);
+    // One wide socket for the board and six narrow ones, or a bundle that cannot be unplugged
+    if (!['bare', 'black'].includes(p.grade)) for (const [y, z, wide] of [[0.12, 0.33, 0.58], [0.12, -0.2, 0.22], [0.12, -0.52, 0.22], [-0.2, 0.51, 0.22], [-0.2, 0.17, 0.22], [-0.2, -0.17, 0.22], [-0.2, -0.51, 0.22]]) { box(g, 0.02, 0.22, wide + 0.05, 0x59636b, 0.888, y, z, plain); box(g, 0.02, 0.17, wide, 0x0b0d0e, 0.893, y, z, plain); }
     else (p.grade === 'bare' ? WIRES : WIRES.map(() => 0x15181b)).forEach((w, i) => { const m = disc(g, 0.028, 0.34, w, 1.04, -0.05 + (i % 3) * 0.06, 0.2 + Math.floor(i / 3) * 0.07, 8); m.rotation.set(0, 0, Math.PI / 2); });
   },
   board: drawBoard,
@@ -558,6 +569,13 @@ export const DRAW = {
   sleeve(g, p) { box(g, 0.04, 0.12, 0.44, 0xd9dfe3, 0, 0, 0, plain); for (let i = 0; i < 7; i++) for (const y of [-0.03, 0.03]) { const m = disc(g, 0.026, 0.16, p.color, 0, y, -0.18 + i * 0.06, 8, { rough: 0.9 }); m.rotation.set(0, 0, Math.PI / 2); } },
 };
 
+// Where the wall socket goes in: the back of a power supply, looking to -x. Drawn at full size and squeezed to fit.
+function inlet(g, x, y, z) { box(g, 0.02, 0.27, 0.36, 0x15181b, x, y, z, plain); box(g, 0.02, 0.2, 0.28, 0x050607, x - 0.004, y, z, plain); for (const [a, b] of [[0, 0.04], [-0.08, -0.03], [0.08, -0.03]]) box(g, 0.02, 0.06, 0.022, 0xc9d1d6, x - 0.007, y + b, z + a, plain); }
+function mainsFace(parent, x, y, z, h, d) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.set(1, h / 0.96, d / 1.67); parent.add(g);
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 8; k++) box(g, 0.012, 0.1, 0.07, 0x0b0d0e, 0, 0.29 - i * 0.145, 0.62 - k * 0.1, plain); // it blows out here
+  inlet(g, 0, 0.17, -0.5); box(g, 0.02, 0.2, 0.26, 0x15181b, 0, -0.2, -0.5, plain); box(g, 0.03, 0.14, 0.2, 0xb3261e, -0.006, -0.2, -0.5, plain).rotation.z = 0.12; // the switch, on its side
+}
 // The face of a case, drawn at full size and squeezed to fit.
 function drawFront(g, p, { front, midY, high }, deep, midZ) {
   const c = p.color; const look = caseLook(p);
@@ -582,6 +600,19 @@ function ports(g, x, y, [small, first, second, sound]) {
   slot(small, 0.1, 0.036); for (const z of [first, second]) slot(z, 0.145, 0.063, 0x2f6fb0);
   disc(g, 0.05, 0.02, 0xaeb8bf, x, y, sound, 16, SHINE).rotation.x = 0; disc(g, 0.032, 0.02, 0x0b0d0e, x, y + 0.004, sound, 12, plain).rotation.x = 0;
 }
+// The back wall, seen from outside and from inside: the ports of the board, a cover for every card slot, and a grille where the air goes out.
+// All of it is flat, because cards and cables come right up to the inside. `faces` are the x of the two sides of the wall.
+const PORT_ROWS = [[8, 34], [40, 66], [72, 96], [104, 126], [132, 152]]; const PITCH = mm(20.32);
+function drawBack(g, p, faces, slots, air) {
+  const small = sizeOf(p) === 'ITX'; const dark = { rough: 1, round: 0 };
+  faces.forEach((x, inside) => {
+    const out = inside ? 1 : -1; const plate = (h, w, y, z, color, look, lift = 0) => box(g, 0.02, h, w, color, x + out * lift * 0.004, y, z, look);
+    plate(mm(159), mm(44.5), on(0, 78)[1], BOARD_Z + 0.24, inside ? 0x0b0d0e : 0xb6bfc5, inside ? dark : METAL);
+    if (!inside) for (const [i, [a, b]] of PORT_ROWS.slice(0, small ? 4 : 5).entries()) { const y = on(0, (a + b) / 2)[1]; const z = BOARD_Z + 0.2; if (i === 4 || (small && i === 3)) for (const [k, c] of [0x43d17c, 0x3f9bd8, 0xf08fb4].entries()) disc(g, 0.04, 0.02, c, x - 0.004, y + 0.08 - k * 0.09, z, 12, plain).rotation.set(0, 0, Math.PI / 2); else if (i === 1) plate(0.17, 0.15, y, z, 0x0b0d0e, plain, 1); else for (const s of [-1, 1]) { plate(0.08, 0.2, y + s * 0.07, z, 0x0b0d0e, plain, 1); plate(0.02, 0.15, y + s * 0.07, z, i ? 0xb3261e : 0x2f6fb0, plain, 2); } }
+    for (const [y, z, h, w] of slots) { plate(h + 0.026, w + 0.026, y, z, 0x0b0d0e, dark); plate(h, w, y, z, 0x9aa4ab, METAL, 1); }
+    if (air) { const [y, z, r] = air; const hole = disc(g, r, 0.02, 0x0b0d0e, x, y, z, 28, dark); hole.rotation.set(0, 0, Math.PI / 2); const wires = guard(g, r, 0x59636b); wires.position.set(x + out * 0.016, y, z); wires.rotation.y = (out * Math.PI) / 2; for (const a of [-1, 1]) for (const b of [-1, 1]) disc(g, 0.035, 0.02, 0xaeb8bf, x + out * 0.002, y + a * r * 0.94, z + b * r * 0.94, 8, SHINE).rotation.set(0, 0, Math.PI / 2); }
+  });
+}
 // The slim ones: a wall with the board on it, and a sandwich goes on behind that wall.
 function drawSlim(g, p, closed) {
   const L = layout(p); const { top, bottom, front, depth, back, wide, high, midX, midY, midZ, holes } = L; const deep = depth + 1.12 + back; const look = caseLook(p); const c = p.color;
@@ -590,7 +621,9 @@ function drawSlim(g, p, closed) {
   for (const [id, [x, y]] of Object.entries(holes)) for (const z of back ? [-1.09, -1.15] : [-1.09]) box(g, id === 'corner' ? 0.6 : 0.3, id === 'corner' ? 0.28 : 0.7, 0.015, 0x0b0d0e, x, y, z, { rough: 1, round: 0 });
   for (const y of [top + 0.02, bottom - 0.02]) box(g, wide + 0.06, 0.08, deep, c, midX, y, midZ, look);
   box(g, 0.07, high, deep, inner, -2.56, midY, midZ, steel);
-  for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, Math.min(0.7, depth + 0.7), 0x0b0d0e, -2.515, 1.85 - i * 0.14, -0.5, plain);
+  // Its card stands on edge, so its slots do too. The supply is at the front, and its inlet at the back.
+  const at = L.slots.gpu.at; drawBack(g, p, [-2.595, -2.525], Array.from({ length: back ? 2 : 3 }, (_, i) => (back ? [at[1] - 0.58, at[2] + 0.02 - i * PITCH, mm(120), 0.2] : [at[1] + 0.58, at[2] - 0.02 + i * PITCH, mm(120), 0.2])));
+  for (const x of [-2.595, -2.525]) for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.28, 0x0b0d0e, x, 1.55 - i * 0.14, -0.16, plain); inlet(g, -2.6, 1.9, -0.17);
   for (let i = 0; -2 + i * 0.3 < front - 0.6; i++) box(g, 0.1, 0.02, deep * 0.55, 0x0b0d0e, -2 + i * 0.3, top + 0.06, midZ, plain);
   drawFront(g, p, L, deep, midZ);
   for (const x of [-2, front - 0.55]) box(g, 0.6, 0.16, deep * 0.85, 0x1c2125, x, bottom - 0.14, midZ, { rough: 0.9 });
@@ -605,7 +638,12 @@ export function drawCase(g, p, closed) {
   box(g, wide, high, 0.06, inner, midX, midY, -1.12, steel);
   for (const [id, [x, y]] of Object.entries(holes)) if (id !== 'corner' || !p.plainBack) box(g, id === 'corner' ? 0.6 : 0.3, id === 'corner' ? 0.3 : 0.75, 0.02, 0x0b0d0e, x, y, -1.085, { rough: 1, round: 0.01 }); // cable holes
   for (const y of [top + 0.02, bottom - 0.02]) box(g, wide + 0.06, 0.1, deep + 0.02, c, midX, y, midZ, look);
-  box(g, 0.08, high, deep - 0.02, inner, -2.55, midY, midZ, steel); for (let i = 0; i < 6; i++) box(g, 0.02, 0.06, 0.9, 0x0b0d0e, -2.5, -0.5 - i * 0.16, 0.1, plain); for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.9, 0x0b0d0e, -2.5, 1.9 - i * 0.14, 0.35, plain);
+  box(g, 0.08, high, deep - 0.02, inner, -2.55, midY, midZ, steel); 
+  { // Seven card slots on a large case, four on a middle one, three on a small one, in line with the cards
+    const size = sizeOf(p); const { gpu, psu } = layout(p, size, !!p.small).slots; const [n, above] = { ATX: [7, 1], mATX: [4, 0], ITX: [3, 0] }[size]; const first = gpu.at[1] + 0.02 + above * PITCH;
+    drawBack(g, p, [-2.59, -2.51], Array.from({ length: n }, (_, i) => [first - i * PITCH, -0.24, 0.2, mm(120)]), size === 'ITX' ? [1.32, 0.16, 0.5] : [1.32, 0.24, 0.62]);
+    box(g, 0.02, psu.size[1] - 0.06, psu.size[2] - 0.06, 0x3a4046, -2.59, psu.at[1], psu.at[2], { ...DARK, round: 0 }); mainsFace(g, -2.598, psu.at[1], psu.at[2], psu.size[1], psu.size[2]);
+  }
   for (let i = 0; -2 + i * 0.32 < front - 0.9; i++) box(g, 0.1, 0.02, 1.1, 0x0b0d0e, -2 + i * 0.32, top + 0.07, 0, plain); // vents on top, standing just proud of the lid
   drawFront(g, p, { front, midY, high }, deep, midZ);
   for (const x of [-2, front - 0.55]) box(g, 0.6, 0.16, 1.9, 0x1c2125, x, bottom - 0.14, 0, { rough: 0.9 });
@@ -632,7 +670,7 @@ export function model(slot, id, at, plan = ANY, kb = null) {
   if (slot === 'case') return cast(`case ${id}`, (g) => drawCase(g, p));
   if (slot === 'shelf') return cast(`shelf ${id}`, (g) => { const L = layout(p); const c = new THREE.Group(); c.position.set(-L.midX, -2.65 - L.bottom, -L.midZ); g.add(c); drawCase(c, p, true); }); // small ones stand on their feet too
   if (slot === 'panel') return cast(`panel ${id}`, (g) => drawPanel(g, p));
-  return cast(`${id} ${at || ''} ${['fan', 'strip', 'rad', 'fits'].includes(p.type) ? slot : ''} ${p.rad || p.type === 'strip' ? plan.key : ''}`, (g) => (p.type === 'cooler' ? DRAW.cooler(g, p, id, at, plan) : DRAW[p.type](g, { ...p, id }, id, slot, plan, at)));
+  return cast(`${id} ${at || ''} ${['fan', 'strip', 'rad', 'fits'].includes(p.type) ? slot : ''} ${p.rad || p.type === 'strip' ? plan.key : p.type === 'psu' && plan.slim ? 'slim' : ''}`, (g) => (p.type === 'cooler' ? DRAW.cooler(g, p, id, at, plan) : DRAW[p.type](g, { ...p, id }, id, slot, plan, at)));
 }
 // One loose part, for the hands.
 export function drawItem(g, id) { g.add(id === 'panel' ? model('panel', 'crate') : PARTS[id].type === 'case' ? model('shelf', id) : model(null, id, PARTS[id].rad ? 'top' : undefined)); }
@@ -671,7 +709,7 @@ function wishedPath(pc, id) {
   if (id !== 'fan') {
     const card = cardEnd(pc); const from = routeOf(pc, id); const end = { main: V(...L.plugs.main, -0.72), cpu: V(-1.78, 1.9, -0.72), gpu: card }[id];
     const out = L.psuRight + 0.16; const floor = L.slots.psu.at[1]; const right = L.holes.upper[0] + 0.33; // just past the power supply, and past the holes
-    const start = { main: V(out, floor + 0.1, 0.3), cpu: V(out - 0.35, L.psuTop + 0.02, 0.3), gpu: V(out, floor, 0.55) }[id];
+    const start = { main: V(out, floor + 0.1, 0.3), cpu: V(out, floor + 0.2, 0.42), gpu: V(out, floor, 0.55) }[id];
     const side = L.tiny ? [V(-2.1, L.psuTop + 0.12, 0.98), V(-2.3, 0.7, 0.85)] : [V(-2.2, L.psuTop + 0.42, -0.3), V(-2.38, 1.4, -0.35)]; // up the left, in front of the card when there is no room behind it
     const clear = Math.max(card.x, L.tiny ? L.holes.lower[0] : -9); const beam = L.top - 0.53; // under the top of the case, over the board
     // What a cable passes on its way to the plug, by where it comes from.

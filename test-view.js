@@ -121,6 +121,14 @@ function reachable(t) {
     assert(seen >= 76, `${id} hides ${80 - seen} of 80 spots on its drive`); assert(Math.abs(L.slots.ssd.at[0] + L.slots.ssd.screws[0][0] - max.x) < 0.03, `the screw of ${drive} is not at its end`);
   }
 }
+{ // The fan of a power supply can be seen, whichever way it lies, and what is drawn on the back wall is flat: cards and cables come right up to it.
+  const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js'); const shoot = (g, from, way) => new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...way)).intersectObject(g, true)[0];
+  const seen = (g, from, way) => { const list = []; g.traverse((o) => { if (o.name === 'rotor') list.push(o); }); assert.equal(list.length, 1); const box = new THREE.Box3().setFromObject(list[0]); return shoot(g, from, way).distance < 2 - 0.2 && box.containsPoint(shoot(g, from, way).point.addScaledVector(new THREE.Vector3(...way), 0.001)); };
+  const wall = PARTS.paperback;
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'psu')) { const up = model('psu', id); up.updateMatrixWorld(true); assert(seen(up, [0.27, 2, 0], [0, -1, 0]), `the fan of ${id} is hidden`); if (!PARTS[id].small) continue; const low = model('psu', id, undefined, layout(wall)); low.updateMatrixWorld(true); assert(seen(low, [0.27, -2, 0], [0, 1, 0]), `the fan of ${id} faces the wall of a slim case`); }
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) { const g = model('case', id); g.updateMatrixWorld(true); const L = layout(PARTS[id]); const kinds = new Set();
+    for (let y = L.bottom + 0.1; y < L.top - 0.1; y += 0.07) for (let z = -1 - L.back; z < L.depth - 0.1; z += 0.07) { const { point } = shoot(g, [-2.2, y, z], [-1, 0, 0]); assert(point.x < -2.48, `something sticks out of the back wall of ${id}`); kinds.add(shoot(g, [-4, y, z], [1, 0, 0]).point.x.toFixed(3)); } assert(kinds.size > 3, `the back of ${id} is a blank sheet`); }
+}
 { // The vents stand proud of the lid. At the same height the two flicker through each other.
   for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) { const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js'); const g = model('case', id); g.updateMatrixWorld(true); const { top, midX, midZ } = layout(PARTS[id]);
     const down = (x) => new THREE.Raycaster(new THREE.Vector3(x, top + 2, midZ), new THREE.Vector3(0, -1, 0)).intersectObject(g, true).find((h) => h.point.y < top + 0.2)?.point.y; const heights = Array.from({ length: 60 }, (_, i) => down(midX - 0.9 + i * 0.02)).filter(Boolean); assert(Math.max(...heights) - Math.min(...heights) > 0.005, `the vents of ${id} are level with its lid`); }
