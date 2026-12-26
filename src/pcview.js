@@ -1,6 +1,7 @@
 // One PC in the 3D world: its parts, screws, cables and lights, and a click spot for everything the rules allow.
 // It needs no screen, so test.js can check that nothing the player must click is ever missing.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PARTS } from './parts.js';
 import { CABLES, FULL, neededCables, screenLit, hasLoop } from './rules.js';
 import { joinsOf, closed, port, gradeOf, flowOf, airIn } from './loop.js';
@@ -26,6 +27,20 @@ function keepShapes(group) {
     const key = `${g.type} ${JSON.stringify({ ...p, path: way && way.map((v) => v.toArray().map((n) => n.toFixed(4))) })}`; const old = kept.get(key);
     if (old) { g.dispose(); o.geometry = old; } else if (kept.size < 700) { g.userData.shared = true; kept.set(key, g); }
   });
+}
+// Twelve wires side by side, bunched where they leave the power supply and spread to the width of the plug, with the combs that keep them flat.
+// Worked back from the plug, where the ribbon stands upright. Kept with the path it follows, because a PC is drawn again after every screw.
+const ribbons = new WeakMap();
+function ribbon(points) {
+  if (!ribbons.has(points)) {
+    const path = new THREE.CatmullRomCurve3(points); const n = 44; const at = path.getSpacedPoints(n); const way = at.map((_, i) => path.getTangentAt(i / n)); const side = []; let w = new THREE.Vector3(0, 1, 0);
+    for (let i = n; i >= 0; i--) { w = w.clone().addScaledVector(way[i], -w.dot(way[i])).normalize(); side[i] = w; }
+    const spread = (i) => 0.4 + 0.6 * THREE.MathUtils.smoothstep(i / n, 0, 0.45);
+    const geometry = mergeGeometries(Array.from({ length: 12 }, (_, s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at.map((p, i) => p.clone().addScaledVector(side[i], (s - 5.5) * 0.045 * spread(i)))), n, 0.024, 5)));
+    geometry.userData.shared = true; geometry.parameters = {};
+    ribbons.set(points, { geometry, combs: [0.5, 0.7, 0.88].map((k) => { const i = Math.round(k * n); return new THREE.Matrix4().makeBasis(side[i], way[i], side[i].clone().cross(way[i])).setPosition(at[i]); }) });
+  }
+  return ribbons.get(points);
 }
 const same = (a, b) => a && b && a.kind === b.kind && a.slot === b.slot && a.i === b.i;
 
@@ -193,7 +208,10 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         runs.push(path); if (pc.coolant.level) strand(['white', 'pink'].includes(pc.coolant.color) ? 0.085 : 0.066, liquid(), { rough: 0.15, emissive: liquid(), emissiveIntensity: 0.08 });
         strand(0.09, 0xeaf6fa, { transparent: true, opacity: 0.22, rough: 0.04, depthWrite: false });
       } else if (id === 'fan') strand(0.025, 0x1b2024, { rough: 0.8 });
-      else if (set) for (let k = 0; k < 6; k++) { const m = strand(0.024, set.color, { rough: 0.9 }, (k % 3) * 0.05 - 0.05, Math.floor(k / 3) * 0.052 - 0.026); if (set.lit) { m.material.dispose(); m.material = lampMaterial(); m.name = 'lamp'; m.userData.slot = 'sleeves'; delete m.userData.finish; } }
+      else if (set && id === 'main') {
+        const { geometry, combs } = ribbon(cablePath(pc, id)); const look = { rough: 0.9 }; const m = finish(new THREE.Mesh(geometry, mat(set.color, look)), set.color, look); pcGroup.add(m); if (move) glow(m, move);
+        if (set.lit) { m.material = lampMaterial(); m.name = 'lamp'; m.userData.slot = 'sleeves'; delete m.userData.finish; } for (const c of combs) { const b = box(pcGroup, 0.58, 0.05, 0.075, 0x15181b, 0, 0, 0, { rough: 0.5, round: 0 }); b.applyMatrix4(c); }
+      } else if (set) for (let k = 0; k < 8; k++) { const m = strand(0.024, set.color, { rough: 0.9 }, (k % 4) * 0.045 - 0.068, Math.floor(k / 4) * 0.05 - 0.025); if (set.lit) { m.material.dispose(); m.material = lampMaterial(); m.name = 'lamp'; m.userData.slot = 'sleeves'; delete m.userData.finish; } }
       else if (cheap) [0xd8b12c, 0xb3261e, 0x1b1f23, 0xd9702b].forEach((c, k) => strand(0.026, c, { rough: 0.7 }, (k % 2) * 0.05 - 0.025, Math.floor(k / 2) * 0.05 - 0.025));
       else strand(0.065, 0x15181b, { rough: 0.8 });
       const end = path.getPointAt(1);
@@ -203,7 +221,8 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         const clear = (v, k) => Math.min(1, ...others.map((o) => Math.hypot(o.x - v.x, o.y - v.y))) - Math.abs(k / many - 0.5) * 0.3; const best = spots.reduce((b, v, k) => (clear(v, k) > clear(spots[b], b) ? k : b), 0);
         for (const at of [spots[best], ...spots.filter((_, k) => k !== best)]) addHit(move, at.x, at.y, at.z, 0.32, 0.32, 0.32);
       }
-      const plug = box(pcGroup, id === 'main' ? 0.14 : 0.2, id === 'main' ? 0.55 : 0.14, 0.18, set ? set.color : cheap ? 0xe9e4d8 : 0x15181b, end.x, end.y, end.z);
+      const card = id === 'gpu' && PARTS[pc.parts.gpu.id]; const wide = card?.watts > 225 ? 0.4 : 0.2; // two plugs side by side on a hungry card
+      const plug = box(pcGroup, id === 'main' ? 0.14 : card?.shape === 'blower' ? 0.18 : wide, id === 'main' ? 0.55 : 0.14, card?.shape === 'blower' ? wide : 0.18, set ? set.color : cheap ? 0xe9e4d8 : 0x15181b, end.x, end.y, end.z); if (card && places.gpu.rot) plug.rotation.set(...places.gpu.rot);
       if (t) { glow(plug, t); addHit(t, end.x, end.y, end.z + 0.1, 0.6, 0.6, 0.6); }
     }
     for (const t of targets) {

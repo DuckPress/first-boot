@@ -4,15 +4,15 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 
 ## Where to begin
 
-- **State:** everything described here is built and passes its tests, on the branch `expansion-cards`. Fixes 13 and 15 to the models came last: check `git status` to see whether they have been committed. That branch has never been pushed, so it exists only on this PC.
+- **State:** everything described here is built and passes its tests, on the branch `expansion-cards`. The rest of the fixes to the models came last: check `git status` to see whether they have been committed. That branch has never been pushed, so it exists only on this PC.
 - **Published:** `main` is at `18a032f`: the version from before the expansion cards, plus one fix for a crash that made the ending unreachable. `expansion-cards` holds the same fix in its own commits. When the branch goes to `main` one day, expect small conflicts in `game.js`, `src/main.js`, `src/visitor.js`, `test-main.js` and `test-view.js`. Keep the side of the branch, then build again.
-- **Next:** nothing is agreed. Fixes 1 to 13, 15 and 26 to the models are done, see below. Ask whether the user wants any of the others.
+- **Next:** nothing is agreed. All fixes to the models are done, but for 36, which the user does not want, and the height of the small towers in 38, see below.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
 
 ## The last job: fixes to the 3D models
 
-Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26 December 2026, and then 13 (the power supply) and 15 (the back of the case), which brought 26 (slot covers in line with the cards) along. The others up to 38 are not agreed. The pictures and measurements in the research notes show the models from before.
+Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26 December 2026, and then 13 (the power supply) and 15 (the back of the case), which brought 26 (slot covers in line with the cards) along, and then all the others. Left out: 36, by the user's own choice, and part of 38. The mATX cases are 37 mm shorter and the slim ones 7 mm, but the small towers stay tall, because their power supply sits under the board: that takes a new layout. The pictures and measurements in the research notes show the models from before.
 
 What the user decided: **the PC on the main bench stays larger than life**, a little over twice its size in the room, and so do the tools on the wall. All other PCs in the room are at `SMALL` (0.5) in `scene.js`.
 
@@ -25,8 +25,13 @@ What to know before changing these models again:
 - `drawBack()` draws the back wall of a case on both sides. It has to stay flat, because cards and cables come right up to it: a test checks that. The grille is only drawn. A fan that a player can fit there would need a slot, rules and a place in saves
 - The closed cases on the shelves always show the back of a power supply, also when a case is still for sale
 - A power supply has its fan on top. In slim cases it is turned over, so that the fan faces you. The fan spins with the others
+- The cover over a power supply (37) is short on purpose, with a hole over the fan. Cables go round it: `obstacles()` adds it to the supply
+- Only double towers are pushed up by tall memory (33). Yak 16 is a one-slot card (35), so it fits in more cases
+- `cardEnd()` says where the power cable of a card ends: at the end face on blowers, on the edge on all others. One plug up to 225 watts, two above that, in `drawCard` and in `pcview.js`
+- `ribbon()` in `pcview.js` makes a sleeved main cable, worked back from the plug, and keeps it with its path
+- The top of the counter is at `FLOOR + 4.335`. `COUNTER_PC` and `HOLD` in `visitor.js` hang from it
 - Keys have `h` (rows tall) and `row` (counted from the space bar up). Keys in the game are 18 mm apart, so a cap is 17 mm wide and the gap 1 mm
-- Speed did not change: 5.4 ms for a picture of the room and 6.4 ms at the bench, before and after the first twelve, on this PC in the browser pane. Fixes 13 and 15 added about 0.1 ms
+- Speed did not change: 5.4 ms for a picture of the room and 6.4 ms at the bench, before and after the first twelve, on this PC in the browser pane. All the later ones together added about 0.2 ms
 
 ## What this is
 
@@ -259,7 +264,7 @@ All of this is built and passes its tests: 238 parts in three sizes and four soc
 6. Three coolers without a fan and the job `hush`, three hybrid graphics cards, and one more card for a loop
 7. Pacing: the ending comes after about 5 hours for an average player, half an hour later than before, because the rooms cost money. Money for customers' parts can no longer be spent on anything over $1,500
 
-**Last on that day:** the comparison of all 238 models with real hardware, and then fixes 1 to 13, 15 and 26 from it.
+**Last on that day:** the comparison of all 238 models with real hardware, and then the fixes from it.
 
 The details of 4 to 7 in the first list were Claude's own choice: the user said to finish everything. As far as we know they have played nothing that was built after `e93325c`. The names Observatory and Firefly are real products, so do not use them.
 
@@ -298,7 +303,7 @@ For another kind of part, start in `SLOTS` (`rules.js`) and `layout.js`, then `m
 **Stage 3, water loops from separate parts,** and **stage 4, bending hard tube,** are built. Left out on purpose: an air test before filling, blocks sold apart from their graphics card, loops in cases smaller than ATX, and a cut-and-smooth step in the bending.
 
 **Small things worth doing on the way**
-- Fixes 14, 16 to 25 and 27 to 38 in `reports/Game models against real hardware.md`, if the user wants them. Not agreed yet
+- Lower ITX towers, with the power supply in front of the board instead of under it. That moves every slot in `layout.js`. Not agreed yet
 - With an ITX board in an ATX case, the tubes of the Tidepool kit miss its block: `PORTS` in `models.js` is written for larger boards. Loops from separate parts do follow the board
 - `test-scene.js` starts the real `scene.js` with a pretend graphics card and counts what it draws. It cannot tell whether the picture looks right
 - `test-main.js` starts `main.js` on a stand-in page and plays a first day, then tries free build, shop files, the counter and damaged saves. It also starts a customer's PC, scans it, runs FrameMark and builds a keyboard. Copying files back, the tuner and the soldering of a whole part are only tested in the rules

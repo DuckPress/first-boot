@@ -9,9 +9,9 @@ import { free } from './pcview.js';
 const PATH = [[23.6, 20.5], [22.4, 9.4], [20.4, 7.5], [16.9, 7.5], [14, 7.6], [12.3, 9], [11.75, 11]].map(([x, z]) => new THREE.Vector3(x, FLOOR, z));
 const lengths = PATH.slice(1).map((p, i) => p.distanceTo(PATH[i])); const total = lengths.reduce((a, b) => a + b, 0);
 const DOORSTEP = lengths.slice(0, 3).reduce((a, b) => a + b, 0); // how far along that is the door
-const COUNTER_PC = new THREE.Vector3(9, -0.94, 12.75);
+const COUNTER_PC = new THREE.Vector3(9, -0.44, 12.75);
 const PC_SIZE = 0.5;
-const HOLD = { y: 5.45, z: 1.3 }; // where a PC is carried
+const HOLD = { y: 5.8, z: 1.3 }; // where a PC is carried: over the top of the counter
 const SPEED = 4.6;
 
 export function createVisitors(scene, { still, onDoor, onMove, onEnter = () => {} }) {

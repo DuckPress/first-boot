@@ -108,9 +108,8 @@ const looseRing = (pc) => !!(part(pc, 'cooler')?.loop ? pc.parts.cooler : pc.par
 const onWater = (pc) => !!part(pc, 'cooler')?.waterblock || (!!part(pc, 'gpu')?.water && !part(pc, 'cooler')?.loop);
 const isPlumbing = (p) => !!p.waterblock || LOOP_SLOTS.some((s) => SLOTS[s].type === p.type);
 
-// How tall the cooler ends up. A fan pushed up by tall memory counts too.
-const TOWERS = ['tower', 'dual', 'arch'];
-const coolerHeight = (p, tall) => p.height + (TOWERS.includes(p.shape) ? Math.max(0, tall - 45) : 0);
+// How tall the cooler ends up. The front fan of a double tower hangs over the memory, and tall memory pushes it up. The others stand clear of it.
+const coolerHeight = (p, tall) => p.height + (p.shape === 'dual' ? Math.max(0, tall - 45) : 0);
 // In a sandwich, a thick card pushes the wall towards the cooler.
 const coolerRoom = (box, card) => (box.wall && card ? Math.min(box.maxCooler, box.wall - card.thick) : box.maxCooler);
 const tallest = (pc) => Math.max(0, ...['ram1', 'ram2'].map((s) => part(pc, s)?.tall || 0));

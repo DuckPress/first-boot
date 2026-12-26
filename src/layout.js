@@ -49,7 +49,7 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
     rad1: { at: [-0.35, top - 0.23, 0.06], size: [3.08, 0.6, 1.33], screws: [] }, rad2: { at: [front - 0.21, 0, 0.06], size: [0.6, 3.08, 1.33], screws: [] },
     pump: { at: [0.05, bottom + 0.3, 0.15], size: [0.8, 0.55, 0.8], screws: [[-0.3, 0.17, 0.42], [0.32, 0.17, 0.42]] }, tank: { at: [1.05, bottom + 0.93, 0.15], size: [0.88, 1.7, 0.88], screws: [[-0.32, -0.75, 0.45]] },
     fits: { at: [1.05, bottom + 0.93, 0.15], size: [0.5, 1.5, 0.5], mid: [0.1, -0.14, 0.5], screws: [[0, 0.49, 0.42], [0.2, -0.75, 0.52]] }, tube: { at: [0.95, 0.45, 0.35], size: [0.9, 0.9, 0.3], screws: [] },
-    screen: { at: tiny ? [0.4, 1.3, -1.03] : [1.35, 0.95, -1.03], size: [0.9, 0.67, 0.08], screws: [] },
+    screen: { at: tiny ? [0.4, 1.3, -1.03] : [Math.min(1.35, front - 0.7), 0.95, -1.03], size: [0.9, 0.67, 0.08], screws: [] },
     fan1: { at: [front - 0.23, tiny ? 1.1 : 1.62, 0.05], size: [0.28, 1.33, 1.33], screws: [[0, 0.6, 0.73]] },
     fan2: { at: [front - 0.23, 0.2, 0.05], size: [0.28, 1.33, 1.33], screws: [[0, -0.6, 0.73]] },
     fan3: { at: [-1.0, top - 0.21, 0.05], size: [1.33, 0.28, 1.33], screws: [[0.6, 0, 0.73]] },
@@ -73,7 +73,7 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
 // The two slim cases share their upper half: a small board, and a small power supply next to it, turned on its side.
 // `rot` turns a part from the way it is drawn. The card lies flat under the board, facing you, or behind the wall, facing away.
 function slim(sandwich) {
-  const top = 2.35; const bottom = sandwich ? -0.15 : -1.95; const front = 1.6; const depth = 0.12; const back = sandwich ? 0.95 : 0; // how far it goes on behind the wall
+  const top = 2.35; const bottom = sandwich ? -0.15 : -1.95; const front = 1.5; const depth = 0.12; const back = sandwich ? 0.95 : 0; // how far it goes on behind the wall
   const base = work(top, bottom, front, depth, true, false, true, true, false); const { midX, midY, wide, high } = base; const midZ = (depth - 1.12 - back) / 2;
   const psu = { at: [0.76, 1.2, -0.62], size: [1.11, 1.39, 0.71], rot: [-Math.PI / 2, 0, 0], screws: [[-0.45, 0.6, 0.38], [0.45, -0.6, 0.38]] };
   const gpu = sandwich ? { at: [-2.47, 2, -1.2], size: [3.4, 1.45, 0.6], mid: [1.7, -0.75, -0.4], rot: [Math.PI / 2, 0, 0], screws: [[0.05, 0.15, -0.4]] } : { at: [-2.47, -1.66, -1], size: [3.4, 1.45, 0.5], mid: [1.7, 0.75, 0.3], rot: [-Math.PI / 2, 0, 0], screws: [[0.05, -0.13, 0.3]] };

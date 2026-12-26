@@ -104,7 +104,7 @@ export const PARTS = {
   lynx70m:  { type: 'gpu', name: 'Lynx 70 Mini', price: 490, level: 4, speed: 138, watts: 215, length: 172, high: 126, thick: 42, noise: 37, shape: 'single', color: 0x3f9bd8, tones: ['black', 'blue'] },
   tiger85m: { type: 'gpu', name: 'Tiger 85 Mini', price: 810, level: 7, speed: 187, watts: 290, length: 242, high: 128, thick: 50, noise: 38, shape: 'dual', color: 0xf08a4b, tones: ['black', 'silver'] },
 
-  yak16:    { type: 'gpu', name: 'Yak 16', price: 690, level: 6, speed: 118, watts: 140, length: 241, high: 111, thick: 38, noise: 30, shape: 'blower', vram: 16, color: 0x8fa396, tones: ['black', 'green'] },
+  yak16:    { type: 'gpu', name: 'Yak 16', price: 690, level: 6, speed: 118, watts: 140, length: 241, high: 111, thick: 20, noise: 30, shape: 'blower', vram: 16, color: 0x8fa396, tones: ['black', 'green'] },
   yak24:    { type: 'gpu', name: 'Yak 24', price: 1250, level: 7, speed: 160, watts: 230, length: 267, high: 111, thick: 39, noise: 32, shape: 'blower', vram: 24, color: 0x8fa396, tones: ['black', 'green'] },
   yak48:    { type: 'gpu', name: 'Yak 48', price: 2900, level: 9, speed: 205, watts: 300, length: 280, high: 111, thick: 39, noise: 34, shape: 'blower', vram: 48, color: 0xc99a2e, tones: ['black', 'brass'] },
 
@@ -219,9 +219,9 @@ export const PARTS = {
   peony:    { type: 'case', name: 'Peony', price: 160, level: 5, maxGpu: 360, maxCooler: 170, maxRad: 360, look: 3, air: 0.05, hush: 0, front: 'mesh', color: 0xf0a3bf, tones: ['pink'] },
   arctic:   { type: 'case', name: 'Arctic', price: 175, level: 5, maxGpu: 365, maxCooler: 170, maxRad: 360, look: 3, air: 0.045, hush: 0, front: 'smoked', color: 0xf1f4f6, tones: ['white'] },
   tangerine:{ type: 'case', name: 'Tangerine', price: 130, level: 4, maxGpu: 360, maxCooler: 170, maxRad: 360, look: 2, air: 0.045, hush: 0, front: 'mesh', color: 0xe8792b, tones: ['orange'] },
-  bramble:  { type: 'case', name: 'Bramble', price: 85, level: 2, size: 'mATX', room: [2.65, -2, 2.3], maxGpu: 345, maxCooler: 165, maxRad: 240, look: 2, air: 0.05, hush: 0, front: 'mesh', color: 0x1f2429, tones: ['black'] },
-  meringue: { type: 'case', name: 'Meringue', price: 135, level: 5, size: 'mATX', room: [2.65, -2, 2.3], maxGpu: 345, maxCooler: 165, maxRad: 280, look: 3, air: 0.052, hush: 0, front: 'smoked', color: 0xf3f1ea, tones: ['white'] },
-  lantern:  { type: 'case', name: 'Lantern', price: 165, level: 6, size: 'mATX', room: [2.65, -2, 2.3], maxGpu: 345, maxCooler: 165, maxRad: 280, look: 3, air: 0.055, hush: 3, front: 'wood', color: 0x2a2320, tones: ['wood', 'black', 'brass'] },
+  bramble:  { type: 'case', name: 'Bramble', price: 85, level: 2, size: 'mATX', room: [2.65, -2, 1.85], maxGpu: 345, maxCooler: 165, maxRad: 240, look: 2, air: 0.05, hush: 0, front: 'mesh', color: 0x1f2429, tones: ['black'] },
+  meringue: { type: 'case', name: 'Meringue', price: 135, level: 5, size: 'mATX', room: [2.65, -2, 1.85], maxGpu: 345, maxCooler: 165, maxRad: 280, look: 3, air: 0.052, hush: 0, front: 'smoked', color: 0xf3f1ea, tones: ['white'] },
+  lantern:  { type: 'case', name: 'Lantern', price: 165, level: 6, size: 'mATX', room: [2.65, -2, 1.85], maxGpu: 345, maxCooler: 165, maxRad: 280, look: 3, air: 0.055, hush: 3, front: 'wood', color: 0x2a2320, tones: ['wood', 'black', 'brass'] },
   breadbox: { type: 'case', name: 'Breadbox', price: 70, level: 3, size: 'ITX', room: [2.45, -1.75, 1.05], depth: 0.95, thick: 68, thickBig: 52, places: ['fan1'], maxGpu: 262, maxCooler: 135, maxRad: 0, look: 1, air: 0.068, hush: 0, front: 'panel', color: 0x8b979f, plainBack: true, tones: ['grey'] },
   satchel:  { type: 'case', name: 'Satchel', price: 130, level: 5, size: 'ITX', room: [2.45, -1.46, 1.3], thick: 65, thickBig: 42, places: ['fan1', 'fan3'], handle: true, maxGpu: 305, maxCooler: 155, maxRad: 240, look: 2, air: 0.06, hush: 0, front: 'mesh', color: 0x202529, tones: ['black'] },
   pebble:   { type: 'case', name: 'Pebble', price: 185, level: 7, size: 'ITX', room: [2.45, -1.46, 1.3], small: true, thick: 65, places: ['fan1', 'fan3'], maxGpu: 305, maxCooler: 155, maxRad: 240, look: 3, air: 0.062, hush: 2, front: 'smoked', color: 0xf1f3f2, tones: ['white'] },
@@ -232,7 +232,7 @@ export const PARTS = {
   toastie:  { type: 'case', name: 'Toastie', price: 175, level: 6, size: 'ITX', shape: 'sandwich', small: true, thick: 68, wall: 115, places: [], maxGpu: 322, maxCooler: 75, maxRad: 0, look: 2, air: 0.062, hush: 0, front: 'mesh', color: 0xb9c0c3, tones: ['silver'] },
   panino:   { type: 'case', name: 'Panino', price: 240, level: 8, size: 'ITX', shape: 'sandwich', small: true, thick: 72, wall: 122, places: [], maxGpu: 322, maxCooler: 77, maxRad: 0, look: 3, air: 0.058, hush: 1, front: 'wood', color: 0xeff1f0, tones: ['white', 'wood'] },
 
-  domino:   { type: 'case', name: 'Domino', price: 110, level: 4, size: 'mATX', room: [2.65, -2, 2.3], maxGpu: 345, maxCooler: 165, maxRad: 240, look: 2, air: 0.053, hush: 0, front: 'dots', color: 0x1d2125, tones: ['black', 'white'] },
+  domino:   { type: 'case', name: 'Domino', price: 110, level: 4, size: 'mATX', room: [2.65, -2, 1.85], maxGpu: 345, maxCooler: 165, maxRad: 240, look: 2, air: 0.053, hush: 0, front: 'dots', color: 0x1d2125, tones: ['black', 'white'] },
   radiogram: { type: 'case', name: 'Radiogram', price: 185, level: 6, maxGpu: 350, maxCooler: 168, maxRad: 280, look: 3, air: 0.058, hush: 3, front: 'radio', color: 0x4a3020, tones: ['brown', 'brass', 'wood'] },
   hedgerow: { type: 'case', name: 'Hedgerow', price: 170, level: 7, maxGpu: 360, maxCooler: 170, maxRad: 360, look: 3, air: 0.042, hush: 0, front: 'slats', color: 0x2f5d43, tones: ['green', 'brass'] },
   lagoon:   { type: 'case', name: 'Lagoon', price: 215, level: 8, size: 'ITX', room: [2.45, -1.46, 1.3], small: true, thick: 68, places: ['fan1', 'fan3'], maxGpu: 310, maxCooler: 155, maxRad: 240, look: 3, air: 0.056, hush: 0, front: 'slats', color: 0x1f7f86, tones: ['cyan', 'silver'] },

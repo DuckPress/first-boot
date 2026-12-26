@@ -531,6 +531,7 @@ for (const late of [false, true]) {
   assert.equal(build({ cooler: 'drift360', case: 'crate' }), null);
   assert(build({ cooler: 'frost' }), 'the tallest cooler fits nothing');
   assert.equal(build({ cooler: 'frost', ram1: 'flux64' }), null, 'a fan pushed up by tall memory');
+  { const pc = { parts: { case: { id: 'crate' }, board: { id: 'basalt' }, cpu: { id: 'volt5' }, ram1: { id: 'flux64' } } }; for (const id of ['tower', 'whisper', 'arch']) assert.equal(R.whyNotFit(pc, id, 'cooler'), '', `${id} stands clear of the memory`); assert(R.whyNotFit(pc, 'twin', 'cooler').includes('over that memory')); }
   assert.equal(build({ gpu: 'lynx80w', cooler: 'tower' }), null, 'a water card without water');
   assert(build({ gpu: 'lynx80w', cooler: 'tidepool' }));
 }

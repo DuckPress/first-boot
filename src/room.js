@@ -117,9 +117,19 @@ export function createRoom(scene) {
 
   box(room, 7, 3.4, 0.14, 0xffffff, 0, 5.2, -4.9, { tex: 'wood', tone: 0xa8794c, tile: 5 });
   for (let x = -3.2; x <= 3.2; x += 0.4) for (let y = 3.8; y <= 6.7; y += 0.4) { const d = disc(room, 0.035, 0.02, 0x3a2818, x, y, -4.825, 6); d.castShadow = false; }
-  [[-2.6, 0xe2683c], [-1.9, 0xffc83d], [-1.2, 0x3f9bd8], [-0.5, 0x4c7d43]].forEach(([x, c]) => { box(room, 0.26, 0.95, 0.26, c, x, 5.7, -4.65, { rough: 0.4 }); disc(room, 0.05, 1.2, 0xcfd6da, x, 4.7, -4.65, 10, { metal: 0.9, rough: 0.3 }).rotation.x = 0; });
-  for (const s of [-1, 1]) { const p = box(room, 0.16, 1.7, 0.14, s < 0 ? 0xc2282d : 0xa82228, 0.55 + s * 0.17, 5.1, -4.68, { rough: 0.5 }); p.rotation.z = s * 0.16; }
-  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.09, 10, 30), mat(0x20262b, { rough: 0.6 })); coil.position.set(1.9, 5, -4.65); coil.castShadow = true; room.add(coil);
+  // Screwdrivers, a small one for bits, tweezers, a plastic lever for clips, pliers, and a strap that keeps sparks off the parts. All to the scale of the PC on the bench.
+  { const steel = { metal: 0.9, rough: 0.3 }; const rod = (r, h, c, x, y, look = steel, sides = 14) => { const m = disc(room, r, h, c, x, y, -4.65, sides, look); m.rotation.x = 0; return m; };
+    for (const [x, c, long, wide] of [[-2.9, 0xe2683c, 1.35, 0.16], [-2.3, 0xffc83d, 1.1, 0.15], [-1.75, 0x3f9bd8, 0.8, 0.13]]) { rod(wide, 0.62, c, x, 5.85, { rough: 0.4 }, 10); rod(wide * 0.72, 0.16, c, x, 5.48, { rough: 0.4 }); rod(wide * 1.08, 0.1, 0x20262b, x, 6.2, { rough: 0.6 }); rod(0.045, long, 0xcfd6da, x, 5.4 - long / 2, steel, 10); }
+    rod(0.065, 0.95, 0x8b979f, -1.3, 5.65); rod(0.085, 0.09, 0x23282c, -1.3, 6.15, { rough: 0.5 }); rod(0.03, 0.4, 0xcfd6da, -1.3, 5, steel, 8);
+    for (const s of [-1, 1]) { const t = box(room, 0.045, 1.45, 0.07, 0xb9c4ca, -0.82 + s * 0.055, 5.45, -4.68, { ...steel, round: 0 }); t.rotation.z = s * 0.062; } box(room, 0.1, 0.18, 0.08, 0xb9c4ca, -0.82, 6.13, -4.68, steel);
+    box(room, 0.17, 1.35, 0.06, 0x2b7fb8, -0.35, 5.5, -4.68, { rough: 0.5 }); { const tip = box(room, 0.13, 0.3, 0.04, 0x2b7fb8, -0.31, 4.74, -4.68, { rough: 0.5 }); tip.rotation.z = 0.3; }
+    for (const s of [-1, 1]) { const grip = box(room, 0.15, 1.05, 0.14, 0xc2282d, 0.5 + s * 0.2, 5, -4.67, { rough: 0.5, round: 0.05 }); grip.rotation.z = s * 0.17; const jaw = box(room, 0.11, 0.62, 0.12, 0xaeb8bf, 0.5 + s * 0.055, 5.95, -4.67, steel); jaw.rotation.z = s * 0.07; } disc(room, 0.15, 0.17, 0x8b979f, 0.5, 5.6, -4.67, 18, steel);
+    const loop = (r, thick, c, x, y, z, flat = 1) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, thick, 8, 32), mat(c, { rough: 0.7 })); m.position.set(x, y, z); m.scale.z = flat; m.castShadow = true; room.add(m); return m; };
+    for (let i = 0; i < 3; i++) loop(0.46 - i * 0.05, 0.035, 0x23282c, 1.95 + i * 0.03, 4.95 - i * 0.04, -4.72 + i * 0.05); loop(0.27, 0.075, 0x2f6fb0, 1.75, 5.78, -4.66, 2.2); box(room, 0.16, 0.14, 0.2, 0xe9ecee, 1.75, 5.5, -4.62, { rough: 0.4 }); box(room, 0.13, 0.4, 0.13, 0xc9a54a, 2.42, 4.5, -4.68, steel); // the cord, the band for the wrist, and the clip
+  }
+  // The can and the paste stand on the bench, because they are in use all day
+  disc(bench, 0.21, 0.95, 0xe9ecee, 4.25, -1.88, -1.35, 22, { rough: 0.3 }).rotation.x = 0; disc(bench, 0.213, 0.3, 0x2f6fb0, 4.25, -1.8, -1.35, 22, { rough: 0.3 }).rotation.x = 0; disc(bench, 0.07, 0.14, 0x23282c, 4.25, -1.35, -1.35, 12, { rough: 0.5 }).rotation.x = 0; box(bench, 0.24, 0.05, 0.05, 0xc2282d, 4.14, -1.3, -1.35, { rough: 0.5 });
+  { const p = new THREE.Group(); p.position.set(4.15, -2.28, 0.55); p.rotation.y = 0.5; bench.add(p); disc(p, 0.07, 0.55, 0xc9d1d6, 0, 0, 0, 14, { rough: 0.35 }); disc(p, 0.072, 0.22, 0x3f9bd8, 0, 0, 0.05, 14, { rough: 0.5 }); disc(p, 0.025, 0.16, 0x23282c, 0, 0, -0.34, 10); disc(p, 0.1, 0.03, 0xf4f4f0, 0, 0, 0.28, 14, { rough: 0.35 }); }
 
   const desk = group('computer', -11, 0, -0.5, 0.45);
   box(desk, 6.4, 0.3, 3.4, 0xffffff, 0, -2.9, 0, WOOD);
@@ -132,9 +142,9 @@ export function createRoom(scene) {
   { const m = model('mouse', 'wren'); m.position.set(1.75, -2.75, 0.8); m.scale.setScalar(0.62); desk.add(m); }
   // Chair
   const chair = new THREE.Group(); chair.position.set(-6.9, FLOOR, -2.6); chair.rotation.y = -0.6; room.add(chair);
-  box(chair, 2, 0.35, 2, 0x35505c, 0, 2.6, 0, { rough: 0.95, round: 0.15 }); box(chair, 1.8, 2, 0.3, 0x35505c, 0, 4, -0.95, { rough: 0.95, round: 0.13 });
-  disc(chair, 0.12, 2, 0x8b979f, 0, 1.5, 0, 14, { metal: 0.8, rough: 0.3 }).rotation.x = 0;
-  for (let i = 0; i < 5; i++) { const l = box(chair, 1.2, 0.14, 0.2, 0x20262b, Math.cos(i * 1.257) * 0.6, 0.45, Math.sin(i * 1.257) * 0.6); l.rotation.y = -i * 1.257; }
+  box(chair, 2, 0.35, 2, 0x35505c, 0, 2.05, 0, { rough: 0.95, round: 0.15 }); box(chair, 1.8, 2, 0.3, 0x35505c, 0, 3.55, -0.95, { rough: 0.95, round: 0.13 }); box(chair, 0.3, 1.1, 0.1, 0x20262b, 0, 2.45, -1.08, { rough: 0.6 });
+  disc(chair, 0.12, 1.6, 0x8b979f, 0, 1.12, 0, 14, { metal: 0.8, rough: 0.3 }).rotation.x = 0;
+  for (let i = 0; i < 5; i++) { const a = i * 1.257; const l = box(chair, 1.4, 0.14, 0.2, 0x20262b, Math.cos(a) * 0.7, 0.36, Math.sin(a) * 0.7); l.rotation.y = -a; const c = disc(chair, 0.14, 0.18, 0x15181b, Math.cos(a) * 1.34, 0.14, Math.sin(a) * 1.34, 14, { rough: 0.6 }); c.rotation.z = a + 0.6; }
 
   const shelf = group('shelf', 11, 0, -2.4, -0.35);
   for (const y of [-5.6, -2.2, 1.2]) box(shelf, 6.4, 0.25, 2.6, 0xffffff, 0, y, 0, WOOD);
@@ -154,14 +164,14 @@ export function createRoom(scene) {
 
   // The counter, with a till, a bell and somewhere to put a PC down.
   const counter = group('counter', 9, 0, 11.6);
-  box(counter, 1.7, 3.6, 4.6, 0xffffff, 0, FLOOR + 1.8, 0, { tex: 'wood', tone: 0x7a5236, tile: 5, rough: 0.65 });
-  for (const z of [-1.5, 0, 1.5]) box(counter, 0.08, 2.6, 1.2, 0xffffff, 0.86, FLOOR + 1.9, z, { tex: 'wood', tone: 0x8d6243, tile: 4, rough: 0.6 });
-  box(counter, 2, 0.18, 5, 0xffffff, 0, FLOOR + 3.7, 0, WOOD);
-  box(counter, 1.3, 0.05, 2.4, 0xffffff, 0, FLOOR + 3.81, 1.15, { tex: 'rubber', tone: 0x2f3b40, tile: 2, rough: 0.9, round: 0.02 });
-  box(counter, 0.7, 0.3, 0.9, 0x2a2f33, -0.35, FLOOR + 3.92, -1.7, { rough: 0.4 }); { const s = box(counter, 0.08, 0.75, 1, 0x1c2125, -0.15, FLOOR + 4.4, -1.7, { rough: 0.3 }); s.rotation.z = -0.35; }
-  disc(counter, 0.2, 0.06, 0x23272b, 0.4, FLOOR + 3.82, -0.65, 24).rotation.x = 0;
-  { const b = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 12, 0, 7, 0, 1.6), mat(0xd9b04a, { metal: 0.9, rough: 0.25 })); b.position.set(0.4, FLOOR + 3.87, -0.65); b.castShadow = true; counter.add(b); }
-  disc(counter, 0.035, 0.06, 0xd9b04a, 0.4, FLOOR + 4.09, -0.65, 10, { metal: 0.9, rough: 0.25 }).rotation.x = 0;
+  box(counter, 1.7, 4.1, 4.6, 0xffffff, 0, FLOOR + 2.05, 0, { tex: 'wood', tone: 0x7a5236, tile: 5, rough: 0.65 });
+  for (const z of [-1.5, 0, 1.5]) box(counter, 0.08, 3, 1.2, 0xffffff, 0.86, FLOOR + 2.15, z, { tex: 'wood', tone: 0x8d6243, tile: 4, rough: 0.6 });
+  box(counter, 2, 0.18, 5, 0xffffff, 0, FLOOR + 4.2, 0, WOOD);
+  box(counter, 1.3, 0.05, 2.4, 0xffffff, 0, FLOOR + 4.31, 1.15, { tex: 'rubber', tone: 0x2f3b40, tile: 2, rough: 0.9, round: 0.02 });
+  box(counter, 0.7, 0.3, 0.9, 0x2a2f33, -0.35, FLOOR + 4.42, -1.7, { rough: 0.4 }); { const s = box(counter, 0.08, 0.75, 1, 0x1c2125, -0.15, FLOOR + 4.9, -1.7, { rough: 0.3 }); s.rotation.z = -0.35; }
+  disc(counter, 0.2, 0.06, 0x23272b, 0.4, FLOOR + 4.32, -0.65, 24).rotation.x = 0;
+  { const b = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 12, 0, 7, 0, 1.6), mat(0xd9b04a, { metal: 0.9, rough: 0.25 })); b.position.set(0.4, FLOOR + 4.37, -0.65); b.castShadow = true; counter.add(b); }
+  disc(counter, 0.035, 0.06, 0xd9b04a, 0.4, FLOOR + 4.59, -0.65, 10, { metal: 0.9, rough: 0.25 }).rotation.x = 0;
   contact(4.4, 7.4, 9, 11.6);
 
   box(room, 3.4, 0.08, 4.6, 0x46423a, 14.6, FLOOR + 0.04, 7.5, { rough: 1 }); // doormat

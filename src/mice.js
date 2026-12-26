@@ -28,7 +28,7 @@ function shell({ long, lip, high, left, right = left, lean = 0, boxy = 0.5 }) {
 }
 // A mouse held like a hand to be shaken: a ridge with the thumb in a hollow on the left, and the fingers down a long slope on the right.
 const RIDGE = new THREE.CatmullRomCurve3([[-37, 0], [-35, 9], [-25, 24], [-26, 46], [-25, 62], [-13, 74], [0, 70], [12, 52], [23, 31], [31, 13], [35, 0]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
-const tall = curve([0.4, 0.56, 0.7, 0.82, 0.92, 0.98, 1, 0.97, 0.88, 0.7, 0.55, 0.36]); const wide = curve([0.42, 0.7, 0.84, 0.92, 0.97, 1, 1, 0.98, 0.92, 0.78, 0.64, 0.4]);
+const tall = curve([0.62, 0.79, 0.86, 0.91, 0.96, 0.99, 1, 0.97, 0.88, 0.7, 0.55, 0.36]); const wide = curve([0.42, 0.7, 0.84, 0.92, 0.97, 1, 1, 0.98, 0.92, 0.78, 0.64, 0.4]);
 const upright = (t, u) => { const p = RIDGE.getPoint(u); return new THREE.Vector3(p.x * wide(t) * (0.25 + 0.75 * tail(t)) * S, (2 + p.y * tall(t) * (0.12 + 0.88 * tail(t))) * S, (t - 0.5) * 115 * S); };
 
 export function drawMouse(g, p) {
