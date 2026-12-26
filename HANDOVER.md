@@ -4,10 +4,38 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 
 ## Where to begin
 
-- **State:** everything described here is built and passes its tests. The published version is `e93325c`, from 26 December 2026. All of stage 2 came after it, on the branch `expansion-cards`: expansion cards, big drives, small screens and new models. It is committed there for the user to play first, and is not published.
-- **Next:** the user's notes on that branch. After that comes stage 3 under "Next goals", when they ask for it.
+- **State:** everything described here is built and passes its tests, and all of it is committed on the branch `expansion-cards`. That branch has never been pushed, so it exists only on this PC.
+- **Published:** `main` is at `18a032f`: the version from before the expansion cards, plus one fix for a crash that made the ending unreachable. `expansion-cards` holds the same fix in its own commits. When the branch goes to `main` one day, expect small conflicts in `game.js`, `src/main.js`, `src/visitor.js`, `test-main.js` and `test-view.js`. Keep the side of the branch, then build again.
+- **Next:** the twelve fixes under "The next job". The user has agreed to them and wants a fresh instance to do them. That is you.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
+
+## The next job: twelve fixes to the 3D models
+
+On 26 December 2026 the user asked for every model to be compared with real hardware. The report is `reports/Game models against real hardware.md`: read "How to read the numbers" and fixes 1 to 12 there first. The sizes are mostly right, and the details are what look wrong. They then agreed to all three suggestions:
+
+1. **Do fixes 1 to 12.** The rest of the list, 13 to 38, is not agreed. Report on the twelve, then ask.
+2. **The PC on the main bench stays larger than life**, a little over twice its size in the room. It makes small parts easy to see and click. Only the PCs on the second bench and in the window get smaller, which is fix 12. The tools on the wall keep their scale too.
+3. **Commit the work so far first.** That is done.
+
+They have not asked for any of this to be published. Ask before every push.
+
+| # | What to do | Where | Take care |
+|---|---|---|---|
+| 1 | Open the board's metal plate where the drive goes. The drive covers x 52 to 133 and y 152 to 175, in mm from the top left corner of the board | `drawBoard` in `models.js`: the `block(...)` that spans y 148 to 176, for each design under "The metal" | 13 boards: slatepro, flint, flintm, basalt, basaltm, basaltpro, veil, anvil, anvilmax, perch, perchw, bastion, bastionmax. `checked_on_the_models.md` in the research notes has how much of the drive each one shows |
+| 2 | A real case fan: curved blades that are wide at the root, a hub of about 50 mm, closed corners with screw holes 105 mm apart, a frame of 120 mm | `fan()` in `models.js` | The same function draws the fans of towers, radiators and cards. The corner braces at `e * 1.13` poke through the frame: about 1.05 does not. The sweep in the code only comes to 1.8 mm. `test-view.js sizes` |
+| 3 | Fans level with the cover of a card, or a little inside it | `fanDown` in `drawCard`, and the fan in `drawHybridCard` | They hang 5 to 13 mm below it on 21 cards |
+| 4 | Take the post, the tilted plates and the outside copper pipes off the flagships | `p.shape === 'flagship'` in `drawCard` | Take the post away and do not make it longer: a longer one changes the box that power cables go round |
+| 5 | Headphones near 155 x 87 x 190 mm without the stand, oval cups of about 100 x 80, yokes and sliders, and the microphone on the wearer's left | `drawHeadset` in `deskware.js`, and the `headset` slot in `layout.js` | No test looks at the size of desk things, so look at them yourself |
+| 6 | Ports by the power button: one USB-C, two USB-A, sound | `drawCase` and `drawSlim` in `models.js` | Keep clear of the vents: two faces at one height flicker |
+| 7 | `+` and `Enter` on the number pad are two rows tall | `pad()` in `keyboards.js`, `drawKeyboard` in `deskware.js`, `picture()` in `keymat.js` | Keys have no height yet, only a width. A test expects 104 keys |
+| 8 | Screws in their real places. Mini-ITX: (33, 6), (165, 6), (10, 164) and (165, 164) mm from the top left corner. The drive: on its end edge | `board` and `ssd` in `layout.js`. For ITX a place is `[mm / 90 - 0.945, 0.945 - mm / 90]`, and the end of the drive is at x 0.445 | Keep four board screws and one drive screw: saves hold one mark for each. The rear cover in `drawTinyBoard` needs a notch. `test-view.js parts` checks that every screw can be reached |
+| 9 | The name of the card on the edge that faces the glass, lit where the card has lights | `drawCard`, `drawWaterCard`, `drawHybridCard`, and a new painter in `textures.js` | Invented names only. A new kind of surface belongs in `scene.warm()` |
+| 10 | Three shapes of processor: E1 a plain square of 40 x 40, V2 a rectangle of 37.5 x 45 with ears, K1 a square with eight cut-outs in the lid. The green board is 1.1 mm thick, not 3.6 | `DRAW.cpu` in `models.js` | F3 is right already |
+| 11 | Keycaps 18 mm wide with 1 mm between them, sloping sides, and a height for each row | `drawKeyboard` in `deskware.js` | 104 of them: look at the speed |
+| 12 | PCs on the second bench and in the window at the scale of the shelves, 0.5 | `scene.js`: `setScalar(0.72)` with `position.y`, and `setScalar(0.78)` with `FLOOR + 5.36` | They have to stand on the wood again. The feet are 2.87 under the middle, before scaling |
+
+Look at every kind before and after with `tools/sheet.html` (see "Run and test"), and in the game at the bench. Pictures of how they look now are in `research_notes/Game models against real hardware/pictures`.
 
 ## What this is
 
@@ -22,7 +50,9 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository, publ
 - **Invented brands only.** Never copy real logos or products. Check new names with a web search first. Kettle OS, Porthole, Knack and The Local were already taken. In use: Tealight (system), Lookabout (browser), Parts & Parcel, Loft Finds, Elbow Grease Academy, The Corner Lamp, Piggybank, Hum, Sieve, FrameMark.
 - **Plain language** in replies: short, no jargon, honest about what was not tested.
 - **Smallest complete change.** No speculative options or layers. New logic comes with a test.
-- They often say "yes" or "all recommended" to a proposal. Do what was proposed, then report.
+- They often say "yes", "all recommended" or "follow your suggestions" to a proposal. Do what was proposed, then report.
+- When they type `/anthropic-skills:deep-research`, they want real research with a report in `reports/` and notes in `research_notes/`, and then the work.
+- They notice looks: glow, shapes, and things a new player could miss. The way out of every close view is large and white because they asked for that.
 - **Commit and push only when asked.** They are separate questions: "commit it" does not mean "publish it". End commit messages with the attribution line the session gives.
 - They play for real and report in short lists, often with screenshots. Find the cause of each note in the code before proposing anything, and say what you could not check.
 - Ask before downloading anything, and name the file, the source and the size.
@@ -41,6 +71,17 @@ All the tests side by side, in about a minute, from Git Bash. It ends with `all 
 ```
 { seq 26 | sed 's|.*|test.js &/26|'; printf '%s\n' 'test-view.js parts' 'test-view.js sizes' test-apps.js test-main.js test-scene.js; } | xargs -P 11 -L 1 node && echo all passed
 ```
+
+Tools for looking and for shaking the game, all run from this folder:
+
+| Command | What it does |
+|---|---|
+| `node tools/wreck.mjs 1` | 40 seconds of random legal moves on customers' PCs, which then have to be finished. Finds soft locks. The number sets the dice, so run several side by side |
+| `node tools/monkey.mjs 1` | 40 seconds of random buttons and keys in the real `main.js`. Finds crashes and stuck screens |
+| `node tools/measure.mjs out.md` | The size of every model in millimetres |
+| `npx esbuild tools/sheet.js --bundle --format=esm --outfile=tmp-sheet.js` | Builds `tools/sheet.html`, which draws labelled sheets of the models: open it with `?gpu`, `?fans` and so on, or `?ids=tower,gale&from=0,0,1` |
+
+Run both shakers after a change to `rules.js`, `jobs.js`, `loop.js` or `main.js`.
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
 
@@ -71,6 +112,10 @@ Browser testing tips:
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
 | `src/cables.js` | Which way each power cable runs, and how neat that is |
 | `src/detour.js` | Leads a power cable round the parts in its way |
+| `src/loop.js` | Water loops from separate parts: which tubes may join, whether the ring is closed, heat, metals, and where the tubes run |
+| `src/mice.js` | Computer mice, from measured outlines |
+| `src/glow.js` | The colour and the halo of every lamp |
+| `src/bending.js` | The bending of hard tube, as plain numbers and text |
 | `src/keyboards.js`, `keymat.js` | What keyboards are made of, where the keys are and how they sound; the mat where they are built |
 | `src/deskware.js` | Keyboards, mice and headphones in 3D |
 | `src/solder.js` | The soldering mat with its capacitors |
@@ -106,6 +151,17 @@ Browser testing tips:
 - `linkOf(pc, kind)` says how wireless, sound or capture is doing (`ok`, `none`, `off`, `lost`, `dead`, `bare`), and at what rate. The checklist, the customer's desktop and the robot all ask it. A big drive (`hdd`) is not a card, but goes through the same function as the kind `space`. `EXTRA_SLOTS` lists all three places. None of these faults stops a PC from starting, so `boot()` knows nothing of them. Every board has plain sound, and some have `wifi` built in.
 - `likely()` keeps a type of job away until three others have come in, looking at both sides of the moment it is due. `state.recent` remembers the last three. A type marked `often` in `JOBS` counts twice. `nextJob()` draws again when `makeJob()` turned to another type. Special days, school PCs and the one free job a day do not follow it.
 - Big drives need a bay, so ITX cases take none, and the tank of a water loop stands in the same place. Small screens hang on the back wall, and slim cases have no room for one. `pc.face` is what a screen shows: always read it with `faceOf(pc)`.
+- **Water loops.** The Tidepool kit is a cooler with `loop` and four tubes in `CABLES`. A loop from separate parts is a cooler with `waterblock`, and the slots `rad1`, `rad2`, `pump`, `tank`, `fits` and `tube`. `hasLoop(pc)` covers both. `pc.joins` says where the tube from each stop goes, and `pc.bends` how well it is bent: always read them with `joinsOf(pc)` and `gradeOf()`.
+- `canJoin()` never lets a ring close while a part is left out, so any order can be finished. A part that is fitted opens the ring at the tank, and one that is taken out takes its tubes along. Only four rules block a player: the tank feeds the pump, fittings match the tube, copper never meets aluminium, and the case has to be ATX.
+- Heat: `rise()` is watts divided by what the radiators carry off per degree. A graphics card on the water counts. Water straight from the card costs the processor 3 degrees.
+- Hard tube opens the bending before it is joined. Nothing in it is random, and no bend can fail: it is graded from 10 to 100. Ready-made bends count as 65. From 75 a job with `goals.hard` pays extra, and the style score goes up. `ui.bestBend` lets a good bend be repeated.
+- **Flow.** `flowOf(pc)` in `loop.js` is where the pump curve meets the drag of the loop, in litres an hour. `drag`, `head` and `slip` in `parts.js` come from measurements: see `research_notes/Shop growth and water cooling/loop_fluid_model.md`. A slow stream makes the radiators and the blocks worse. `pc.pump` is the speed (low, mid, high). `coolant.air` goes from 1 after filling to 0: `bleed()` carries it off while the PC runs, `rock()` helps, and a night or the air test clears it. Always read it with `airIn(pc)`.
+- `cardHeat(pc)` is the temperature of the graphics card. No job asks for it yet.
+- A radiator can belong to the cooler, to a hybrid graphics card (`rad` on a `gpu`), or to `rad1` and `rad2`. `radsAt(pc)` lists the places taken, and `at` on the part says where it hangs. `RAD_SLOTS` are the two parts that have to choose.
+- Coolers with `still` have no fan. They cool with `resist` in a breeze and `still` in dead air, and have no cable.
+- **Lamps.** Never make a lamp brighter to make it glow: the film colours bleach it. `lampLight()` works out the light from the colour that has to be seen, and `markLamp()` puts the size of the halo in the fourth channel. Everything else must leave a 1 there, so glass that only adds light uses `ADD_ONLY`. In normal quality soft cards stand in for the halo.
+- **Rooms** are fittings of kind `room`. A bought room is in `fit.owned`, and in `fit.standing` until its wall is down: ask `isOpen()`. Twelve PCs is the most, because the two shelves have no more places. New rooms must stay within `REACH` in `effects.js`, or sunlight leaks in.
+- A visitor can come without a PC: R. does, for his first two orders. Never assume `caller.job.pc.parts.case`.
 - `mbs` is how fast a main drive reads. A slower one counts as a weaker part.
 - `studio.js` turns cases to the front for their picture, because the front is what tells them apart.
 - Things for the desk are parts like any other, in the slots of `DESK_SLOTS`, which need no PC. The `desk` and `keys` jobs have no PC at all, so never assume that a job has a case, a processor or a board.
@@ -124,7 +180,7 @@ Browser testing tips:
 - `createPace()` draws high quality a little smaller, down to 70%, but only when the graphics card itself is too slow. Firefox cannot tell the game how busy the card is, so there it never draws smaller. Instead `hopeless()` times the card on the title screen, and a card that could not reach 28 pictures a second loses high quality, once. Never make that switch during play: every surface is prepared again, which froze Firefox for almost 6 seconds.
 - `boot(pc)` says what a player sees when they press power, in the order a real PC would fail. Two faults that one repair can swap must not share their words: taking the cooler off for paste also unplugs it, and with one text for both, the paste seemed to do nothing.
 - The side panel comes on and off with the power on. Anything else done to a PC switches it off.
-- Four PCs fit in a new shop. The shelf, the second bench and the annex add 1, 1 and 2, which makes eight, and there is room for no more.
+- Four PCs fit in a new shop. The shelf and the second bench add one each, and the three rooms two each, which makes twelve.
 - Jobs come by mail all day. `state.later` holds them with their times, thought up in the morning, and `bringMail()` delivers them.
 - The street is eight shapes with light and shade painted into their corners once. No lamp in the shop shines on it: `relight()` hands it the colour of the day through `street.set()`. It has its own haze, because fog in three.js would change the shader of everything indoors too.
 - A customer's walk starts out on the pavement. The bell and the message come from `onEnter`, when they reach the door.
@@ -150,10 +206,15 @@ Browser testing tips:
 - **Long shell commands with inline code** can be blocked by the safety check. Write a script file and run that.
 - **Small cases need testing by shape.** Run `node test-view.js sizes` after touching any part's size, a case or `layout.js`.
 - **`makeJob()` may return another type** when nothing suits. A test that needs one type must ask again until it gets it.
+- **Check the name of a new field in `parts.js` against every kind of part.** `block` already meant headphones that keep the world out, and using it for water blocks as well broke desk jobs.
+- **Asking for a part that no level has yet can take seconds.** `assemble()` gives up at once when a wish cannot be met. Keep it that way, or the tests take twice as long.
+- **Tall coolers sit beside the memory.** On ITX boards there are 56 mm from the middle of the processor to the first stick, and the case wall is close on the other side.
+- **Numbers in a research note can be wrong.** Test a claim about the models on the models: two were tested that way, and both happened to be right.
+- **`cd` into another folder stays for the next command** in the shell. Come back, or use paths.
 
 ## Where things stand
 
-All of this is built and passes its tests: 211 parts in three sizes and four sockets, 38 kinds of job, 25 achievements, water loops, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
+All of this is built and passes its tests: 238 parts in three sizes and four sockets, 40 kinds of job, 26 achievements, water loops with flow, rooms to break through to, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
 
 **Added on 25 December 2026, in this order:**
 
@@ -190,12 +251,32 @@ All of this is built and passes its tests: 211 parts in three sizes and four soc
 7. `complaint` comes twice as often as other jobs. The new jobs are about 13% of all work
 8. Pacing hardly changed: the ending comes after about 4.5 hours for an average player
 
-The details of 4 to 7 were Claude's own choice: the user said to finish everything, and has not played them yet. The names Observatory and Firefly are real products, so do not use them.
+**Added after that on 26 December 2026, on the same branch:**
 
-**Pacing, from simulated players:** the ending comes after about 2.6 hours for a quick player, 4.6 for an average one and 7.3 for a new one. An average player does 4.9 jobs a day in the first five days, and has nothing to do for 16% of them. Those hours rest on guessed move times. `reports/Pacing report.md` was written before these additions.
+1. Stage 3: a loop from separate parts, joined port to port, with the job `plumb` and three new causes in `loopfix` (air, a dead pump, mixed metals)
+2. Stage 4: bending hard tube, in half of the `plumb` jobs
+3. A review for soft locks. The worst find: R. crashed the shop when he came with his first order, so nobody could have reached the ending. Two tests played the game at random, and are kept as `tools/wreck.mjs` and `tools/monkey.mjs`: 12,500 customer PCs taken apart and put right again, and 86,000 random buttons. Neither found anything after the fixes. The crash with R. is also fixed in the published game
+4. The base of the tank no longer sticks out of the floor of the case
+
+**And then, still on 26 December 2026,** from the user's next list, with the research in `reports/Shop growth and water cooling.md`:
+
+1. Seven new mouse shapes
+2. Rooms: the back room, the shop next door and one big floor, each behind a wall that the player knocks down. The water bench stands in the back room. It brings the `plumb` jobs, and tests a loop at once. Shift walks faster
+3. A large white button to leave any close view
+4. True colours and halos for every lamp
+5. Flow in water loops, with bubbles, a pump speed and a filling front
+6. Three coolers without a fan and the job `hush`, three hybrid graphics cards, and one more card for a loop
+7. Pacing: the ending comes after about 5 hours for an average player, half an hour later than before, because the rooms cost money. Money for customers' parts can no longer be spent on anything over $1,500
+
+**Last on that day:** the comparison of all 238 models with real hardware. It changed no code.
+
+The details of 4 to 7 in the first list were Claude's own choice: the user said to finish everything. As far as we know they have played nothing that was built after `e93325c`. The names Observatory and Firefly are real products, so do not use them.
+
+**Pacing, from simulated players:** the ending comes after about 2.8 hours for a quick player, 5.0 for an average one and 8.2 for a new one. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
 
 **Never checked:**
 - Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts
+- The hammer, the bubbles, the flow and the prices of the rooms, by a real person. The new sounds: nobody has listened to them
 - A real person playing from day 1 to the ending. This is the biggest gap. The user has played the early days twice, but as far as we know not the later jobs, prices or minigames
 - Smoothness on the user's own screen since the last fixes, and opening a box by holding the mouse button. The second passes an automated test
 - Whether the sounds and music are pleasant, the keyboards above all. They were only measured
@@ -204,7 +285,9 @@ The details of 4 to 7 were Claude's own choice: the user said to finish everythi
 - A real download of a photo or a shop file
 - In a browser: the heatwave, storm, sale and school days, and the "cores" and "make it smaller" jobs. Their rules are tested
 - How the test notes sound with each sound card, and how the crackle of a dead one does. They were measured, and the hiss halves with every better card, but nobody has listened to them
-- Names. Quick searches found nothing for most new ones, but these were never searched: Tangerine, Clatter, Murmur, Quickstep, Biscuit, Rook, Harpsichord, Wren, Tortoise, Herald, Switchboard, Cathedral, Speed Bump, Slippers, Blush, Tundra. Nothing has had a real trademark check
+- How much the new glow costs on a weak graphics chip. It should cost less than before, because it is drawn at half the size, but nobody has timed it
+- How the bending feels to a person, and whether its prices and rewards are right. One bend was made with a real mouse
+- Names. Menhir, Cairn and Wreath were searched quickly as coolers, and nothing came up. Limpet, Otter, Manatee, Weir, Demijohn and Pickle Jar were searched quickly, and nothing in water cooling came up. Barnacle, Grip, Collar, Noodle and Icicle were not searched. Neither were the names of the rooms and the water bench, which are plain words. Quick searches found nothing for most earlier ones, but these were never searched: Tangerine, Clatter, Murmur, Quickstep, Biscuit, Rook, Harpsichord, Wren, Tortoise, Herald, Switchboard, Cathedral, Speed Bump, Slippers, Blush, Tundra. Nothing has had a real trademark check
 
 **From the user's play test, 26 December 2026.** Agreed in four stages. All four are built. Claude played days 1 and 2 with a real mouse in the browser pane, before the last two were built:
 
@@ -221,18 +304,11 @@ Agreed with the user, to be built in stages they can play one by one. Stage 1 (s
 
 For another kind of part, start in `SLOTS` (`rules.js`) and `layout.js`, then `models.js`. Each needs a job that asks for it, and moves for the robot
 
-**Stage 3, water loops from separate parts**
-- Pump, tank, radiators, blocks, fittings and tube, chosen and joined by the player
-- The Tidepool kit stays as the simple way in, and older saves need it
-- Only the strict real rules should block a player: the tank feeds the pump, fittings match the tube, and copper never meets aluminium. The order of the other parts hardly matters
-- The report has one formula for the heat and a table of faults for repair jobs
-
-**Stage 4, bending hard tube**
-- A minigame, and optional, because soft tube just plugs in. Hard tube looks better and pays more
-- No random failures, graded results, and one button to repeat a good bend. The report suggests about 30 seconds a tube, and less with practice
+**Stage 3, water loops from separate parts,** and **stage 4, bending hard tube,** are built. Left out on purpose: an air test before filling, blocks sold apart from their graphics card, loops in cases smaller than ATX, and a cut-and-smooth step in the bending.
 
 **Small things worth doing on the way**
-- The mice are plain shapes and could look better
+- Fixes 13 to 38 in `reports/Game models against real hardware.md`, if the user wants them. Not agreed yet
+- With an ITX board in an ATX case, the tubes of the Tidepool kit miss its block: `PORTS` in `models.js` is written for larger boards. Loops from separate parts do follow the board
 - `test-scene.js` starts the real `scene.js` with a pretend graphics card and counts what it draws. It cannot tell whether the picture looks right
 - `test-main.js` starts `main.js` on a stand-in page and plays a first day, then tries free build, shop files, the counter and damaged saves. It also starts a customer's PC, scans it, runs FrameMark and builds a keyboard. Copying files back, the tuner and the soldering of a whole part are only tested in the rules
 
@@ -247,7 +323,7 @@ Avoid more apps and multiplayer: the first are ahead of the rest of the game, an
 
 ## Other files
 
-- `reports/`: the code review, the pacing report, the research on small PCs and water loops, and before and after pictures of the lighting.
+- `reports/`: the code review, the pacing report, before and after pictures of the lighting, and three pieces of research: small PCs and water loops; growing shops, glow and cooling; and the models against real hardware.
 - `research_notes/`: the notes behind that research, with sources.
 - `Desktop\Transit Tycoon` is a different game. Its `reports/` and `research_notes/` folders hold the research on PC building and part design used here. They are untracked there.
 - `Desktop\PC Shop Prototype` is an early throwaway.

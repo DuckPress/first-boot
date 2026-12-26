@@ -19,6 +19,7 @@ Then open http://127.0.0.1:5190. It is made for a keyboard and mouse. Your shop 
 | Key | What it does |
 |---|---|
 | W A S D | Walk |
+| Shift | Walk faster |
 | Mouse | Look |
 | E or click | Use something, and step away again |
 | N | Notebook |
