@@ -9,12 +9,12 @@ const { PARTS } = await import('./src/parts.js');
 const R = await import('./src/rules.js');
 const { createPcView } = await import('./src/pcview.js');
 const { cablePath } = await import('./src/models.js');
-const { handGeometry } = await import('./src/handshape.js');
+const { handGeometry } = await import('./src/handshape.js'); const { wireEnds } = await import('./src/benchtop.js');
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
 const rng = seeded(11);
 const world = new THREE.Scene();
-const view = createPcView(world);
+const view = createPcView(world, { wireEnds });
 view.group.position.y = 0.52; // as on the bench
 
 // The ways a player can turn the bench camera, from straight on to the far left, right, top and bottom.
@@ -143,9 +143,9 @@ function check(pc, mode, held, about) {
 }
 function checkSide(pc, mode, held, about) {
   const targets = R.targets(pc, mode, held);
-  const key = (t) => [t.kind, t.slot, t.i, held?.id ?? held?.coolant ?? held?.cable ?? held?.tube ?? held, JSON.stringify(pc.joins), ['rad1', 'rad2', 'tube'].map((s) => pc.parts[s]?.id), JSON.stringify(pc.routes), pc.parts[t.slot]?.id, pc.parts.case?.id, pc.parts.cooler?.at, pc.turned].join();
+  const key = (t) => [t.kind, t.slot, t.i, held?.id ?? held?.coolant ?? held?.cable ?? held?.tube ?? held?.wire ?? held, t.kind === 'plug' && PARTS[pc.parts.gpu?.id]?.thick, ['plug', 'pull'].includes(t.kind) && pc.wires[t.slot], mode === 'back' && pc.parts.board?.id, JSON.stringify(pc.joins), ['rad1', 'rad2', 'tube'].map((s) => pc.parts[s]?.id), JSON.stringify(pc.routes), pc.parts[t.slot]?.id, pc.parts.case?.id, pc.parts.cooler?.at, pc.turned].join();
   if (targets.every((t) => seen.has(key(t)))) return targets;
-  view.set(pc, targets);
+  view.set(pc, targets, '', null, false, mode === 'back');
   world.updateMatrixWorld(true);
   for (const t of targets) {
     seen.add(key(t)); kinds.add(t.kind);
@@ -177,6 +177,10 @@ function rebuild(pc, items, about) {
     R.act(state, pc, t, item); fitted.add(item.id);
   }
   for (const [mode, kind] of [['install', 'screw'], ['cable', 'cable']]) for (let t; (t = check(pc, mode, null, about).find((x) => x.kind === kind));) R.act(state, pc, t);
+  // Every wire on the back, into every socket it fits, and out again.
+  pc.wires = {}; for (const c of ['card1', 'card2']) delete pc.cables[c];
+  for (const wire of R.wiresFor(pc)) { const held = { wire }; assert(check(pc, 'back', null, about).some((x) => x.kind === 'wire' && x.slot === wire), `${about}: no ${wire} on the bench`); assert(check(pc, 'back', held, about).length); R.act(state, pc, { kind: 'plug', slot: R.rightSocket(pc, wire) }, held); }
+  assert(check(pc, 'back', null, about).every((x) => x.kind === 'pull'), `${about}: a wire is left over`);
   // Every tube, from whichever port comes first. The end can also be taken off again.
   for (let end; (end = check(pc, 'cable', null, about).find((x) => x.kind === 'end'));) { const held = { tube: end.slot }; const list = check(pc, 'cable', held, about); assert(list.some((x) => x.kind === 'end')); R.act(state, pc, list.find((x) => x.kind === 'join'), held); }
   // Every cable, run every way it can go.
@@ -250,6 +254,6 @@ if (only !== 'sizes') for (const pc of [R.emptyPc(), R.withParts(R.randomPc(1, r
 if (only !== 'sizes') {
 const missed = Object.keys(PARTS).filter((id) => !fitted.has(id));
 assert.deepEqual(missed, [], 'parts never fitted in the 3D view');
-assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'end', 'fill', 'join', 'part', 'paste', 'pick', 'route', 'screw', 'slot', 'tie', 'untie'].sort());
+assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'end', 'fill', 'join', 'part', 'paste', 'pick', 'plug', 'pull', 'route', 'screw', 'slot', 'tie', 'untie', 'wire'].sort());
 }
 console.log(`${seen.size} click spots checked in the 3D view, over ${fitted.size} parts. All can be reached`);

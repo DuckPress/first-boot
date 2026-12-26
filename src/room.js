@@ -1,6 +1,7 @@
 // The workshop: walls, furniture, the view outside, the wall clock and all the lights.
 import * as THREE from 'three';
 import { box, disc, mat, bake, model } from './models.js';
+import { createBenchtop } from './benchtop.js';
 import { texture } from './textures.js';
 import { FITTINGS } from './fittings.js';
 import { REACH, SOFT } from './effects.js';
@@ -101,19 +102,16 @@ export function createRoom(scene) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: texture('shadow'), transparent: true, depthWrite: false, opacity: 0.75 }));
     m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, FLOOR + 0.02, z); parent.add(m); patches.push(m.material);
   };
-  contact(13, 8, 0, 0.2); contact(9, 6, -11, -0.5, 0.45); contact(9, 5, 11, -2.4, -0.35);
+  contact(13, 9.4, 0, -0.5); contact(9, 6, -11, -0.5, 0.45); contact(9, 5, 11, -2.4, -0.35);
 
   const group = (go, x, y, z, turn = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = turn; g.userData.go = go; room.add(g); return g; };
   const bench = group('bench', 0, 0, 0);
-  box(bench, 9.6, 0.35, 4.8, 0xffffff, 0, -2.53, 0.2, WOOD);
+  box(bench, 9.6, 0.35, 6.3, 0xffffff, 0, -2.53, -0.55, WOOD); // deep enough for a PC with its back to you
   box(bench, 7, 0.06, 3.6, 0xffffff, 0, -2.33, 0.3, { tex: 'rubber', tone: 0x2b5a72, tile: 2, rough: 0.9, round: 0.02 });
-  for (const x of [-4.3, 4.3]) for (const z of [-1.7, 2.1]) box(bench, 0.45, 3.5, 0.45, 0xffffff, x, -4.45, z, DARK);
-  box(bench, 8.4, 0.25, 0.2, 0xffffff, 0, -5.2, -1.7, DARK);
-  for (const x of [-4.3, 4.3]) box(bench, 0.2, 0.25, 3.6, 0xffffff, x, -5.2, 0.2, DARK);
-  // Mug, screw tray and roll of tape
-  disc(bench, 0.28, 0.6, 0xe2683c, -4.1, -2.05, -1.1, 22, { rough: 0.3 }).rotation.x = 0;
-  box(bench, 1.3, 0.12, 0.8, 0x8b979f, 4, -2.28, 1.7, { metal: 0.7, rough: 0.4 });
-  for (let i = 0; i < 9; i++) disc(bench, 0.05, 0.06, 0xe8edf0, 3.6 + (i % 4) * 0.25, -2.19, 1.5 + (i % 3) * 0.2, 8, { metal: 0.9, rough: 0.3 }).rotation.x = 0.3 * i;
+  for (const x of [-4.3, 4.3]) for (const z of [-3.2, 2.1]) box(bench, 0.45, 3.5, 0.45, 0xffffff, x, -4.45, z, DARK);
+  box(bench, 8.4, 0.25, 0.2, 0xffffff, 0, -5.2, -3.2, DARK);
+  for (const x of [-4.3, 4.3]) box(bench, 0.2, 0.25, 5.1, 0xffffff, x, -5.2, -0.55, DARK);
+  const benchtop = createBenchtop(bench);
 
   box(room, 7, 3.4, 0.14, 0xffffff, 0, 5.2, -4.9, { tex: 'wood', tone: 0xa8794c, tile: 5 });
   for (let x = -3.2; x <= 3.2; x += 0.4) for (let y = 3.8; y <= 6.7; y += 0.4) { const d = disc(room, 0.035, 0.02, 0x3a2818, x, y, -4.825, 6); d.castShadow = false; }
@@ -129,7 +127,7 @@ export function createRoom(scene) {
   }
   // The can and the paste stand on the bench, because they are in use all day
   disc(bench, 0.21, 0.95, 0xe9ecee, 4.25, -1.88, -1.35, 22, { rough: 0.3 }).rotation.x = 0; disc(bench, 0.213, 0.3, 0x2f6fb0, 4.25, -1.8, -1.35, 22, { rough: 0.3 }).rotation.x = 0; disc(bench, 0.07, 0.14, 0x23282c, 4.25, -1.35, -1.35, 12, { rough: 0.5 }).rotation.x = 0; box(bench, 0.24, 0.05, 0.05, 0xc2282d, 4.14, -1.3, -1.35, { rough: 0.5 });
-  { const p = new THREE.Group(); p.position.set(4.15, -2.28, 0.55); p.rotation.y = 0.5; bench.add(p); disc(p, 0.07, 0.55, 0xc9d1d6, 0, 0, 0, 14, { rough: 0.35 }); disc(p, 0.072, 0.22, 0x3f9bd8, 0, 0, 0.05, 14, { rough: 0.5 }); disc(p, 0.025, 0.16, 0x23282c, 0, 0, -0.34, 10); disc(p, 0.1, 0.03, 0xf4f4f0, 0, 0, 0.28, 14, { rough: 0.35 }); }
+  { const p = new THREE.Group(); p.position.set(4.2, -2.28, -0.3); p.rotation.y = 0.5; bench.add(p); disc(p, 0.07, 0.55, 0xc9d1d6, 0, 0, 0, 14, { rough: 0.35 }); disc(p, 0.072, 0.22, 0x3f9bd8, 0, 0, 0.05, 14, { rough: 0.5 }); disc(p, 0.025, 0.16, 0x23282c, 0, 0, -0.34, 10); disc(p, 0.1, 0.03, 0xf4f4f0, 0, 0, 0.28, 14, { rough: 0.35 }); }
 
   const desk = group('computer', -11, 0, -0.5, 0.45);
   box(desk, 6.4, 0.3, 3.4, 0xffffff, 0, -2.9, 0, WOOD);
@@ -194,7 +192,7 @@ export function createRoom(scene) {
     note('toolwall', room, 2.85, 6.2, -4.8), note('window', room, -16.9, 0.5, 11.2, 0, Math.PI / 2), note('poster', poster, -2.05, -1.7, -0.09, 0, Math.PI, -0.1), note('door', room, 16.96, FLOOR + 6.5, 4.1, 0, -Math.PI / 2),
   ];
   note('monitor', desk, 2.19, -0.4, -0.47); note('desk', desk, 3.1, -4.3, 0.6, 0, Math.PI / 2, -0.08);
-  note('bench', bench, -4.2, -2.33, 1.4, -Math.PI / 2, 0, 0.3); note('shelf', shelf, -2.3, 0.72, 1.32);
+  note('bench', bench, -4.2, -2.33, 1.4, -Math.PI / 2, 0, 0.3); note('back', bench, -4.25, -2.33, -2.95, -Math.PI / 2, 0, -0.2); note('shelf', shelf, -2.3, 0.72, 1.32);
 
   // Bought later: a second bench by the back wall, and a plinth in the window.
   const bench2 = group('bench2', -1.2, 0, 12.8, Math.PI);
@@ -320,7 +318,7 @@ export function createRoom(scene) {
   dress({ paint: 'teal', floor: 'boards', lamps: 'shades', owned: [] });
 
   return {
-    bench, desk, shelf, shelf2, store, door, bench2, plinth, annex, stands, dress, looks, marks, get whole() { return all; }, get wet() { return sink.visible; },
+    bench, benchtop, desk, shelf, shelf2, store, door, bench2, plinth, annex, stands, dress, looks, marks, get whole() { return all; }, get wet() { return sink.visible; },
     get targets() { return [desk, bench, shelf, door, counter, ...loose, ...[bench2, plinth, annex, gear.keymat].filter((g) => g.visible), ...(store.visible ? [shelf2, ...(sink.visible ? [sink] : [])] : [])]; },
     setDeskKeys(kb) { const key = JSON.stringify(kb); if (deskKeys.userData.key === key) return; deskKeys.userData.key = key; deskKeys.clear(); deskKeys.add(keyboardModel(kb)); },
     counter, monitor, sun, windowAt: -17,

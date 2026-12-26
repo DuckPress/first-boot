@@ -568,6 +568,7 @@ export const NOTES = {
   door: { title: 'By the door', text: 'Parts come in the night. Patience is cheaper than a courier.' },
   window: { title: 'On the window frame', text: 'Metal on metal never quite touches. There is a grey paste for that. I once forgot it. Once.' },
   poster: { title: 'Behind the poster', text: 'Two sticks beat one. But when one goes bad, they look like twins. Send them in alone and see who lies.' },
+  back: { title: 'On the power strip', text: "They all have a back, and that's where the wall comes in. Mind where the picture leaves. It isn't always the first hole that fits." },
   desk: { title: 'Under the desk', text: 'Quiet, cool, cheap. I could always find them two of the three.' },
 };
 

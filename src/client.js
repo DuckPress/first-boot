@@ -24,6 +24,7 @@ export function clientHtml({ state, job, cl, seconds, busy }) {
   if (cl.shows === 'dark') return '';
   if (cl.shows === 'nosignal') return '<div class="nosignal"><b>No signal</b><span>Check the cable. It is never the cable.</span></div>';
   if (cl.shows === 'post') return `<div class="post"><b>${esc(name('board') || '')}</b><p>Processor . . . . ${esc(name('cpu') || 'none')}</p><p>Memory . . . . . . ${pc.parts.ram1 || pc.parts.ram2 ? `${R.ramGb(pc)} GB` : 'none'}</p><p>Storage . . . . . ${busy ? 'looking' : esc(name('ssd') || 'none')}</p><p class="blink">_</p></div>`;
+  if (cl.shows === 'nokeys') return '<div class="post"><b>No keyboard found.</b><p>Press any key to go on.</p><p class="blink">_</p></div>';
   if (cl.shows === 'nodisk') return '<div class="post"><b>No boot device found.</b><p>Insert something to start from, and press any key.</p><p class="blink">_</p></div>';
   if (cl.shows === 'logo') return `<div class="splash">${ICONS.flame}<b>Tealight</b><i></i></div>`;
   const { wall, files } = deskOf(job);

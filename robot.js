@@ -69,6 +69,12 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   for (const s of R.CARD_SLOTS) if (pc.parts[s]?.crooked) fit(s, take(s)[0].item);
   if (!pc.paste || pc.parts.cooler.at === 'low') { const [c] = take('cooler'); fit('cooler', c.item); }
   all('cable', 'cable');
+  // The wires on the back. A dock does most of them in one go.
+  if (R.hasFitting(state, 'dock') && R.toPlug(pc).length) { did('dock'); R.plugAll(pc); }
+  for (const w of R.toPlug(pc, true)) {
+    if (R.wiredTo(pc, w)) go('back', null, (t) => t.kind === 'pull' && t.slot === w);
+    go('back', null, (t) => t.kind === 'wire' && t.slot === w); const right = R.rightSocket(pc, w); go('back', { wire: w }, (t) => t.kind === 'plug' && t.slot === right);
+  }
   // Any end will do to start with. The other end goes where most people would put it, if that is still free.
   while (look('cable', null, (t) => t.kind === 'end')) {
     const { slot } = R.targets(pc, 'cable').find((t) => t.kind === 'end'); const held = { tube: slot }; const next = R.joinAll(pc)[slot];
@@ -85,7 +91,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   Object.assign(pc.glow, job.glow, { fault: '' }); if (job.goals.face) pc.face = job.goals.face;
   pc.virus = false; // the scan on the test screen
   const result = R.pressPower(pc);
-  assert(result.ok, `${job.type}: ${result.text}`);
+  assert(result.ok && R.usable(pc), `${job.type}: ${result.text}`);
   while (R.airIn(pc)) { did('look'); R.rock(pc); }
   for (const kind of Object.keys(job.goals.cards || {})) if (R.linkOf(pc, kind).state === 'off') { did('look'); R.flipLink(pc, kind); }
   if (job.goals.files) assert.equal(R.restore(state, job), '');

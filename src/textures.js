@@ -173,6 +173,20 @@ const MAKERS = {
     for (let i = 0; i < 4; i++) { g.fillStyle = ['#ffc83d', '#e2683c', '#7ff0d0', '#fff'][i]; g.fillRect(28, 34 + i * 54, 34, 30); }
     g.fillStyle = 'rgba(10,20,30,.7)'; g.fillRect(0, h - 26, w, 26);
   }),
+  // The screen on the bench. Up close it is a real page: see client.js.
+  bench: (what) => paint(640, 400, (g, w, h) => {
+    const [kind, a, b, app] = what.split('|'); const line = (text, x, y, size, color, weight = 400, font = 'system-ui, sans-serif') => { g.fillStyle = color; g.font = `${weight} ${size}px ${font}`; g.fillText(text, x, y); };
+    g.fillStyle = '#04070a'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle';
+    if (kind === 'nosignal') { g.textAlign = 'center'; g.strokeStyle = '#3f6f8f'; g.lineWidth = 3; g.strokeRect(w / 2 - 120, h / 2 - 44, 240, 88); line('No signal', w / 2, h / 2, 34, '#cfe4f0', 600); }
+    if (['post', 'nokeys', 'nodisk'].includes(kind)) { const mono = 'Consolas, monospace'; const say = { post: ['Tealight board check', '', 'Processor . . . . ok', 'Memory  . . . . . ok', '_'], nokeys: ['No keyboard found.', '', 'Press any key to go on.', '_'], nodisk: ['No boot device found.', '', 'Insert something to start from,', 'and press any key.', '_'] }[kind]; say.forEach((t, i) => line(t, 44, 60 + i * 40, 26, '#d8dde0', 400, mono)); }
+    if (kind === 'logo') { g.textAlign = 'center'; g.fillStyle = '#ffb84d'; g.beginPath(); g.ellipse(w / 2, h / 2 - 40, 24, 42, 0, 0, 7); g.fill(); line('Tealight', w / 2, h / 2 + 50, 40, '#f4efe4', 600); }
+    if (kind === 'desk') {
+      const s = g.createLinearGradient(0, 0, w, h); s.addColorStop(0, a); s.addColorStop(1, b); g.fillStyle = s; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 8; i++) { g.fillStyle = ['#ffc83d', '#e2683c', '#7ff0d0', '#ffffff', '#8fb8ff', '#ffc83d', '#ffffff', '#e79ac8'][i]; g.beginPath(); g.roundRect(28 + Math.floor(i / 4) * 84, 26 + (i % 4) * 82, 44, 38, 8); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(24 + Math.floor(i / 4) * 84, 72 + (i % 4) * 82, 52, 6); }
+      if (app) { g.fillStyle = '#f6f8f9'; g.beginPath(); g.roundRect(212, 50, 390, 270, 12); g.fill(); g.fillStyle = '#dfe6ea'; g.fillRect(212, 62, 390, 28); for (let i = 0; i < 5; i++) { g.fillStyle = i ? '#9fb0ba' : '#10696c'; g.fillRect(240, 124 + i * 34, between(150, 320), 12); } }
+      g.fillStyle = 'rgba(12,18,22,.82)'; g.fillRect(0, h - 38, w, 38); g.fillStyle = '#ffb84d'; g.beginPath(); g.ellipse(24, h - 19, 6, 11, 0, 0, 7); g.fill();
+    }
+  }),
   clock: () => paint(512, 512, (g, w) => {
     g.fillStyle = '#f7f3e8'; g.fillRect(0, 0, w, w); g.translate(w / 2, w / 2); g.fillStyle = '#20282d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 54px sans-serif';
     for (let i = 0; i < 60; i++) { const a = (i * Math.PI) / 30; g.save(); g.rotate(a); g.fillRect(-(i % 5 ? 1.5 : 5), -232, i % 5 ? 3 : 10, i % 5 ? 12 : 26); g.restore(); if (i % 5 === 0) g.fillText(String(i / 5 || 12), Math.sin(a) * 172, -Math.cos(a) * 172); }

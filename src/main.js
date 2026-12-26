@@ -13,7 +13,7 @@ import { FITTINGS } from './fittings.js';
 import { DAYS, SCHOOL } from './days.js';
 import { CONTRACTS } from './contracts.js';
 import { openApp, visit as browse, goBack, closeApp, toggleApp, closeFront, putAllAway, desktopHtml, handleDrags, freshDesk, setRoom } from './computer.js';
-import { clientHtml, freshClient, framesOf } from './client.js';
+import { clientHtml, deskOf, freshClient, framesOf } from './client.js';
 import { createFrameMark } from './framemark.js';
 import { solderHtml } from './solder.js';
 import * as B from './bending.js';
@@ -38,7 +38,7 @@ const mouse = matchMedia('(pointer: fine)').matches;
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 // Says whether it worked. A private window or a full disk can refuse.
 const write = (key, value) => { try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); return true; } catch { return false; } };
-const prefs = { sound: true, music: true, volume: 0.7, mouse: 1, high: true, skin: 2, station: 0, ...read(PREFS) };
+const prefs = { sound: true, music: true, volume: 0.7, mouse: 1, high: true, skin: 2, station: 0, lamp: true, ...read(PREFS) };
 saving.on = !!prefs.compat; // before anything is drawn
 document.body?.classList.toggle('saving', saving.on);
 
@@ -83,9 +83,10 @@ const FREE_LATER = 'Free build opens when the story is over.';
 const inShop = () => ['room', 'bench', 'computer'].includes(ui.view);
 
 const job = () => (state && ui.view !== 'title' ? state.jobs.find((j) => j.id === state.bench) : null) || null;
+const docked = () => R.hasFitting(state, 'dock') || !mouse; const leftToPlug = (pc) => (docked() ? R.toPlug(pc, !mouse) : []); // on a phone one button does them all
 const targets = () => (job() && !ui.busy ? R.targets(job().pc, ui.mode, ui.held) : []);
 const demo = R.withParts(R.randomPc(1, Math.random, false), { case: 'gust', psu: 'brick1000', board: 'basaltpro', cpu: 'volt7', cooler: 'drift360', ram1: 'flux32', ram2: 'flux32', ssd: 'dash4000', gpu: 'tiger90', screen: 'billboard', fan1: 'aurora', fan2: 'aurora', fan3: null, sleeves: 'sleeveb', strip1: 'silk', strip2: null, strip3: 'silk' });
-Object.assign(demo, { on: true, heat: 56, tidy: true, dust: [], panel: { on: true, screws: [true, true] }, glow: { color: 'Cyan', effect: 'breathing', fault: '' } });
+Object.assign(demo, { on: true, heat: 56, tidy: true, dust: [], panel: { on: true, screws: [true, true] }, glow: { color: 'Cyan', effect: 'breathing', fault: '' } }); R.plugAll(demo);
 
 // ---------- Sound ----------
 const sound = createSound(prefs);
@@ -120,7 +121,8 @@ const scene = createScene($('view'), {
     else if (place === 'window' || place === 'annex') toast(state.display.length >= R.showPlaces(state) ? 'Every stand is taken.' : 'A PC of your own would look good here.');
     else if (place.startsWith('wall:')) swing(place.slice(5));
     else if (place === 'wetbench') toast('Steel, a drain, and a pump with a needle. Fill a loop on the workbench, and test it from there.');
-    else if (place === 'bench' && job()) go('bench');
+    else if (place === 'lamp') { prefs.lamp = !prefs.lamp; SOUNDS.click(); write(PREFS, prefs); draw(); } else if (place === 'radio') { SOUNDS.click(); ACTIONS.tune(); } else if (place === 'screen' && ui.view === 'bench') { if (ui.cl.shows === 'dark') toast('The screen is dark.'); else ACTIONS.sit(); }
+    else if (['bench', 'screen'].includes(place) && job()) go('bench');
     else toast('Nothing here yet.');
   },
   onPause: pause,
@@ -164,7 +166,7 @@ function placeName(seen) {
   if (place.startsWith('show:')) return `Look at the ${state.display[place.slice(5)]?.subject}`;
   if (place === 'counter' && ui.guest && scene.guestReady()) return ui.guest.pickup ? `Give ${ui.guest.pickup.name} the PC` : `Talk to ${ui.guest.caller.job.name}`;
   if (place.startsWith('wall:')) return ui.hits ? 'Again' : 'Swing the hammer';
-  return { wetbench: 'Water bench', shelf2: 'Empty shelf', keys: 'Build a keyboard', counter: 'Counter', bench2: 'Second bench', window: 'Display window', annex: 'Showroom', computer: 'Use the computer', door: state.free ? 'Leave' : 'Close up and go home', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
+  return { lamp: 'Switch the lamp', radio: prefs.music && prefs.sound ? 'Switch the radio off' : 'Switch the radio on', screen: job() ? `Work on ${owner(job())}` : 'Workbench', wetbench: 'Water bench', shelf2: 'Empty shelf', keys: 'Build a keyboard', counter: 'Counter', bench2: 'Second bench', window: 'Display window', annex: 'Showroom', computer: 'Use the computer', door: state.free ? 'Leave' : 'Close up and go home', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
 }
 
 // Four good swings bring a wall down.
@@ -179,11 +181,13 @@ function doTarget(t) {
   const { held } = ui;
   if (t.kind === 'join' && PARTS[pc.parts.tube.id].hard && held.grade === undefined) return bend(t);
   const at = scene.where(t);
-  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', tie: 'grab', pick: 'grab', route: 'push', end: 'grab', join: 'push', untie: 'twist', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
+  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', wire: 'grab', plug: 'push', pull: 'grab', tie: 'grab', pick: 'grab', route: 'push', end: 'grab', join: 'push', untie: 'twist', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
   if (t.kind === 'part') scene.slide(t.slot, true);
   const out = R.act(state, pc, t, held);
   SOUNDS[t.kind]();
-  if (!pc.on) quiet();
+  if (!pc.on) quiet(); else if (['plug', 'pull'].includes(t.kind)) ui.screen = '';
+  if (['wire', 'pull'].includes(t.kind)) ui.held = { wire: t.slot };
+  if (t.kind === 'plug') ui.held = null;
   if (t.kind === 'slot') {
     ui.held = null;
     // Memory and fans usually go in several at a time, so pick up the next matching one, but never one that is known to be faulty.
@@ -213,7 +217,7 @@ function showTip(h) {
   const tip = $('tip');
   tip.hidden = !h;
   if (!h) return;
-  $('tiptext').textContent = h.target?.kind === 'part' && h.target.slot !== 'panel' ? `${h.target.label}. ${describe(h.target.slot)}` : h.target ? h.target.label : describe(h.slot);
+  $('tiptext').textContent = h.target?.kind === 'thing' ? (h.target.slot === 'screen' ? 'The screen on the bench' : placeName(h.target.slot)) : h.target?.kind === 'part' && h.target.slot !== 'panel' ? `${h.target.label}. ${describe(h.target.slot)}` : h.target ? h.target.label : describe(h.slot);
   $('ring').style.setProperty('--k', h.progress ?? 0);
   $('ring').hidden = h.progress === undefined;
   tip.style.left = `${Math.min(h.x + 16, innerWidth - 240)}px`;
@@ -242,11 +246,14 @@ $('view').addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === 
 
 function draw() {
   if (state) for (const x of [...state.jobs, ...state.callers.map((c) => c.job), ...state.later.map((c) => c.job), ...state.inbox]) scene.prepare(x.pc); // so that nobody waits for them later
-  if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
+  if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); scene.setBenchtop({ shows: 'desk|#1f5f63|#ffc83d|', lit: true }); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
   const j = job();
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
-  scene.setPc(j?.pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus);
-  scene.lookAtMat(!!(j?.goals.desk || j?.goals.keys));
+  const back = ui.view === 'bench' && ui.mode === 'back'; const mat = !!(j?.goals.desk || j?.goals.keys); const { pc } = j || {};
+  scene.setPc(pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus, back);
+  scene.stand(mat ? 'mat' : back ? 'back' : pc && (pc.on || ui.busy) ? 'screen' : 'bench');
+  const { wall } = pc ? deskOf(j) : {}; const { shows } = ui.cl;
+  scene.setBenchtop({ shows: shows === 'desk' ? `desk|${wall.join('|')}|${ui.cl.app}` : shows, tray: pc ? R.inTray(pc) : 0, back, keys: !mat && !(pc && !back && R.DESK_SLOTS.some((s) => s !== 'headset' && pc.parts[s])), docked: docked() && R.hasFitting(state, 'dock'), lit: !!prefs.lamp && !R.powerOut(state), music: prefs.music && prefs.sound });
   applyHands(); scene.setDeskKeys(state.desk || KB.OFFICE);
   scene.setHoldTime(R.owns(state, 'quick') ? 0.2 : 0.55);
   const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id, name: x.name });
@@ -257,9 +264,9 @@ function draw() {
   if (ui.view !== 'bench') scene.setTool('none');
   else if (held === 'paste') scene.setTool('paste');
   else if (held?.coolant) scene.setTool('bottle');
-  else if (held?.cable || held?.tube) scene.setTool('plug');
+  else if (held?.cable || held?.tube || held?.wire) scene.setTool('plug');
   else if (held) scene.setTool('item', held.id || 'panel');
-  else scene.setTool({ cable: 'plug', clean: 'can' }[ui.mode] || 'driver');
+  else scene.setTool({ cable: 'plug', back: 'none', clean: 'can' }[ui.mode] || 'driver');
 }
 
 // ---------- Messages ----------
@@ -422,16 +429,21 @@ function cablesText(pc) {
   const all = ROUTED.filter((c) => pc.cables[c]).length; const seen = R.hidden(pc);
   return `${seen} of ${many(all, 'cable')} out of sight. ${first.kind === 'untie' ? 'Tied down as it is.' : seen === all ? 'Now to keep them there.' : 'What hangs in front stands in the wind.'}`;
 }
+function wiresText(pc) {
+  if (!pc.parts.case) return 'There is no back yet, only a mat.';
+  if (ui.held?.wire) return `You have the ${R.wireName(pc, ui.held.wire)} in your hand.`;
+  const loose = R.wiresFor(pc).filter((w) => !R.wiredTo(pc, w)).length; return loose ? `${many(loose, 'wire')} on the bench.` : 'Every wire is in something.';
+}
 function renderPanel() {
   const j = job();
   $('panel').hidden = ui.view !== 'bench' || !j;
   if ($('panel').hidden) return;
   const { pc } = j;
   const n = targets().length;
-  const about = pc.panel.on && ui.mode !== 'remove' ? 'The side panel is on.' : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
-  $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${R.twoSided(pc) ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
+  const about = ui.mode === 'back' ? wiresText(pc) : pc.panel.on && ui.mode !== 'remove' ? 'The side panel is on.' : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
+  $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${pc.parts.case ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
     <div class="tray">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
-    <div class="test"><div class="screen"><div class="pcs" inert>${clientHtml(client()).replace(/ data-(act|key)="[^"]*"/g, '')}</div>${ui.cl.shows === 'dark' ? '<span>Test screen</span>' : '<button data-act="sit" data-key="sit" aria-label="Look closer at its screen"></button>'}</div>
+    <div class="test">${leftToPlug(pc).length ? `<div class="row"><button data-act="dock" data-key="dock" ${ui.busy ? 'disabled' : ''}>${mouse ? 'Plug in the dock' : 'Plug everything in'}</button></div>` : ''}
     <p class="heard" role="status">${ui.busy === 'boot' ? '…' : ui.screen || (pc.on ? `Under load: ${R.temperature(pc)} °C${pc.parts.gpu ? `, graphics card ${R.cardHeat(pc)} °C` : ''}, ${R.noise(pc)} dB.` : 'Switched off.')}</p>
     <div class="row"><button class="power" data-act="power" data-key="power" ${ui.busy || !pc.parts.board ? 'disabled' : ''}>${pc.on ? 'Turn off' : 'Power'}</button>
     ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${!pc.panel.on && R.hasLoop(pc) && R.hasFitting(state, 'wetbench') && !pc.coolant.tested ? '<div class="row"><button data-act="airtest" data-key="airtest">Test the loop with air</button></div>' : ''}${pc.on ? waterHtml(pc) + faceHtml(pc) + lightsHtml(pc) : ''}</div>`;
@@ -459,7 +471,7 @@ function renderClient() {
   const el = $('client'); el.hidden = ui.view !== 'bench' || !ui.cl.open || !job();
   if (!el.hidden) {
     const { clientWidth: w, clientHeight: h } = $('work'); el.style.setProperty('--w', `${Math.min(w - 28, (h - 112) * 1.6, 1120)}px`);
-    el.innerHTML = `<div class="frame"><div class="pcs">${clientHtml(client())}</div></div><button class="exit" data-act="leave" data-key="leave">← Back to the bench <kbd>E</kbd></button>`;
+    el.innerHTML = `<div class="frame"><div class="pcs" ${R.usable(job().pc) || ui.busy ? '' : 'inert'}>${clientHtml(client())}</div></div><button class="exit" data-act="leave" data-key="leave">← Back to the bench <kbd>E</kbd></button>`;
   }
   // The desktop is drawn at one size, and shrunk or grown to fit wherever it is shown.
   for (const s of document.querySelectorAll('.pcs')) s.style.setProperty('--k', s.parentElement.clientWidth / 960);
@@ -559,7 +571,8 @@ function renderTitle() {
 function render() {
   const at = document.activeElement; const key = at?.dataset?.key; const caret = ['search', 'text'].includes(at?.type) ? at.selectionStart : null;
   const pc = ui.view !== 'title' && job()?.pc;
-  if (pc && !ui.busy && pc.on !== (ui.cl.shows === 'desk') && (pc.on || ui.cl.shows === 'desk')) ui.cl = { ...freshClient(), open: ui.cl.open && pc.on, shows: pc.on ? 'desk' : 'dark' };
+  // A running PC shows whatever its wires let through, and that can change under your hands.
+  if (pc && !ui.busy) { const shows = pc.on ? R.picture(pc) : ['desk', 'nokeys'].includes(ui.cl.shows) ? 'dark' : ui.cl.shows; if (shows !== ui.cl.shows) ui.cl = { ...freshClient(), open: ui.cl.open && pc.on, shows, ads: shows === 'desk' && pc.virus ? adverts() : [] }; }
   if (inShop() && !state.free) celebrate(); // it can pay, so it comes before the cash is shown
   renderTitle(); renderTop(); renderJob(); renderPanel(); renderClient(); renderComputer();
   const again = key && (document.querySelector(`#client:not([hidden]) [data-key="${key}"], #computer:not([hidden]) [data-key="${key}"]`) || document.querySelector(`[data-key="${key}"]`));
@@ -781,13 +794,14 @@ function go(view) {
 }
 // The PC on the bench is off, or not what it was a moment ago.
 function quiet() { Object.assign(ui, { light: '', screen: '', cl: freshClient() }); }
-function toBench(id) { state.bench = id; quiet(); Object.assign(ui, { mode: state.free && !job()?.pc.panel.on ? 'install' : 'remove', dept: '', held: null, focus: null }); }
+const adverts = () => [0, 1, 2].map((n) => (state.bench + n * 2) % ADVERTS.length);
+function toBench(id) { R.setBench(state, id); quiet(); Object.assign(ui, { mode: state.free && !job()?.pc.panel.on ? 'install' : 'remove', dept: '', held: null, focus: null }); }
 
 async function power() {
   const { pc } = job();
   if (pc.on) { SOUNDS.click(); pc.on = false; quiet(); render(); return; }
   if (R.powerOut(state)) { SOUNDS.click(); return toast('Click. Nothing. There is no electricity.'); }
-  const result = R.boot(pc); // the result is held back until the lights have run
+  const result = R.start(pc); const seen = R.signal(pc); // the result is held back until the lights have run
   const { open } = ui.cl; quiet();
   Object.assign(ui, { busy: 'boot', held: null }); ui.cl.open = open;
   const shows = async (what, ms) => { ui.cl.shows = what; render(); await wait(ms); };
@@ -796,20 +810,20 @@ async function power() {
   if (alive) {
     const stages = ['cpu', 'dram', 'vga', 'boot'];
     for (const stage of stages) {
-      ui.light = stage; if (stage === 'boot') ui.cl.shows = 'post'; render();
+      ui.light = stage; if (stage === 'boot') ui.cl.shows = seen ? 'post' : 'nosignal'; render();
       await wait(stage === 'boot' ? 700 : 330);
       if (result.light === stage || result.light === 'all') { alive = false; break; }
       SOUNDS.beep(stages.indexOf(stage));
     }
   } else { render(); await wait(700); }
-  if (alive) { ui.light = 'ok'; await shows('logo', 900); if (!result.ok) await shows('desk', 900); } // some only die once they are up
+  if (alive) { ui.light = 'ok'; if (seen && pc.wires.keys) { await shows('logo', 900); if (!result.ok) await shows('desk', 900); } else await shows(seen ? 'nokeys' : 'nosignal', 900); } // some only die once they are up
   const forgot = pc.tune && !result.ok ? '<br>It has forgotten its tuning.' : '';
   R.pressPower(pc);
   Object.assign(ui, { busy: '', light: result.light, screen: result.text + forgot + (!result.ok && R.owns(state, 'ear') ? `<br>${wrongText(R.faultCount(pc))}` : '') });
-  ui.cl.shows = result.ok ? 'desk' : result.light === 'boot' ? 'nodisk' : ['cpu', 'dram', 'vga', 'all'].includes(result.light) ? 'nosignal' : 'dark';
-  if (result.ok && pc.virus) ui.cl.ads = [0, 1, 2].map((n) => (state.bench + n * 2) % ADVERTS.length);
+  ui.cl.shows = result.ok ? R.picture(pc) : !seen ? (result.light === 'none' ? 'dark' : 'nosignal') : result.light === 'boot' ? 'nodisk' : ['cpu', 'dram', 'vga', 'all'].includes(result.light) ? 'nosignal' : 'dark';
+  if (ui.cl.shows === 'desk' && pc.virus) ui.cl.ads = adverts();
   if (ui.cl.shows === 'dark') ui.cl.open = false;
-  SOUNDS[result.ok ? 'good' : /gurgl/.test(result.text) ? 'gurgle' : 'bad']();
+  SOUNDS[result.ok ? (seen ? 'good' : 'click') : /gurgl/.test(result.text) ? 'gurgle' : 'bad']();
   if (!result.ok && !state.notes.includes(`fault:${result.light}`)) { state.notes.push(`fault:${result.light}`); toast('A new page in your notebook.'); }
   render();
 }
@@ -927,8 +941,14 @@ const ACTIONS = {
     const item = state.items[id]; const why = R.startRescue(state, item); if (why) return toast(why);
     if (ui.held === item) ui.held = null; SOUNDS.slot(); toast(`The rig starts to read. ${R.rigDone(state, item)}`); render();
   },
-  turn() { const { pc } = job(); if (!R.twoSided(pc)) return; pc.turned = !pc.turned; ui.focus = null; SOUNDS.part(); render(); },
-  mode(id) { ui.mode = id; ui.held = null; ui.focus = null; render(); },
+  // From the open side to the back, and round to the open side again. A sandwich has another open side in between.
+  turn() {
+    const { pc } = job(); if (!pc.parts.case) return; ui.focus = null; SOUNDS.part();
+    if (ui.mode === 'back') { ui.mode = ui.front || 'remove'; ui.held = null; pc.turned = false; } else if (R.twoSided(pc) && !pc.turned) pc.turned = true; else { ui.front = ui.mode; ui.mode = 'back'; ui.held = null; }
+    render();
+  },
+  dock() { const { pc } = job(); R.plugAll(pc, !mouse); ui.held = null; if (pc.on) ui.screen = ''; SOUNDS.plug(); render(); },
+  mode(id) { if (ui.mode === 'back') job().pc.turned = false; ui.mode = id; ui.held = null; ui.focus = null; render(); },
   hold(id) {
     if (id.startsWith('coolant-')) { const coolant = id.slice(8); ui.held = ui.held?.coolant === coolant ? null : { coolant }; ui.focus = null; return render(); }
     const item = id === 'panel' || id === 'paste' ? id : state.items[id];
@@ -970,6 +990,7 @@ const ACTIONS = {
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
+  if (!b && !ui.busy && ui.cl.shows === 'desk' && e.target.closest('#client .frame') && job() && !R.usable(job().pc)) toast("The pointer doesn't move.");
   if (!b || (ui.busy && !['skip', 'sit', 'leave'].includes(b.dataset.act))) return;
   if (b.closest('#computer, #client')) SOUNDS.tap();
   ACTIONS[b.dataset.act](b.dataset.id);

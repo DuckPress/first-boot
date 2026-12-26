@@ -17,6 +17,7 @@ import { createStudio } from './studio.js';
 import { texture } from './textures.js';
 import { saving, createSharpness, createPace } from './saving.js';
 import { layoutOf } from './layout.js';
+import { wireEnds } from './benchtop.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -56,22 +57,22 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   });
 
   // ---------- The PC on the bench ----------
-  const pcView = createPcView(scene, { still, lit: true });
+  const pcView = createPcView(scene, { still, lit: true, wireEnds });
   const pcGroup = pcView.group;
   pcGroup.userData.go = 'bench';
   pcGroup.position.y = 0.52; // feet on the mat
   const moving = [];
-  let onBench = null; let seenFrom = 0; let spin = 0; // how much of a turn is still to come
+  let onBench = null; let seenFrom = 0; let cameFrom = 0; let spin = 0; // how much of a turn is still to come
   let drawnPc = '';
-  function setPc(shown, targets, light, focus) {
-    const pc = [shown, targets, light, focus, view !== 'bench']; const same = JSON.stringify(pc); // from across the room it can be a few large shapes
+  function setPc(shown, targets, light, focus, back = false) {
+    const pc = [shown, targets, light, focus, view !== 'bench', back]; const same = JSON.stringify(pc); // from across the room it can be a few large shapes
     if (same === drawnPc && shown === onBench) return; // typing a search must not rebuild the PC on the bench
     drawnPc = same;
     pcView.set(...pc); stale = 2; if (!pc[0]) return;
-    if (pcView.side !== seenFrom) { spin = !still && onBench === pc[0] ? 1 : 0; seenFrom = pcView.side; }
+    if (pcView.side !== seenFrom) { spin = !still && onBench === pc[0] ? 1 : 0; cameFrom = seenFrom; seenFrom = pcView.side; }
     onBench = pc[0]; if (spin) swing();
   }
-  const swing = () => pcView.face(seenFrom - Math.PI * spin * spin * (3 - 2 * spin));
+  const swing = () => { pcView.face(seenFrom + (cameFrom - seenFrom) * spin * spin * (3 - 2 * spin)); const wires = pcView.wires(); if (wires) wires.visible = !spin; }; // the wires stay where they are while the PC turns, so they are not drawn meanwhile
 
   // A part that was just fitted slides in, and one that was just removed floats out.
   function slide(slot, out) {
@@ -176,7 +177,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const player = { x: 0, z: 11, yaw: 0, pitch: -0.16 };
   // Where you end up standing when you step away from the bench or the desk.
   const STAND = { bench: { x: 0, z: 7.4, yaw: 0, pitch: -0.26 }, desk: { x: -8.4, z: 4.9, yaw: 0.45, pitch: -0.22 } };
-  const SOLID = [[-4.8, 4.8, -2.2, 2.6], [-14.6, -7.6, -3.6, 2.4], [7.6, 14.6, -5, 0.2], [8, 10, 9.1, 14.1]]; // bench, desk, shelf, counter
+  const SOLID = [[-4.8, 4.8, -3.7, 2.6], [-14.6, -7.6, -3.6, 2.4], [7.6, 14.6, -5, 0.2], [8, 10, 9.1, 14.1]]; // bench, desk, shelf, counter
   const PARCELS = [-13.3, -11.1, 7.2, 11.4]; const BENCH2 = [-4.4, 2, 11.2, 14.6]; const PLINTH = [-17, -13.6, 1.1, 10.9];
   const BACK = [[8.3, 14.9, 21.9, 25]]; const WET = [13.8, 17, 16.4, 22.4]; const PILLARS = [[-3.9, -2.9, 14.6, 15.7], [4.9, 5.9, 14.6, 15.7]];
   const BODY = 1.1;
@@ -223,10 +224,10 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
 
   // ---------- Camera ----------
-  const VIEWS = { bench: [[1.9, 1.9, 11.2], [0, 0.42, 0]], mat: [[0.7, 3.4, 8.4], [-0.3, -1.75, 1.3]], desk: [[-8.6, 0.2, 5], [-11, -0.9, -0.8]], door: [[13.4, 2.1, 9.6], [-5, -0.6, 0.6]], title: [[7.8, 2, 11.2], [-2.2, 0.7, 0]] };
+  const VIEWS = { bench: [[1.9, 1.9, 11.2], [0, 0.42, 0]], mat: [[0.7, 3.4, 8.4], [-0.3, -1.75, 1.3]], back: [[1.5, 2.6, 10.6], [0.35, 0, 0]], screen: [[1.1, 2.7, 14.6], [0, 1.35, -0.5]], desk: [[-8.6, 0.2, 5], [-11, -0.9, -0.8]], door: [[13.4, 2.1, 9.6], [-5, -0.6, 0.6]], title: [[7.8, 2, 11.2], [-2.2, 0.7, 0]] };
   const GLASS = { w: 3.5, h: 2.05 }; const HALF_DESK = Math.tan((42 * Math.PI) / 360);
   const deskDistance = () => Math.max(GLASS.h / 0.8, GLASS.w / 0.94 / camera.aspect) / (2 * HALF_DESK);
-  let view = 'room'; let onMat = false; // whether the job at the bench is something lying on it, and not a PC
+  let view = 'room'; let stance = 'bench'; // where you stand at the bench: it can be a PC, its back, the screen above it, or something lying on the mat
   let glide = null;
   function setView(name, now) {
     if (view === name && !now) return;
@@ -235,7 +236,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     let p; let t;
     if (name === 'room') { stride = 0; walking = 0; p = eye(); t = p.clone().add(facing().multiplyScalar(8)); } else {
       Object.assign(player, STAND[name] || { x: 10.4, z: 6.4, yaw: 1.05, pitch: -0.12 }); // the title and the door both start the day just inside, clear of the way in
-      [p, t] = VIEWS[name === 'bench' && onMat ? 'mat' : name].map((v) => new THREE.Vector3(...v));
+      [p, t] = VIEWS[name === 'bench' ? stance : name].map((v) => new THREE.Vector3(...v));
       // Pull back on narrow screens so the whole PC stays in frame.
       p.sub(t).multiplyScalar(Math.min(Math.max(1, 1.05 / camera.aspect), 1.8)).add(t);
       // At the desk, look at the monitor square on, so the page can lie exactly over its glass.
@@ -270,6 +271,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     aim(e);
     return pcView.pick(ray);
   }
+  // The screen, the lamp and the radio on the bench. The PC in front of them comes first.
+  function thingAt(e) { aim(e); const hit = ray.intersectObjects([room.bench, pcGroup], true).find((h) => h.object.visible); const go = hit && up(hit.object, 'go'); return ['screen', 'lamp', 'radio'].includes(go) ? { kind: 'thing', slot: go, i: 0, label: '' } : null; }
   function slotAt(e) { aim(e); return up(ray.intersectObject(pcGroup, true).find((h) => h.object.visible)?.object, 'slot'); }
   // What the player is looking at in the room, if it is close enough to use.
   function placeAt(at, reach = REACH) {
@@ -305,7 +308,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let hold = null;
   let down = null;
   function startHold(target, x, y) { hold = { target, x, y, k: 0 }; }
-  function stopHold() { if (hold?.target.kind === 'box') lids.get(hold.target.go)?.open(0); hold = null; onHover(null); }
+  function stopHold() { if (hold?.target.kind === 'box') lids.get(hold.target.go)?.open(0); else if (hold && onBench) { const s = pcView.screw(hold.target); const p = hold.target.slot === 'panel' ? onBench.panel : onBench.parts[hold.target.slot]; if (s?.userData.body && !p?.screws[hold.target.i]) s.userData.body.visible = false; } hold = null; onHover(null); }
   canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY };
     if (view === 'room' && !locked()) canvas.setPointerCapture(e.pointerId); // a drag may leave the canvas
@@ -328,7 +331,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (view !== 'bench') return;
     const t = targetAt(e);
     if (t && !HELD.includes(t.kind)) onAct(t);
-    else if (!t) { const slot = slotAt(e); if (slot) onMiss(slot); }
+    else if (!t) { const thing = thingAt(e); const slot = !thing && slotAt(e); if (thing) onGo(thing.slot); else if (slot) onMiss(slot); }
   });
   addEventListener('pointercancel', () => { down = null; if (hold) stopHold(); if (!glide) controls.enabled = view === 'bench'; });
   canvas.addEventListener('pointermove', (e) => {
@@ -347,7 +350,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let pointed = null;
   function hover() {
     const e = pointed; pointed = null; if (!e || view !== 'bench' || hold) return;
-    const t = targetAt(e); const slot = t ? null : slotAt(e);
+    const t = targetAt(e) || thingAt(e); const slot = t ? null : slotAt(e);
     canvas.style.cursor = t ? 'pointer' : 'grab';
     onHover(t || slot ? { target: t, slot, x: e.clientX, y: e.clientY } : null);
   }
@@ -404,7 +407,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       hold.click = (hold.click || 0) + dt;
       if (hold.click > 0.055 && hold.target.kind === 'screw') { hold.click = 0; onSound('ratchet'); }
       onHover({ target: hold.target, x: hold.x, y: hold.y, progress: Math.min(hold.k, 1) });
-      const s = pcView.screw(hold.target);
+      const s = pcView.screw(hold.target); if (s?.userData.body) s.userData.body.visible = true;
       if (s && !still) s.rotation.z += dt * 14;
       hands.reach(toScreen(hold.x, hold.y), hold.target.kind === 'fill' ? 'push' : 'turn');
       if (hold.k >= 1) { const t = hold.target; hold = null; onHover(null); onAct(t); }
@@ -484,7 +487,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     setGuest: visitors.set, guestReady: visitors.ready, guestTakes: visitors.takesPc, guestTalk: visitors.talk, guestReact: visitors.react,
     faceGuest() { gaze = visitors.face(); },
     setRank(n) { room.setRank(n); },
-    lookAtMat(yes) { if (yes === onMat) return; onMat = yes; if (view === 'bench') { view = ''; setView('bench'); } },
+    // Moves to another side of the work at the bench. Whoever turned the camera by hand keeps it until then.
+    stand(where) { if (where === stance) return; stance = where; if (view === 'bench') { view = ''; setView('bench'); } },
+    setBenchtop(what) { if (room.benchtop.set(what)) stale = 2; },
     setDeskKeys(kb) { room.setDeskKeys(kb); },
     dress(fit) { lastFit = fit; if (room.dress(fit)) stale = 2; },
     // How loud the PC on the bench is from here, from 0 to 1.

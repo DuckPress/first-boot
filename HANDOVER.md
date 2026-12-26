@@ -5,7 +5,7 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 ## Where to begin
 
 - **State:** everything described here is built, passes its tests, and is published. On 26 December 2026 the branch `expansion-cards` went to `main` as `503e4ec`, and the game file on the public page was the same as ours, byte for byte. `git log origin/main..HEAD` shows what has been committed since. Start new work on a new branch.
-- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters`. See "Making it sound less like a machine".
+- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters` (see "Making it sound less like a machine"), and on top of that stage 1 of the bench and the shop front, on `bench-stage`.
 - **Next:** nothing else is agreed. The user was advised to play first, starting with a water loop job (`plumb`), because it is the newest and most complicated part. Expect a list of notes: see "What the user wants". Of the fixes to the models only 36, which the user does not want, and the height of the small towers in 38 are left.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
@@ -130,6 +130,8 @@ Browser testing tips:
 | `src/computer.js`, `apps.js`, `icons.js` | The shop computer: windows, every app and site, icons (`ICONS` in colour, `SIGNS` as thin lines). No emoji |
 | `src/client.js`, `framemark.js` | The customers' PCs: start-up, desktops, virus scan, benchmark flight, copying files back, the tuner |
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
+| `src/ports.js`, `back.js` | The sockets on the back of a PC, and which wire fits in each; how they and the wires look |
+| `src/benchtop.js` | What stands on the workbench: screen, keyboard, mouse, screw tray, lamp, radio and dock |
 | `src/cables.js` | Which way each power cable runs, and how neat that is |
 | `src/detour.js` | Leads a power cable round the parts in its way |
 | `src/loop.js` | Water loops from separate parts: which tubes may join, whether the ring is closed, heat, metals, and where the tubes run |
@@ -163,6 +165,14 @@ Browser testing tips:
 - `popularity()` comes from the last 30 ratings and can fall. The rank (`rep`) is for ever and leads to the ending. Popularity decides how many visitors come and which projects are offered.
 - A project is `state.contract`, one at a time. Its PCs wait in the mail as jobs of type `contract`, their parts arrive with `keep`, and they are never rated one by one: the client writes one review at the end.
 - Compatibility mode (`prefs.compat`, `saving.on`) is set before anything is drawn, so switching it reloads the page. It leaves out shadows, surface relief, three lamps and edge smoothing, draws 30 pictures a second at three quarters of the size, and shrinks them further when the device cannot keep up.
+- **The back of a PC.** `ports.js` says which sockets a PC has and where: `io-` on the board (by price), `gpu-` on the card, `card1` and `card2` below it. `back.js` draws sockets, plugs and wires. The case has only a hole there, because the sockets come with the board
+- `pc.wires` says where each wire of the shop is plugged in. The antenna and the speakers belong to the customer's card, so in their own socket they are in `pc.cables` as before. `leaveBench()` takes the wires off, and `setBench()` calls it
+- The mode `back` turns the PC a quarter round. It is the fifth mode, without a button of its own: `ACTIONS.turn()` goes there. `R.targets(pc, 'back', held)` lists wires, sockets and plugs
+- `boot()` still says what is wrong with a PC, and knows nothing of wires. `start()` is what happens on the bench, `signal()` whether the screen gets a picture, `picture()` what it shows, and `usable()` whether anybody can work on it. `verified` needs a picture, because the ticket says "seen"
+- **The bench.** `benchtop.js` holds the screen, keyboard, mouse, tray, lamp, radio and dock. The picture on its screen is painted by `bench` in `textures.js`. Up close it is the real page from `client.js`
+- `inTray(pc)` counts the screws in the tray. Nothing keeps a list: it follows from the screws that are open, and from `pc.out`, the parts that were taken out
+- `scene.stand()` moves the camera at the bench: `bench`, `back`, `screen` while a PC runs, or `mat`
+- On a phone (no fine pointer) one button plugs in everything, also without the dock
 - A PC that nobody works on is melted down to a few shapes: `bake(group, true)`, used for the PCs on display and for the bench seen from the room. The number of shapes on screen matters more than their detail.
 - `setPc()` and `setRoom()` in `scene.js` do nothing when they are asked for what is already there. At the desk only about six pictures a second are drawn.
 - Free build stays shut until the ending has been seen once. `prefs.finished` remembers that, so it survives a new shop.
@@ -292,6 +302,8 @@ All of this is built and passes its tests: 238 parts in three sizes and four soc
 
 The details of 4 to 7 in the first list were Claude's own choice: the user said to finish everything. As far as we know they have played nothing that was built after `e93325c`, but all of it is public now, so other players can reach it. The names Observatory and Firefly are real products, so do not use them.
 
+**After stage 1 of the bench, 26 December 2026:** the ending comes after about 3.0, 5.2 and 8.4 hours for the same three players, 5% later, because every PC has to be plugged in. Drawing the bench takes about 9% longer on the slow test chip, and the room the same. Never checked: the new bench by a real person, on a phone, in Firefox or in compatibility mode, and nobody has listened to the sounds of the plugs.
+
 **Pacing, from simulated players:** the ending comes after about 2.9 hours for a quick player, 4.9 for an average one and 8.0 for a new one, measured on the published version. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
 
 **Never checked:**
@@ -319,6 +331,27 @@ The details of 4 to 7 in the first list were Claude's own choice: the user said 
 4. A still 3D street behind the window and the door, following the time of day, with customers walking up from it. Passing people and cars may come later, if the user wants them
 
 ## Next goals
+
+**The bench and the shop front,** agreed with the user on 26 December 2026 in three rounds of questions. Two stages, and the user plays after each.
+
+Stage 1, the bench, is built. The user has not played it yet. How it works is under "How it fits together":
+- The PC turns round with a button and a key. The back has real ports. They depend on the board, and a graphics card has its own sockets for a screen
+- Players plug in every wire on the back: power, screen, keyboard and mouse, and network or speakers when the job is about those. Wires come off by themselves when the PC leaves the bench
+- Nobody says what is wrong. Without power nothing happens, a screen on the board stays black when there is a graphics card, and without keyboard and mouse the screen cannot be used
+- A dock, about $250 at level 3, plugs in power, screen, keyboard and mouse in one click. Network and speakers stay by hand
+- A real screen on an arm at the back of the bench, to one side, with a keyboard and mouse in front. It replaces the test screen in the side panel
+- Screws that are taken out lie in a tray on the bench. New parts bring their own. What is left in the tray is a clue, and goes when the PC leaves
+- A lamp that switches, a power strip, drawers, a worn mat, R.'s mug and a radio that switches the music
+- A sticky note hints at the wires, which lie in plain sight. No pop-up
+
+Stage 2, the shop:
+- Windows from floor to ceiling beside the door, old and half covered at first. The room keeps its size and the shelf moves. The small window on the other side stays
+- Two upgrades: clean up the front (about $300, level 2), then lights and room for two PCs ($1,800, level 4) in place of the old `window`. Whoever has `window` gets both, and their PCs move
+- A display with fixed spots, about two large and six small: PCs, parts, keyboards and headphones from the storeroom, and cheap decorations. Small things add a little appeal, up to a limit. Nothing is sold from it. Customers' own parts cannot go in
+- The door leads out to a strip of pavement. An Open/Closed sign on the door ends the day, and still asks first
+- A sign with a name, colours, lettering and light. Free to change, outside or in the room planner. R.'s old sign hangs there first, and the game asks for a name when the front is cleaned up. The name is also used in the newspaper, on receipts and in some mails
+
+For both: everything is unlocked in free build, old shops keep all they have, thin cases get ports too, one button plugs in everything on a phone, all objects are made in code, and pacing is measured after each stage. Tell the user before changing prices.
 
 Agreed with the user, to be built in stages they can play one by one. Stage 1 (sizes) is done. The research is in `reports/Small PC builds and water loops.md`; Reddit could not be read for it.
 

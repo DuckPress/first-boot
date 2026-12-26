@@ -3,7 +3,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PARTS } from './parts.js';
-import { CABLES, FULL, neededCables, screenLit, hasLoop } from './rules.js';
+import { CABLES, FULL, neededCables, screenLit, hasLoop, wiresFor, wiredTo } from './rules.js';
+import { portsOf } from './ports.js';
+import { drawBackOf, drawPlug, drawWire, plugLong } from './back.js';
+import { ENDS } from './benchtop.js';
 import { joinsOf, closed, port, gradeOf, flowOf, airIn } from './loop.js';
 import { COLOURS, faceOf, lighting, ledKey } from './style.js';
 import { texture } from './textures.js';
@@ -13,7 +16,7 @@ import { lampLight, lampMaterial, markLamp, addHalo, halos } from './glow.js';
 import { BOARD_Z, bake, cast, finish, box, disc, mat, model, cablePath, tubePath, joinPath, riser, screwSpots, radiatorBox, drawLead, TANK_AT, LIQUID } from './models.js';
 
 const HIGHLIGHT = 0xffc83d;
-const RANK = { screw: 0, cable: 0, dust: 0, route: 0, pick: 0, end: 0, join: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
+const RANK = { wire: 0, plug: 0, pull: 0, screw: 0, cable: 0, dust: 0, route: 0, pick: 0, end: 0, join: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
 // Copies of moulded parts share their shapes, so only what belongs to this PC may go. Materials are left to the browser: they hold nothing
 // on the graphics card but a claim on their shader, and when the last claim goes, the next click has to wait for that shader to be built again.
 export const free = (group) => group.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); });
@@ -46,8 +49,9 @@ const same = (a, b) => a && b && a.kind === b.kind && a.slot === b.slot && a.i =
 
 // `lit` lets glowing parts light up the case. It costs a real light, so only the PC on the bench has one.
 // `whole` melts it down to as few shapes as it can, for a PC that nobody will work on: a hundred screws and wires cost more than a hundred thousand corners.
+// `wires` draws the wires of the bench, plugged in or lying next to the PC. `wireEnds` says where the keyboard and the mouse are.
 // `desk` also draws what lies in front of the PC, which would hang in the air on a stand in the window.
-export function createPcView(parent, { still = false, lit = false, desk = true, whole = false } = {}) {
+export function createPcView(parent, { still = false, lit = false, desk = true, whole = false, wireEnds = null } = {}) {
   const pcGroup = new THREE.Group();
   parent.add(pcGroup);
   let hits = [];
@@ -58,8 +62,8 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
   let stream = null; // what drifts along with the water: see flow()
   let home = null; let base = 0; // where a full-size PC stands, and which way it looks
   let plan = null; let side = 0;
-  // Turns the PC on its spot. Smaller cases stand on the same spot, in the middle of it.
-  function face(angle) { pcGroup.rotation.y = base + angle; pcGroup.position.copy(home).add(new THREE.Vector3(-plan.midX, -2.65 - plan.bottom, -plan.midZ).multiplyScalar(pcGroup.scale.x).applyEuler(pcGroup.rotation)); pcGroup.updateMatrixWorld(true); }
+  // Turns the PC on its spot. Smaller cases stand on the same spot, in the middle of it. With its back to you it needs room behind it for its length.
+  function face(angle) { pcGroup.rotation.y = base + angle; pcGroup.position.copy(home).add(new THREE.Vector3(0, 0, wireEnds ? -0.9 * Math.sin(angle) : 0)).add(new THREE.Vector3(-plan.midX, -2.65 - plan.bottom, -plan.midZ).multiplyScalar(pcGroup.scale.x).applyEuler(pcGroup.rotation)); pcGroup.updateMatrixWorld(true); }
 
   function addHit(target, x, y, z, w, h, d) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
@@ -72,7 +76,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
   const inside = new THREE.PointLight(0xffffff, 0, 5, 1.6); // light from glowing fans
   inside.position.set(0.9, 0.7, 0.5);
   if (lit) parent.add(inside);
-  function set(pc, targets = [], light = '', focus = null, melt = whole) {
+  function set(pc, targets = [], light = '', focus = null, melt = whole, back = false) {
     free(pcGroup);
     pcGroup.clear();
     hits = []; pulsing = []; fans = []; partGroups = {}; lamps = []; stream = null; const runs = [];
@@ -80,7 +84,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     if (!pc) return;
     const L = layoutOf(pc); const places = L.slots;
     if (!home) { home = pcGroup.position.clone(); base = pcGroup.rotation.y; }
-    plan = L; side = L.sandwich && pc.turned ? Math.PI : 0; face(0); // everything is measured while it looks this way
+    plan = L; side = back ? Math.PI / 2 : L.sandwich && pc.turned ? Math.PI : 0; face(0); // everything is measured while it looks this way
     const find = (kind, slot, i) => targets.find((t) => t.kind === kind && t.slot === slot && (i === undefined || t.i === i));
     const glow = (mesh, target) => {
       if (mesh.material.userData.shared) { mesh.material = mesh.material.clone(); mesh.material.userData = {}; }
@@ -105,11 +109,14 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     const screws = (slot, have, part) => screwSpots(slot, part, L).forEach(([x, y, z], i) => {
       const tight = have[i]; const fitting = slot === 'fits' || (slot === 'cooler' && i >= 4);
       const away = L.sandwich && (slot === 'gpu' || (slot === 'panel' && side)) ? -1 : 1; // on the far side of the wall, everything faces the other way
-      if (away < 0 && slot === 'panel') z = -1.12 - L.back - 0.07;
+      if (away < 0 && slot === 'panel') z = -1.12 - L.back - 0.07; const turned = away < 0 && slot === 'panel';
       const g = new THREE.Group(); if (away < 0) g.rotation.y = Math.PI;
       g.position.set(x, y, z + away * (tight ? 0 : fitting ? 0.07 : 0.13));
       if (fitting) { disc(g, 0.13, 0.17, 0xc9d1d6, 0, 0, 0, 12, { metal: 0.9, rough: 0.25 }); for (let k = 0; k < 6; k++) { const n = box(g, 0.02, 0.28, 0.1, 0x59636b, 0, 0, 0, { round: 0 }); n.rotation.z = (k * Math.PI) / 6; } } else {
-        g.add(cast(`screw ${tight}`, (s) => { disc(s, 0.09, 0.06, 0xdfe5e8, 0, 0, 0, 14, { metal: 0.9, rough: 0.25 }); box(s, 0.12, 0.026, 0.02, 0x20262b, 0, 0, 0.03).rotation.z = tight ? 0.7 : 0; disc(s, 0.035, 0.16, 0xaeb8bf, 0, 0, -0.08, 8, { metal: 0.9, rough: 0.25 }); }));
+        // One that is out lies in the tray. It only comes back to its hole while somebody turns it.
+        if (!tight) disc(g, 0.05, 0.02, 0x0b0d0e, 0, 0, turned ? -0.13 : -0.12, 12, { rough: 1 });
+        const body = new THREE.Group(); body.visible = tight; g.userData.body = body; g.add(body);
+        body.add(cast(`screw ${tight}`, (s) => { disc(s, 0.09, 0.06, 0xdfe5e8, 0, 0, 0, 14, { metal: 0.9, rough: 0.25 }); box(s, 0.12, 0.026, 0.02, 0x20262b, 0, 0, 0.03).rotation.z = tight ? 0.7 : 0; disc(s, 0.035, 0.16, 0xaeb8bf, 0, 0, -0.08, 8, { metal: 0.9, rough: 0.25 }); }));
       }
       g.userData.screw = `${slot}${i}`;
       pcGroup.add(g);
@@ -142,7 +149,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       }
     };
     for (const slot of ['case', ...Object.keys(places)]) {
-      if (!desk && ['keyboard', 'mouse', 'headset'].includes(slot)) continue;
+      if ((!desk || back) && ['keyboard', 'mouse', 'headset'].includes(slot)) continue;
       const part = pc.parts[slot]; const p = PARTS[part?.id];
       const place = places[slot] || { at: [L.midX, L.midY, 0], size: [L.wide, L.high, 2.26] };
       const { at, size, mid = [0, 0, 0] } = place;
@@ -181,9 +188,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       if (!pc.cables[id] && !t && id !== 'riser') continue;
       if (id === 'riser') { const end = riser(pcGroup, L, !!pc.cables.riser); if (t) { end.material.color.set(HIGHLIGHT); glow(end, t); addHit(t, ...L.riser, 1, 0.5, 0.5); } continue; }
       if (CABLES[id].lead) {
-        const [x, y, z] = places[id].at; const lead = new THREE.Group(); lead.position.set(x, y, z); pcGroup.add(lead); const shapes = drawLead(lead, PARTS[pc.parts[id].id].gives);
-        if (t) { glow(box(pcGroup, 0.42, 0.13, 0.13, HIGHLIGHT, x + 0.36, y + 0.02, z + 0.98), t); addHit(t, x + 0.36, y, z + 0.95, 0.55, 0.36, 0.4); // from inside, because the case hides the plug itself from most sides
-          for (const m of shapes) { m.material.color.set(HIGHLIGHT); glow(m, t); } addHit(t, x - 0.24, y + 0.1, z + 0.4, 0.45, 0.6, 0.7); } continue;
+        const [x, y, z] = places[id].at; const lead = new THREE.Group(); lead.position.set(x, y, z); pcGroup.add(lead); drawLead(lead, PARTS[pc.parts[id].id].gives); continue;
       }
       if (id === 'pump') { // from the back of the pump up to the edge of the board
         const [x, y, z] = places.pump.at; const { at: [bx, by], size: [bw, bh] } = places.board; const line = [[x, y + 0.1, z - 0.4], [x + 0.1, y + 0.35, -0.7], [bx + bw / 2 + 0.12, by - bh / 2 + 0.05, -0.9], [bx + bw / 2 - 0.08, by - bh / 2 + 0.3, BOARD_Z + 0.08]].map((p) => new THREE.Vector3(...p));
@@ -269,10 +274,39 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         box(pcGroup, 0.09, 0.09, 0.06, c, L.plugs.lights[0], L.plugs.lights[1] - i * 0.14 * (L.itx ? 0.75 : 1), BOARD_Z + 0.1, on || ok ? { emissive: c, emissiveIntensity: 1.6 } : {});
       });
     }
+    if (pc.parts.case) { pcGroup.add(drawBackOf(pc)); if (wireEnds) wiring(pc, L, back, targets, { glow, same: (t) => same(t, focus) }); }
     for (const t of targets) console.assert(hits.some((h) => same(h.userData.target, t)), `Nothing to click for: ${t.label}`);
     if (pc.on && !whole && !still && runs.length && flowOf(pc)) stream = drift(runs, pc);
     if (pc.on) pcGroup.traverse((o) => { if (o.name === 'rotor') fans.push(o); });
     lightUp(pc); if (melt) bake(pcGroup, true); else keepShapes(pcGroup); face(side);
+  }
+
+  // ---------- The wires on the back ----------
+  // A wire is drawn where it lies in the room, whichever way the PC looks: `out` turns places in the room into places on the PC.
+  function wiring(pc, L, back, targets, { glow, same: chosen }) {
+    face(side); const out = pcGroup.matrixWorld.clone().invert(); const inn = pcGroup.matrixWorld.clone(); face(0);
+    const yard = new THREE.Group(); yard.name = 'wires'; yard.applyMatrix4(out); pcGroup.add(yard); const V = (...v) => new THREE.Vector3(...v); const local = (v) => v.clone().applyMatrix4(out);
+    const sockets = portsOf(pc); const ends = { ...ENDS, ...wireEnds(back) }; const away = V(-1, 0, 0).transformDirection(inn); const find = (kind, slot) => targets.find((t) => t.kind === kind && t.slot === slot);
+    const hit = (t, v, w, h, d) => { const c = local(v); addHit(t, c.x, c.y, c.z, w, h, d); };
+    wiresFor(pc).forEach((wire, i) => {
+      const at = wiredTo(pc, wire); const socket = sockets.find((s) => s.id === at); const fits = wire.startsWith('card') ? (PARTS[pc.parts[wire].id].gives === 'wifi' ? 'antenna' : 'sound') : { power: 'power', screen: 'screen', net: 'net' }[wire] || 'usb';
+      const t = find(socket ? 'pull' : 'wire', wire); const end = ends[wire] || ends[fits]; const long = plugLong(fits);
+      if (socket && at === wire) { if (t) { const s = V(...socket.at).applyMatrix4(inn).addScaledVector(away, 0.2); hit(t, s, 0.34, 0.22, fits === 'antenna' ? 0.44 : 0.2); } return; } // a card's own wire, in its own socket, is drawn with the card
+      const plug = drawPlug(fits, socket?.up); const tip = socket ? V(...socket.at).applyMatrix4(inn).addScaledVector(away, fits === 'power' ? 0 : 0.05) : back ? V(1.62 + (i % 2) * 0.86, -2.24, 1.15 - Math.floor(i / 2) * 0.68) : V(-3.3 - (i % 2) * 0.62, -2.24, 1.05 - Math.floor(i / 2) * 0.62);
+      // The tail points away from the PC when it is in, and to the nearest side of the table when it lies there.
+      const half = tip.x < 0 ? -1 : 1; const tail = socket ? away : back ? V(0.85, 0, -0.5).normalize() : V(-0.75, 0, -0.65).normalize();
+      plug.position.copy(tip); plug.rotation.y = Math.atan2(tail.z, -tail.x); yard.add(plug);
+      const from = tip.clone().addScaledVector(tail, long); const floor = -2.28 + i * 0.012; const goal = V(...end);
+      const way = socket && back ? [from, from.clone().add(V(half * 0.1, -0.12, 0.28)), V(half * 0.5 + from.x * 0.6, Math.max(floor + 0.25, from.y - 1.1), 2.15 + i * 0.05), V(half * (1.45 + i * 0.06), floor, 1.75), V(half * (1.6 + i * 0.08), floor, -0.4)]
+        : socket ? [from, from.clone().add(V(-0.28, -0.12, 0)), V(from.x - 0.4 - i * 0.03, Math.max(floor + 0.3, from.y - 1.2), from.z - 0.1), V(-3.45 - i * 0.05, floor, from.z - 0.5)]
+          : back ? [from, from.clone().add(V(0.16, 0, -0.16)), V(3.1 + i * 0.05, floor, -1.1 - i * 0.05), V(1.5, floor, -3.55)] : [from, from.clone().add(V(-0.2, 0, -0.18)), V(-4.05 + i * 0.06, floor, -0.9)];
+      if (wire === 'keys' || wire === 'mouse') way.splice(socket ? (back ? 4 : 3) : 2, 9, ...(back ? (socket ? [V(-1.9 - i * 0.1, floor, 1.45)] : [V(3.1, floor, 1.5 + i * 0.05), V(1.2, floor, 2.2 + i * 0.04), V(-1.6, floor, 1.9)]) : [V(-3.1, floor, 1.35 + i * 0.04)]));
+      if (fits !== 'antenna') { const m = drawWire(fits, [...way, goal.clone().setY(Math.max(goal.y, floor))]); if (m) yard.add(m); }
+      if (t) { if (!socket || chosen(t)) plug.traverse((o) => { if (o.material?.emissive) glow(o, t); }); const mid = tip.clone().addScaledVector(tail, long / 2 + (socket ? 0.08 : 0)); if (socket) hit(t, mid, long, 0.17, 0.2); else hit(t, mid, 0.62, 0.4, 0.62); }
+    });
+    // Every socket that the wire in your hand would go into.
+    for (const s of sockets) { const t = find('plug', s.id); if (!t) continue; const [x, y, z] = s.at; const tall = s.fits === 'power' ? 0.34 : s.fits === 'sound' ? 0.15 : 0.17; const wide = { power: 0.44, sound: 0.15, antenna: 0.5 }[s.fits] || 0.22; const [h, w] = s.up ? [wide, tall] : [tall, wide];
+      const rim = 0.022; for (const k of [-1, 1]) { glow(box(pcGroup, 0.03, rim, w, HIGHLIGHT, x - 0.02, y + (k * h) / 2, z, { round: 0 }), t); glow(box(pcGroup, 0.03, h, rim, HIGHLIGHT, x - 0.02, y, z + (k * w) / 2, { round: 0 }), t); } addHit(t, x - 0.06, y, z, 0.16, h, w); }
   }
 
   // ---------- Moving water ----------
@@ -347,6 +381,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     group: pcGroup, set, shine, flow, face, get side() { return side; },
     part: (slot) => partGroups[slot],
     screw: (t) => pcGroup.children.find((c) => c.userData.screw === `${t.slot}${t.i}`),
+    wires: () => pcGroup.children.find((c) => c.name === 'wires'),
     spot: (target) => hits.find((h) => same(h.userData.target, target)),
     // What a ray from the player's mouse lands on. Small things win over the big part behind them.
     pick: (ray) => ray.intersectObjects(hits, false).sort((a, b) => RANK[a.object.userData.target.kind] - RANK[b.object.userData.target.kind] || a.distance - b.distance)[0]?.object.userData.target,

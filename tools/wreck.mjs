@@ -8,9 +8,10 @@ while (performance.now() - t0 < 40000) {
   try {
     for (let n = 0; n < 60; n++) {
       if (R.twoSided(pc) && rng() < 0.2) pc.turned = !pc.turned;
-      const mode = pick(['remove', 'remove', 'remove', 'install', 'install', 'cable', 'clean']); let held = null;
+      const mode = pick(['remove', 'remove', 'remove', 'install', 'install', 'cable', 'clean', 'back', 'back']); let held = null;
       if (mode === 'install') held = pick([null, 'paste', 'panel', { coolant: 'red' }, ...s.items.filter((i) => !R.isElses(i, job))]);
       if (mode === 'cable') held = pick([null, null, { cable: pick(['main', 'cpu', 'gpu']) }, ...R.targets(pc, 'cable').filter((t) => t.kind === 'end').map((t) => ({ tube: t.slot }))]);
+      if (mode === 'back') held = pick([null, ...R.wiresFor(pc).filter((w) => !R.wiredTo(pc, w)).map((wire) => ({ wire }))]);
       const list = R.targets(pc, mode, held); if (!list.length) continue; const t = pick(list); if (t.kind === 'slot' && t.slot === 'panel' && rng() < 0.8) continue; log.push(`${t.kind} ${t.slot} ${t.i}`); R.act(s, pc, t, held);
       if (rng() < 0.1) R.pressPower(pc); if (rng() < 0.03) R.endDay(s, rng); R.checklist(job); if (pc.on) { R.temperature(pc); R.noise(pc); } R.faultCount(pc); R.styleOf(pc, { theme: 'snow' }); JSON.parse(JSON.stringify(s)); if (!s.jobs.includes(job)) throw 'collected';
     }

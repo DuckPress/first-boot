@@ -87,7 +87,7 @@ function open() {
 { // At the counter: one visitor hands over a PC, and another collects theirs and pays.
   const s = { ...R.newGame(), callers: [], inbox: [] }; const job = R.makeJob(s, 'dust', Math.random, false, true); s.callers = [{ at: R.OPEN, came: false, job }]; disk.set('pc-workshop', JSON.stringify(s));
   let g = open(); g.press('go-on'); g.go('counter'); await g.answer('yes'); assert.deepEqual([saved().jobs[0].id, saved().callers.length], [job.id, 0]);
-  const done = saved(); const [mine] = done.jobs; mine.pc.dust.fill(false); R.pressPower(mine.pc); assert(R.finish(done, mine).waiting); done.time += 10; const { cash } = done; const { due } = done.pickups[0]; disk.set('pc-workshop', JSON.stringify(done));
+  const done = saved(); const [mine] = done.jobs; mine.pc.dust.fill(false); R.plugAll(mine.pc); R.pressPower(mine.pc); assert(R.finish(done, mine).waiting); done.time += 10; const { cash } = done; const { due } = done.pickups[0]; disk.set('pc-workshop', JSON.stringify(done));
   g = open(); g.press('go-on'); g.go('counter'); await pause(5); await g.answer('ok'); assert.deepEqual([saved().pickups.length, saved().tally.counter], [0, 1]); assert(saved().cash >= cash + due, 'nobody paid');
 }
 { // R. orders a PC that does not exist yet, so he brings none. The shop goes on, his order can be taken, and a save made while he waits still opens.
@@ -112,7 +112,7 @@ function open() {
 { // A sandwich turns round with a button and a key, and says when a part belongs on its other side.
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), callers: [], inbox: [] }; let pc = null; while (!pc) pc = R.withParts(R.randomPc(10, Math.random), { case: 'toastie', gpu: null, fan1: null, fan2: null, fan3: null, cooler: 'puck', cpu: 'kestrel5g', board: 'perchi', ram1: 'flux16', ram2: null });
   const j = R.makeJob(s, 'dust'); j.pc = Object.assign(pc, { panel: { on: false, screws: [true, true] } }); s.inbox.push(j); R.accept(s, j.id); s.items = [{ id: 'pika40', used: false, broken: false }]; disk.set('pc-workshop', JSON.stringify(s));
-  const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 0); assert.match(g.$('toast').textContent, /this side/); g.press('turn'); assert.equal(saved().jobs[0].pc.turned, true); g.win.fire('keydown', { code: 'KeyR', key: 'r', target: {} }); assert.equal(saved().jobs[0].pc.turned, false);
+  const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 0); assert.match(g.$('toast').textContent, /this side/); g.press('turn'); assert.equal(saved().jobs[0].pc.turned, true); for (let i = 0; i < 2; i++) g.win.fire('keydown', { code: 'KeyR', key: 'r', target: {} }); assert.equal(saved().jobs[0].pc.turned, false, 'past the back it is where it began');
 }
 { // A project is signed in the mail, and its PCs arrive one letter at a time.
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), callers: [], ratings: Array(30).fill(5) }; while (!s.mails.some((m) => R.standing(s, m))) { R.endDay(s); s.ratings = Array(30).fill(5); } s.jobs = []; s.callers = []; disk.set('pc-workshop', JSON.stringify(s)); const offer = s.mails.find((m) => R.standing(s, m));
@@ -126,6 +126,10 @@ function open() {
 }
 { // The screen of a customer's PC: start it, clean it, and run the benchmark. No button may stay locked afterwards.
   const s = { ...R.newGame(), callers: [], inbox: [], tools: ['prep'] }; const j = R.makeJob(s, 'virus'); s.inbox.push(j); R.accept(s, j.id); disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on'); g.go('bench'); const pc = () => saved().jobs[0].pc;
+  // Nothing happens until somebody goes round the back and plugs it in.
+  g.press('power'); await until(() => g.$('panel').innerHTML.includes("doesn't even click"), 'a PC without electricity'); assert.equal(pc().on, false); g.press('turn'); assert(g.$('panel').innerHTML.includes('on the bench')); const put = (w, at = R.rightSocket(pc(), w)) => { g.work({ kind: 'wire', slot: w }); assert(g.$('panel').innerHTML.includes('in your hand')); g.work({ kind: 'plug', slot: at }); assert.equal(R.wiredTo(pc(), w), at); };
+  for (const w of ['power', 'mouse']) put(w); g.press('turn'); g.press('power'); await until(() => g.$('panel').innerHTML.includes('stays black'), 'a PC nobody can see'); assert(pc().on && !pc().verified); g.press('sit'); assert(g.$('client').innerHTML.includes('No signal')); g.press('leave');
+  g.press('turn'); put('screen'); g.press('sit'); assert(g.$('client').innerHTML.includes('No keyboard found')); g.press('leave'); put('keys'); assert(pc().on && pc().verified && R.usable(pc())); g.press('sit'); assert(g.$('client').innerHTML.includes('Sieve')); g.press('leave'); g.work({ kind: 'pull', slot: 'power' }); assert.equal(pc().on, false, 'it runs on nothing'); g.work({ kind: 'plug', slot: 'inlet' }); g.press('turn');
   g.press('power'); g.press('giveup'); assert(!g.$('dialog').open, 'a button works while the PC starts'); await until(() => g.$('panel').innerHTML.includes('Under load'), 'the PC to start'); assert(pc().on && pc().verified);
   g.press('sit'); g.press('run', 'sieve'); g.press('scan'); await until(() => g.$('client').innerHTML.includes('things look odd'), 'the scan'); pc().found.forEach((f, i) => { if (!f.own) globalThis.document.fire('input', { target: { dataset: { act: 'pick', id: String(i) }, checked: true } }); }); g.press('sweep'); assert.deepEqual([pc().virus, saved().jobs[0].lost], [false, undefined]);
   g.press('run', 'mark'); g.press('mark'); await until(() => g.$('client').innerHTML.includes('FrameMark score'), 'the benchmark'); assert.equal(pc().score, R.benchmark(pc()));

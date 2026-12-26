@@ -24,6 +24,7 @@ export const FITTINGS = {
   coat:     { kind: 'sleeves', name: 'White lab coat', tone: 0xe9ebea, price: 80, level: 2, appeal: 0 },
   black:    { kind: 'sleeves', name: 'Smart black shirt', tone: 0x25282c, price: 80, level: 3, appeal: 0 },
 
+  dock:     { kind: 'extra', name: 'Bench dock', text: 'A small box on the bench with one plug on it. Power, screen, keyboard and mouse go in together.', price: 250, level: 3, appeal: 0 },
   bench2:   { kind: 'extra', name: 'Second bench', text: 'Room for one more PC, by the back wall.', price: 1200, level: 3, appeal: 0 },
   window:   { kind: 'extra', name: 'Display window', text: 'Show off two PCs of your own. The better they look, the more people notice.', price: 1800, level: 4, appeal: 1 },
   // Gear brings in jobs that nobody hands to a shop without it: see `gear` in rules.js.

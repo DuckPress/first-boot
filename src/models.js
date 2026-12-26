@@ -622,12 +622,13 @@ function ports(g, x, y, [small, first, second, sound]) {
 // All of it is flat, because cards and cables come right up to the inside. `faces` are the x of the two sides of the wall.
 const COVER = 0.034; // the sheet over a power supply
 const PORT_ROWS = [[8, 34], [40, 66], [72, 96], [104, 126], [132, 152]]; const PITCH = mm(20.32);
-function drawBack(g, p, faces, slots, air) {
+// An open case has a hole where the sockets of the board will be: those come with the board, see back.js. On a closed one they are painted on.
+function drawBack(g, p, faces, slots, air, closed) {
   const small = sizeOf(p) === 'ITX'; const dark = { rough: 1, round: 0 };
   faces.forEach((x, inside) => {
     const out = inside ? 1 : -1; const plate = (h, w, y, z, color, look, lift = 0) => box(g, 0.02, h, w, color, x + out * lift * 0.004, y, z, look);
-    plate(mm(159), mm(44.5), on(0, 78)[1], BOARD_Z + 0.24, inside ? 0x0b0d0e : 0xb6bfc5, inside ? dark : METAL);
-    if (!inside) for (const [i, [a, b]] of PORT_ROWS.slice(0, small ? 4 : 5).entries()) { const y = on(0, (a + b) / 2)[1]; const z = BOARD_Z + 0.2; if (i === 4 || (small && i === 3)) for (const [k, c] of [0x43d17c, 0x3f9bd8, 0xf08fb4].entries()) disc(g, 0.04, 0.02, c, x - 0.004, y + 0.08 - k * 0.09, z, 12, plain).rotation.set(0, 0, Math.PI / 2); else if (i === 1) plate(0.17, 0.15, y, z, 0x0b0d0e, plain, 1); else for (const s of [-1, 1]) { plate(0.08, 0.2, y + s * 0.07, z, 0x0b0d0e, plain, 1); plate(0.02, 0.15, y + s * 0.07, z, i ? 0xb3261e : 0x2f6fb0, plain, 2); } }
+    plate(mm(159), mm(44.5), on(0, 78)[1], BOARD_Z + 0.24, inside || !closed ? 0x0b0d0e : 0xb6bfc5, inside || !closed ? dark : METAL);
+    if (!inside && closed) for (const [i, [a, b]] of PORT_ROWS.slice(0, small ? 4 : 5).entries()) { const y = on(0, (a + b) / 2)[1]; const z = BOARD_Z + 0.2; if (i === 4 || (small && i === 3)) for (const [k, c] of [0x43d17c, 0x3f9bd8, 0xf08fb4].entries()) disc(g, 0.04, 0.02, c, x - 0.004, y + 0.08 - k * 0.09, z, 12, plain).rotation.set(0, 0, Math.PI / 2); else if (i === 1) plate(0.17, 0.15, y, z, 0x0b0d0e, plain, 1); else for (const s of [-1, 1]) { plate(0.08, 0.2, y + s * 0.07, z, 0x0b0d0e, plain, 1); plate(0.02, 0.15, y + s * 0.07, z, i ? 0xb3261e : 0x2f6fb0, plain, 2); } }
     for (const [y, z, h, w] of slots) { plate(h + 0.026, w + 0.026, y, z, 0x0b0d0e, dark); plate(h, w, y, z, 0x9aa4ab, METAL, 1); }
     if (air) { const [y, z, r] = air; const hole = disc(g, r, 0.02, 0x0b0d0e, x, y, z, 28, dark); hole.rotation.set(0, 0, Math.PI / 2); const wires = guard(g, r, 0x59636b); wires.position.set(x + out * 0.016, y, z); wires.rotation.y = (out * Math.PI) / 2; for (const a of [-1, 1]) for (const b of [-1, 1]) disc(g, 0.035, 0.02, 0xaeb8bf, x + out * 0.002, y + a * r * 0.94, z + b * r * 0.94, 8, SHINE).rotation.set(0, 0, Math.PI / 2); }
   });
@@ -641,7 +642,7 @@ function drawSlim(g, p, closed) {
   for (const y of [top + 0.02, bottom - 0.02]) box(g, wide + 0.06, 0.08, deep, c, midX, y, midZ, look);
   box(g, 0.07, high, deep, inner, -2.56, midY, midZ, steel);
   // Its card stands on edge, so its slots do too. The supply is at the front, and its inlet at the back.
-  const at = L.slots.gpu.at; drawBack(g, p, [-2.595, -2.525], Array.from({ length: back ? 2 : 3 }, (_, i) => (back ? [at[1] - 0.58, at[2] + 0.02 - i * PITCH, mm(120), 0.2] : [at[1] + 0.58, at[2] - 0.02 + i * PITCH, mm(120), 0.2])));
+  const at = L.slots.gpu.at; drawBack(g, p, [-2.595, -2.525], Array.from({ length: back ? 2 : 3 }, (_, i) => (back ? [at[1] - 0.58, at[2] + 0.02 - i * PITCH, mm(120), 0.2] : [at[1] + 0.58, at[2] - 0.02 + i * PITCH, mm(120), 0.2])), null, closed);
   for (const x of [-2.595, -2.525]) for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.28, 0x0b0d0e, x, 1.55 - i * 0.14, -0.16, plain); inlet(g, -2.6, 1.9, -0.17);
   for (let i = 0; -2 + i * 0.3 < front - 0.6; i++) box(g, 0.1, 0.02, deep * 0.55, 0x0b0d0e, -2 + i * 0.3, top + 0.06, midZ, plain);
   drawFront(g, p, L, deep, midZ);
@@ -660,7 +661,7 @@ export function drawCase(g, p, closed) {
   box(g, 0.08, high, deep - 0.02, inner, -2.55, midY, midZ, steel); 
   { // Seven card slots on a large case, four on a middle one, three on a small one, in line with the cards
     const size = sizeOf(p); const { gpu, psu } = layout(p, size, !!p.small).slots; const [n, above] = { ATX: [7, 1], mATX: [4, 0], ITX: [3, 0] }[size]; const first = gpu.at[1] + 0.02 + above * PITCH;
-    drawBack(g, p, [-2.59, -2.51], Array.from({ length: n }, (_, i) => [first - i * PITCH, -0.24, 0.2, mm(120)]), size === 'ITX' ? [1.32, 0.16, 0.5] : [1.32, 0.24, 0.62]);
+    drawBack(g, p, [-2.59, -2.51], Array.from({ length: n }, (_, i) => [first - i * PITCH, -0.24, 0.2, mm(120)]), size === 'ITX' ? [1.32, 0.16, 0.5] : [1.32, 0.24, 0.62], closed);
     box(g, 0.02, psu.size[1] - 0.06, psu.size[2] - 0.06, 0x3a4046, -2.59, psu.at[1], psu.at[2], { ...DARK, round: 0 }); mainsFace(g, -2.598, psu.at[1], psu.at[2], psu.size[1], psu.size[2]);
     if (size !== 'ITX' && p.look > 1) { // It is short, so that the big drive and a water loop still have the floor, and open where the player has to reach
       const y = psu.at[1] + psu.size[1] / 2 + COVER / 2 + 0.018; const m = finish(new THREE.Mesh(pierced(1.86, 2.02, COVER, [[-0.02, 0.08, 0.78]]), mat(inner, steel)), inner, steel); m.rotation.x = Math.PI / 2; m.position.set(-1.58, y, -0.08); g.add(m);

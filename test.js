@@ -36,7 +36,7 @@ for (const [l, xp] of R.LEVELS.entries()) {
       if (job.type === 'diagnose') lights.add(start.light);
       if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge', 'broadcast'].includes(job.type), job.type);
       assert(!/[{}<>"`]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
-      if (start.ok) R.pressPower(job.pc);
+      if (start.ok) { R.plugAll(job.pc); R.pressPower(job.pc); }
       assert(R.checklist(job).some((c) => c.must && !c.ok), `${job.type} arrives already finished`);
       job.pc.verified = false;
       state.inbox.push(job);
@@ -353,7 +353,7 @@ for (let run = 0; run < 25; run++) {
   const s = R.newFree(rng); assert.deepEqual([s.jobs.length, s.inbox.length, s.callers.length, s.free, R.whyNotFitting(s, 'oak')], [1, 0, 0, true, '']);
   assert.deepEqual(R.atCounter({ ...s, time: 5000 }), {}, 'somebody walked in');
   for (let i = 1; i < R.FREE_PCS; i++) assert.equal(R.addFree(s, R.surprisePc(rng)), ''); assert.notEqual(R.addFree(s), ''); assert.equal(new Set(s.jobs.map((j) => j.name)).size, R.FREE_PCS, 'two builds share a name');
-  for (const j of s.jobs.slice(1)) { assert(R.pressPower(j.pc).ok); assert(R.checklist(j).every((c) => c.ok || !c.must)); }
+  for (const j of s.jobs.slice(1)) { R.plugAll(j.pc); assert(R.pressPower(j.pc).ok); assert(R.checklist(j).every((c) => c.ok || !c.must)); }
   const [, a, b, c] = s.jobs; a.name = 'Snowball'; assert(R.putInWindow(s, a)); assert(R.putInWindow(s, b)); assert.equal(R.putInWindow(s, s.jobs[0]), false, 'an empty PC went on show'); assert(c); assert.deepEqual([s.display.length, s.jobs.length, s.cash], [2, R.FREE_PCS - 2, 0]);
   assert.equal(R.takeFromWindow(s, 0), ''); assert.deepEqual([s.display.length, s.jobs.at(-1).name, s.bench], [1, 'Snowball', s.jobs.at(-1).id]);
   const plain = JSON.parse(JSON.stringify(s)); assert.deepEqual(R.fromFile(R.toFile(s)), plain, 'a free build changed on its way through a file');
@@ -424,7 +424,7 @@ for (const late of [false, true]) {
   assert(Object.values(PARTS).every((p) => p.type !== 'cpu' || p.cores > 0));
   assert(make({ board: 'perch', cpu: 'kestrel7c', cooler: 'tower' })); assert.equal(make({ board: 'perch', cpu: 'volt5', cooler: 'tower' }), null, 'a chip in the wrong socket');
   assert(make({ board: 'bastion', cpu: 'forge16', cooler: 'glacier' })); assert.equal(make({ board: 'bastion', cpu: 'forge16', cooler: 'tower' }), null, 'a small cooler on a huge chip');
-  const office = make({ board: 'perchm', cpu: 'kestrel5g', cooler: 'tower', gpu: null }); assert(office && R.pressPower(office).ok && R.faultCount(office) === 0); assert(R.benchmark(office) > 0 && Number.isFinite(R.noise(office)) && R.temperature(office) > 24 && R.benchmark(office) < R.benchmark(make({ board: 'perchm', cpu: 'kestrel5g', cooler: 'tower' })));
+  const office = make({ board: 'perchm', cpu: 'kestrel5g', cooler: 'tower', gpu: null }); R.plugAll(office); assert(office && R.pressPower(office).ok && R.faultCount(office) === 0); assert(R.benchmark(office) > 0 && Number.isFinite(R.noise(office)) && R.temperature(office) > 24 && R.benchmark(office) < R.benchmark(make({ board: 'perchm', cpu: 'kestrel5g', cooler: 'tower' })));
   assert.equal(make({ board: 'perchm', cpu: 'kestrel5', cooler: 'tower', gpu: null }), null, 'a picture from nowhere');
 }
 
@@ -483,6 +483,38 @@ for (const late of [false, true]) {
   R.setTune(pc, 99); assert(pc.tune <= R.TUNE_MOST); R.setTune(pc, -5); assert.equal(pc.tune, 0);
   pc.tune = 5; pc.cables = {}; assert.equal(R.pressPower(pc).ok, false); assert.equal(pc.tune, 0);
   assert.equal(R.canTune(stateAt(TOP, { fit: { ...s.fit, owned: ['tuner'] } }), { goals: { score: 5000 } }), false, 'tuning would replace a card the customer has paid for');
+}
+
+// The wires on the back. Nothing says what is wrong, but what you see fits what is plugged in.
+{
+  const s = stateAt(TOP); const with_ = (more) => { let pc = null; while (!pc) pc = R.withParts(R.randomPc(5, rng, false), { case: 'gust', board: 'basalt', cpu: 'volt5', cooler: 'tower', ram1: 'flux16', ram2: null, gpu: 'lynx70', psu: 'brick1000', card1: null, card2: null, ...more }); pc.wires = {}; return pc; };
+  const pc = with_({}); const put = (wire, at) => { R.act(s, pc, { kind: 'wire', slot: wire }); const t = R.targets(pc, 'back', { wire }).find((x) => x.slot.startsWith(at)); assert(t, `${wire} does not fit in ${at}`); R.act(s, pc, t, { wire }); }; const pull = (wire) => R.act(s, pc, R.targets(pc, 'back').find((t) => t.kind === 'pull' && t.slot === wire));
+  assert(R.boot(pc).ok); assert.deepEqual([R.pressPower(pc).light, pc.on], ['none', false], 'it runs without electricity');
+  put('power', 'inlet'); const dark = R.pressPower(pc); assert(dark.ok && pc.on && !pc.verified && /stays black/.test(dark.text)); assert.equal(R.picture(pc), 'nosignal');
+  put('screen', 'io-'); assert.equal(R.picture(pc), 'nosignal', 'the board draws while there is a card'); assert(!pc.verified); pull('screen'); put('screen', 'gpu-'); assert(pc.verified && pc.on, 'somebody looks at it now'); assert.equal(R.picture(pc), 'nokeys');
+  put('keys', 'io-'); assert.equal(R.picture(pc), 'desk'); assert(!R.usable(pc)); put('mouse', 'io-'); assert(R.usable(pc)); assert.notEqual(pc.wires.keys, pc.wires.mouse, 'two plugs in one socket');
+  assert(!R.targets(pc, 'back', { wire: 'power' }).some((t) => t.slot !== 'inlet') && !R.targets(pc, 'back').some((t) => t.kind === 'wire')); assert.equal(R.toPlug(pc).length, 0);
+  // The card goes, and takes the screen with it. A processor that can draw then uses the board.
+  while (pc.panel.on) R.act(s, pc, R.targets(pc, 'remove').find((t) => t.slot === 'panel')); while (pc.parts.gpu) R.act(s, pc, R.targets(pc, 'remove').find((t) => t.slot === 'gpu')); assert(!pc.wires.screen && pc.wires.keys, 'a wire hangs in a card that is gone');
+  R.act(s, pc, { kind: 'pull', slot: 'power' }); assert.equal(pc.on, false);
+  // The dock puts right what is wrong, and leaves the card of the customer alone.
+  const music = with_({ card1: 'nightjar', card2: 'pigeon' }); music.cables.card1 = music.cables.card2 = false; delete music.cables.card1; delete music.cables.card2; assert.deepEqual(R.wiresFor(music), ['power', 'screen', 'keys', 'mouse', 'net', 'card1', 'card2']); music.wires = { screen: R.freeSockets(music, 'screen').find((x) => x.id.startsWith('io-')).id };
+  R.plugAll(music); assert(R.pressPower(music).ok && R.usable(music)); assert.equal(R.linkOf(music, 'sound').state, 'bare'); const wrong = R.freeSockets(music, 'card1').find((x) => x.id.startsWith('io-')); R.act(s, music, { kind: 'plug', slot: wrong.id }, { wire: 'card1' }); assert.equal(R.linkOf(music, 'sound').state, 'bare', 'speakers in the board play the card');
+  R.act(s, music, { kind: 'pull', slot: 'card1' }); R.act(s, music, { kind: 'plug', slot: 'card1' }, { wire: 'card1' }); assert.equal(R.linkOf(music, 'sound').state, 'ok'); assert.equal(R.linkOf(music, 'wifi').state, 'bare'); R.plugAll(music, true); assert.equal(R.linkOf(music, 'wifi').state, 'ok');
+  // Another PC on the bench: the wires stay behind, but not what belongs to the customer.
+  const two = stateAt(TOP); for (const t of ['virus', 'dust']) { const j = R.makeJob(two, t, rng); two.inbox.push(j); R.accept(two, j.id); } const [a, b] = two.jobs; R.setBench(two, a.id); R.plugAll(a.pc); R.pressPower(a.pc); R.setBench(two, a.id); assert(a.pc.wires.power && a.pc.on); R.setBench(two, b.id); assert.deepEqual([a.pc.wires, a.pc.on, two.bench], [{}, false, b.id]);
+  // Every PC can be wired by hand, whatever is in it, and an old save opens with everything unplugged.
+  for (let i = 0; i < 300; i++) { const x = R.randomPc(1 + (i % 10), rng, false); x.wires = {}; for (const w of R.SHOP_WIRES) assert(R.rightSocket(x, w), `${w} fits nowhere on ${JSON.stringify(x.parts)}`); R.plugAll(x); assert(R.pressPower(x).ok && R.usable(x)); }
+  const old = JSON.parse(JSON.stringify(two)); delete old.jobs[0].pc.wires; old.jobs[0].pc.on = true; old.jobs[1].pc.wires = { screen: 7, power: 'inlet', keys: 'nowhere' }; old.jobs[1].pc.out = { gpu: 1e9, nose: 2, cooler: 2 }; const next = R.upgradeSave(old); assert.deepEqual([next.jobs[0].pc.wires, next.jobs[0].pc.on, next.jobs[1].pc.wires, next.jobs[1].pc.out], [{}, false, { power: 'inlet' }, { cooler: 2 }]);
+}
+
+// The tray holds every screw that is out of its hole, and nothing else.
+{
+  const s = stateAt(TOP); let pc; do pc = R.randomPc(3, rng, false); while (R.twoSided(pc)); pc.panel = { on: true, screws: [true, true] }; assert.equal(R.inTray(pc), 0); const go = (mode, want, held) => R.act(s, pc, R.targets(pc, mode, held).find(want), held); let n = 0;
+  go('remove', (t) => t.kind === 'screw'); assert.equal(R.inTray(pc), 1); go('remove', (t) => t.kind === 'screw'); go('remove', (t) => t.slot === 'panel'); assert.equal(R.inTray(pc), 2);
+  while (pc.parts.gpu) { const t = R.targets(pc, 'remove').find((x) => x.slot === 'gpu'); if (t.kind === 'screw') n++; R.act(s, pc, t); } assert.equal(R.inTray(pc), 2 + n, 'the screws went with the card');
+  const card = s.items.at(-1); go('install', (t) => t.slot === 'gpu' && t.kind === 'slot', card); assert.equal(R.inTray(pc), 2 + n); while (R.targets(pc, 'install').some((t) => t.kind === 'screw')) go('install', (t) => t.kind === 'screw'); assert.equal(R.inTray(pc), 2, 'only those of the side panel are left');
+  R.leaveBench(pc); assert.equal(pc.out, undefined);
 }
 
 // Rush jobs: in time pays extra, late loses the extra and a star, too late to accept is refused.
@@ -796,7 +828,7 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
   assert(made({ board: 'flintm', gpu: 'tiger85', card1: 'pigeon' })); assert(!made({ board: 'flintm', card1: 'pigeon' }), 'a thick card covers the only slot'); assert(!made({ board: 'flintm', gpu: 'tiger85', card2: 'pigeon' })); assert(!made({ board: 'flinti', card1: 'pigeon' }));
   const full = made({ card1: 'pigeon' }); delete full.parts.gpu; assert(/slot of Pigeon/.test(R.whyNowhere(full, 'tiger90'))); assert.equal(R.whyNowhere(full, 'lynx70'), ''); assert(R.suits(made({ gpu: 'tiger90', card2: 'nightjar' }), 'pigeon')); assert(!R.suits(made({ board: 'flinti' }), 'pigeon'));
   const plain = made({}); assert.equal(R.linkOf(plain, 'wifi').state, 'none'); assert.equal(R.linkOf(plain, 'sound').rate, 90); assert.equal(R.linkOf(made({ board: 'veil' }), 'wifi').rate, 1200); assert.equal(R.linkOf(made({ board: 'veil', card1: 'pigeonx' }), 'wifi').rate, 2400);
-  const pc = made({ card1: 'nightjar', card2: 'pigeon' }); const at = (kind) => R.linkOf(pc, kind).state; assert.equal(at('sound'), 'ok'); pc.cables.card1 = false; assert.equal(at('sound'), 'bare'); assert(R.targets(pc, 'cable').some((t) => t.slot === 'card1' && /speakers/.test(t.label))); pc.parts.card1.broken = true; assert.equal(at('sound'), 'dead'); pc.parts.card1.crooked = true; assert.equal(at('sound'), 'lost'); R.flipLink(pc, 'sound'); assert.equal(at('sound'), 'off'); assert.equal(at('wifi'), 'ok'); assert(R.boot(pc).ok, 'a card never stops a PC from starting');
+  const pc = made({ card1: 'nightjar', card2: 'pigeon' }); const at = (kind) => R.linkOf(pc, kind).state; assert.equal(at('sound'), 'ok'); pc.cables.card1 = false; assert.equal(at('sound'), 'bare'); assert(R.targets(pc, 'back').some((t) => t.kind === 'wire' && t.slot === 'card1' && /speakers/.test(t.label))); pc.parts.card1.broken = true; assert.equal(at('sound'), 'dead'); pc.parts.card1.crooked = true; assert.equal(at('sound'), 'lost'); R.flipLink(pc, 'sound'); assert.equal(at('sound'), 'off'); assert.equal(at('wifi'), 'ok'); assert(R.boot(pc).ok, 'a card never stops a PC from starting');
   // Taking a crooked card out and putting it back sets it straight, and it still has to work when an ordinary job goes back.
   const s = stateAt(TOP); pc.parts.card1.screws = [false]; const card = R.act(s, pc, R.targets(pc, 'remove').find((t) => t.slot === 'card1' && t.kind === 'part')); assert(!card.crooked && card.broken);
   const job = { pc: made({ card1: 'nightjar' }), goals: { clean: true }, before: { card1: 'nightjar' }, type: 'dust' }; job.pc.verified = true; const still = () => R.checklist(job).find((c) => /^Sound still/.test(c.text)).ok; assert(still()); delete job.pc.parts.card1; assert(!still());
@@ -828,7 +860,7 @@ for (const [xp, apart] of [[0, 1], [R.LEVELS[1], 3], [TOP, 3]]) {
 { const s = stateAt(TOP); const old = JSON.parse(JSON.stringify(s)); delete old.recent; assert.deepEqual(R.upgradeSave(old).recent, []); const file = JSON.parse(R.toFile(s)); delete file.shop.recent; assert(R.fromFile(JSON.stringify(file)), 'a file from before jobs took turns'); }
 // The side panel comes off and goes back on while the PC runs. Anything else switches it off.
 {
-  const s = stateAt(TOP); let pc; do pc = R.randomPc(3, rng, false); while (R.twoSided(pc)); assert(R.pressPower(pc).ok); const go = (mode, want, held) => R.act(s, pc, R.targets(pc, mode, held).find(want), held);
+  const s = stateAt(TOP); let pc; do pc = R.randomPc(3, rng, false); while (R.twoSided(pc)); R.plugAll(pc); assert(R.pressPower(pc).ok); const go = (mode, want, held) => R.act(s, pc, R.targets(pc, mode, held).find(want), held);
   while (pc.panel.on) go('remove', (t) => t.slot === 'panel'); assert(pc.on, 'taking the panel off cut the power'); go('install', (t) => t.slot === 'panel', 'panel'); for (let i = 0; i < 2; i++) go('install', (t) => t.kind === 'screw' && t.slot === 'panel'); assert(pc.on && pc.verified && pc.panel.on, 'fitting the panel cut the power');
   while (pc.panel.on) go('remove', (t) => t.slot === 'panel'); go('remove', (t) => t.slot !== 'panel'); assert.equal(pc.on, false, 'somebody worked inside a running PC');
 }
