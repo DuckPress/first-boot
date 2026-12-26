@@ -719,16 +719,15 @@ function post(state, kind, from, subject, text, more = {}) {
 function wordsFrom(state, { name, stars, style = 0, finale }) {
   if (finale) return FINALE[finale - 1].thanks || 'It started. I heard it start.';
   const known = REGULARS[name];
-  if (known && stars !== 4) return stars === 5 ? known.joy : known.cross;
-  const list = style >= 75 && stars === 5 ? REACTIONS.style : REACTIONS[stars] || REACTIONS[1];
+  const list = known ? (stars === 5 ? known.joy : stars === 4 ? known.fine : known.cross) : style >= 75 && stars === 5 ? REACTIONS.style : REACTIONS[stars] || REACTIONS[1];
   return list[state.ratings.length % list.length];
 }
 // Overnight mail: a word from someone whose PC went home, and now and then some junk.
 function nightMail(state, rng) {
   const today = state.reviews.filter((r) => r.day === state.day - 1);
   const cross = today.find((r) => r.stars <= 2); const glad = today.find((r) => r.stars === 5);
-  if (cross) post(state, 'person', cross.name, 'About my PC', `${cross.text} I have left a review. It is not a nice one.`);
-  else if (glad && rng() < 0.5) { const [subject, text] = pick(THANKS, rng); post(state, 'person', glad.name, subject, text); }
+  if (cross) post(state, 'person', cross.name, 'About my PC', REGULARS[cross.name] ? cross.text : `${cross.text} I've left a review, and I'm afraid it isn't a good one.`);
+  else if (glad && rng() < 0.5) { const [subject, text] = pick(REGULARS[glad.name]?.thanks || THANKS, rng); post(state, 'person', glad.name, subject, text); }
   if (rng() < 0.35) { const [from, subject, text] = pick(SPAM, rng); post(state, 'junk', from, subject, text); }
 }
 
@@ -770,7 +769,7 @@ function schoolJobs(state, rng) {
   state.school = { done: 0, by: state.day + SCHOOL.days, bonus: 200 + 60 * levelOf(state) };
   for (let i = 1; i <= SCHOOL.pcs; i++) {
     const job = makeJob(state, pick(types, rng), rng, false, false, `${SCHOOL.name} ${i}`);
-    state.inbox.push(Object.assign(job, { school: state.school.by, days: SCHOOL.days, text: `PC ${i} of ${SCHOOL.pcs}. ${job.text} There is $${state.school.bonus} extra if all ${SCHOOL.pcs} are back by the end of day ${state.school.by}.` }));
+    state.inbox.push(Object.assign(job, { school: state.school.by, days: SCHOOL.days, text: `PC ${i} of ${SCHOOL.pcs}. ${job.text} There's $${state.school.bonus} extra if all ${SCHOOL.pcs} are back by the end of day ${state.school.by}.` }));
   }
 }
 

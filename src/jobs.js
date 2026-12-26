@@ -5,7 +5,7 @@ import * as KB from './keyboards.js';
 import { neatness } from './cables.js';
 import { RAD_AT, joinAll, craft } from './loop.js';
 import { DAYS } from './days.js';
-import { NAMES, REGULARS, EMAILS } from './people.js';
+import { NAMES, REGULARS, LETTERS, EMAILS, RUSH } from './people.js';
 import { COLOURS, FACES, faceOf, THEMES, WISHES, STRIPS, styleScore, lighting, ledSlots, ledKey, whyNoPlug } from './style.js';
 import { canDraw, linkOf, flipLink, bestRate, SLOTS, SLOT_IDS, FAN_SLOTS, EXTRA_SLOTS, screenLit, FULL, DUST_SPOTS, pick, part, emptyPc, neededCables, looseLights, allPlugged, RAD_DEPTH, radiatorSpots, rank, whyNotFit, hasLoop, RAD_SLOTS, ramGb, load, temperature, noise, benchmark, boot, looseScrews, burn, levelOf, APPEAL_PAY, hasFitting, appeal } from './rules.js';
 
@@ -220,7 +220,7 @@ export const JOBS = {
     const slot = pick(['gpu', 'psu', 'ssd', 'cooler'].filter((s) => pc.parts[s]), rng);
     pc.parts[slot].broken = true;
     const p = part(pc, slot);
-    return { words: { part: SLOTS[slot].name, name: p.name }, pay: 75 + p.price * 1.1, plan: { [slot]: pc.parts[slot].id } };
+    return { words: { part: slot === 'ssd' ? 'main drive' : SLOTS[slot].name, name: p.name }, pay: 75 + p.price * 1.1, plan: { [slot]: pc.parts[slot].id } };
   } },
   diagnose: { level: 2, xp: 100, days: 3, make(pc, level, rng) {
     const refund = addFaults(pc, 1, level, rng);
@@ -289,9 +289,9 @@ export const JOBS = {
 const KEY_WORDS = { deep: 'like the door of an expensive car', bright: 'like rain on a tin roof', quiet: 'like nothing at all', loud: 'like I mean every word', smooth: 'nothing in the way', bump: 'a little step I can feel', click: 'a click for every letter' };
 // What people want from the things on their desk. `text` is how they say it, and `name` how the ticket puts it.
 export const DESK_WISHES = {
-  hush: { slot: 'keyboard', name: 'A keyboard nobody else can hear', text: 'a keyboard that will not wake a baby', ok: (p) => KB.voice(p.kb).loud <= 28 }, clicky: { slot: 'keyboard', name: 'A keyboard that clicks', text: 'a keyboard that answers back', ok: (p) => KB.voice(p.kb).kind === 'click' },
+  hush: { slot: 'keyboard', name: 'A keyboard nobody else can hear', text: "a keyboard that won't wake a baby", ok: (p) => KB.voice(p.kb).loud <= 28 }, clicky: { slot: 'keyboard', name: 'A keyboard that clicks', text: 'a keyboard that answers back', ok: (p) => KB.voice(p.kb).kind === 'click' },
   numbers: { slot: 'keyboard', name: 'A keyboard with a number pad', text: 'a keyboard for somebody who adds things up', ok: (p) => p.kb.size === 'full' }, little: { slot: 'keyboard', name: 'A keyboard of 75% or smaller', text: 'a keyboard that leaves room for a plate', ok: (p) => ['k75', 'k65', 'k60', 'k40', 'g40'].includes(p.kb.size) }, tiny: { slot: 'keyboard', name: 'A 40% keyboard', text: 'a 40% keyboard, and yes, I know how small that is', ok: (p) => ['k40', 'g40'].includes(p.kb.size) },
-  feather: { slot: 'mouse', name: 'A mouse of 60 g or less', text: 'a mouse I will forget I am holding', ok: (p) => p.grams <= 60 }, wrist: { slot: 'mouse', name: 'A mouse that is kind to the wrist', text: 'a mouse that does not hurt', ok: (p) => p.upright }, silent: { slot: 'mouse', name: 'A mouse with quiet buttons', text: 'a mouse for the library', ok: (p) => p.quiet }, loose: { slot: 'mouse', name: 'A mouse without a wire', text: 'a mouse the cat cannot pull off the desk', ok: (p) => p.wireless },
+  feather: { slot: 'mouse', name: 'A mouse of 60 g or less', text: "a mouse I'll forget I'm holding", ok: (p) => p.grams <= 60 }, wrist: { slot: 'mouse', name: 'A mouse that is kind to the wrist', text: "a mouse that doesn't hurt", ok: (p) => p.upright }, silent: { slot: 'mouse', name: 'A mouse with quiet buttons', text: 'a mouse for the library', ok: (p) => p.quiet }, loose: { slot: 'mouse', name: 'A mouse without a wire', text: "a mouse the cat can't pull off the desk", ok: (p) => p.wireless },
   talk: { slot: 'headset', name: 'Headphones with a microphone', text: 'headphones I can shout at my friends with', ok: (p) => p.mic }, alone: { slot: 'headset', name: 'Headphones that keep the world out', text: 'headphones that make the office go away', ok: (p) => p.block }, airy: { slot: 'headset', name: 'Open headphones', text: 'headphones that sound like sitting in the room with the band', ok: (p) => p.open }, light: { slot: 'headset', name: 'Headphones of 260 g or less', text: 'headphones I can wear until midnight', ok: (p) => p.grams <= 260 },
 };
 const styleWords = (theme, wish) => ({ theme: THEMES[theme].name, words: THEMES[theme].words, wish: WISHES[wish]?.text || 'something nice inside' });
@@ -387,7 +387,7 @@ Object.assign(JOBS, {
   } },
   keys: { level: 2, gear: 'keymat', xp: 110, days: 5, mail: true, make(pc, level, rng) {
     const [sound, feel] = pick([['deep', 'smooth'], ['deep', 'smooth'], ['deep', 'bump'], ['deep', 'click'], ['bright', 'smooth'], ['bright', 'bump'], ['bright', 'click'], ['quiet', 'smooth'], ['quiet', 'bump'], ['loud', 'click']], rng);
-    const [sizes, size] = pick([[['k60', 'k40'], 'My desk is tiny, so no arrows and no extras'], [['k65', 'k75'], 'Small, but I need the arrows'], [['tkl', 'k75'], 'I want the top row, but no number pad'], [['full'], 'I work with numbers, so all the keys'], [['split'], 'My wrists hurt, so something that meets my hands'], [['k40', 'g40'], 'I want a 40%. I know what that means, and I am ready'], [['g40'], 'A 40% with the keys in a perfect grid, please']], rng);
+    const [sizes, size] = pick([[['k60', 'k40'], 'My desk is tiny, so no arrows and no extras'], [['k65', 'k75'], 'Small, but I need the arrows'], [['tkl', 'k75'], 'I want the top row, but no number pad'], [['full'], 'I work with numbers, so all the keys'], [['split'], 'My wrists hurt, so something that meets my hands'], [['k40', 'g40'], "I want a 40%, and yes, I do know what that means"], [['g40'], 'A 40% with the keys in a perfect grid, please']], rng);
     const want = { sizes, sound, feel, ...(rng() < 0.4 ? { colour: pick(Object.keys(KB.COLOURWAYS), rng) } : {}) }; const { kb, cost } = KB.cheapest(want);
     return { words: { sound: KEY_WORDS[sound], feel: KEY_WORDS[feel], size, colour: want.colour ? ` And the colours of ${KB.COLOURWAYS[want.colour].name.toLowerCase()}, please.` : '' }, pay: 130 + cost * 1.1, upfront: cost, goals: { keys: want }, best: kb, fresh: true };
   } },
@@ -520,7 +520,8 @@ export function makeJob(state, type, rng = Math.random, canRush = false, inPerso
     const before = Object.fromEntries(SLOT_IDS.filter((s) => work.parts[s]).map((s) => [s, work.parts[s].id]));
     const name = from || chooseCustomer(state, type, rng);
     const fill = (text) => text.replace(/\{(\w+)\}/g, (_, w) => words[w]);
-    let [subject, text] = pick(EMAILS[mail], rng).map(fill);
+    const known = REGULARS[name];
+    let [subject, text] = pick(LETTERS[name.replace(/ \d+$/, '')]?.[mail] || EMAILS[mail], rng).map(fill);
     const job = { id: state.nextId++, type, name, subject, goals: {}, refund: 0, plan: {}, ...rest, days: JOBS[type].days, xp: JOBS[type].xp, arrived: state.day, pc: work, before, brokenBefore: brokenSlots(work) };
     if (keep) work.parts[keep].keep = job.id;
     job.deposit = planCost(job.plan) + upfront;
@@ -530,12 +531,13 @@ export function makeJob(state, type, rng = Math.random, canRush = false, inPerso
     if (canRush && level >= 2 && CAN_RUSH.includes(type) && rng() < 0.35) {
       job.rush = { by: pick([12, 13, 14, 15, 16], rng) * 60, extra: round5((job.pay - job.deposit) * 0.4) };
       job.days = 0;
-      text += ` I need it back today by ${clockText(job.rush.by)}. I will pay extra.`;
+      const asks = known?.rush ? [known.rush] : RUSH[/^[a-z]/.test(text) ? 'small' : 'tidy'];
+      text += `${/[.?!]$/.test(text) ? '' : '.'} ${asks[job.id % asks.length].replace('{by}', clockText(job.rush.by))}`;
     }
-    const known = REGULARS[name];
     if (known) {
+      const say = (lines, n) => lines[n % lines.length];
       const last = state.regulars[name]?.last;
-      text = [known.hello, last && (last >= 4 ? known.warm : known.cold), text, !inPerson && known.bye].filter(Boolean).join(' ');
+      text = [say(known.hello, job.id), last && say(last >= 4 ? known.warm : known.cold, job.id >> 1), text, !inPerson && known.bye].filter(Boolean).join(inPerson ? ' ' : '\n');
     }
     job.text = text;
     job.messy = !goalsWithoutPc(job) && neatness(work) < 1;

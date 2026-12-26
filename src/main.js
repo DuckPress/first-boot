@@ -379,7 +379,7 @@ function renderJob() {
   const list = R.checklist(j); const flip = j.type === 'flip';
   $('job').innerHTML = `${state.jobs.length > 1 ? `<div class="chips">${state.jobs.map((x) => `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === j}">${x.type === 'flip' ? x.subject : x.name}</button>`).join('')}</div>` : ''}
     <details ${ui.jobShut ? '' : 'open'}><summary><small>Repair ticket ${j.id}</small>${j.subject}</summary>
-    <p class="soft">${flip ? '' : `From ${j.name}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p>${j.text}</p>
+    <p class="soft">${flip ? '' : `From ${j.name}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p class="letter">${j.text}</p>
     ${j.goals.style ? styleHtml(j) : ''}<ul class="check">${list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? TICK : ''}</i>${c.text}<span class="sr">${c.ok ? ' (done)' : ' (not done)'}</span></li>`).join('')}</ul>
     <div class="row"><button class="main" data-act="finish" data-key="finish" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>${flip ? 'Sell it' : j.inPerson ? 'It is ready' : j.contract ? 'Ship it' : 'Send it back'}</button><button data-act="giveup" data-key="giveup">${flip ? 'Break for parts' : j.contract ? 'Put it aside' : 'Give up'}</button>${flip && R.canDisplay(state) ? `<button data-act="show" data-key="show" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>Put it in the window</button>` : ''}</div></details>`;
 }

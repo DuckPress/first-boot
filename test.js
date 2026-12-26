@@ -12,6 +12,7 @@ import * as B from './src/bending.js';
 import * as KB from './src/keyboards.js';
 import { THEMES, styleScore, lighting } from './src/style.js';
 import { RANKS, GOALS, FINALE } from './src/goals.js';
+import { REGULARS, LETTERS, EMAILS } from './src/people.js';
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
 const rng = seeded(7);
@@ -34,7 +35,7 @@ for (const [l, xp] of R.LEVELS.entries()) {
       const start = R.boot(job.pc);
       if (job.type === 'diagnose') lights.add(start.light);
       if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge', 'broadcast'].includes(job.type), job.type);
-      assert(!/[{}]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
+      assert(!/[{}<>"`]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
       if (start.ok) R.pressPower(job.pc);
       assert(R.checklist(job).some((c) => c.must && !c.ok), `${job.type} arrives already finished`);
       job.pc.verified = false;
@@ -503,9 +504,26 @@ for (const late of [false, true]) {
 {
   const state = stateAt(R.LEVELS[4], { callers: [] });
   const from = (name) => { for (let i = 0; i < 3000; i++) { const j = R.makeJob(state, 'virus', rng); if (j.name === name) return j; } return null; };
-  state.regulars['Mrs Okafor'] = { last: 5, bad: 0 }; assert(from('Mrs Okafor').text.includes('choir'));
-  state.regulars['Mrs Okafor'] = { last: 2, bad: 1 }; assert(from('Mrs Okafor').text.includes('nephew'));
+  const says = (text, how) => REGULARS['Mrs Okafor'][how].some((line) => text.includes(line));
+  state.regulars['Mrs Okafor'] = { last: 5, bad: 0 }; assert(says(from('Mrs Okafor').text, 'warm'));
+  state.regulars['Mrs Okafor'] = { last: 2, bad: 1 }; assert(says(from('Mrs Okafor').text, 'cold'));
   state.regulars['Mrs Okafor'] = { last: 1, bad: 2 }; assert.equal(from('Mrs Okafor'), null);
+}
+
+// Regulars write their own letters about everything they come in for, and none of those letters lies unused.
+{
+  const state = stateAt(TOP, {}); const has = (job, [, text]) => text.split(/\{\w+\}/).every((bit) => job.text.includes(bit));
+  for (const [name, { likes }] of Object.entries(REGULARS)) {
+    const unused = new Set(Object.values(LETTERS[name]).flat());
+    for (const type of likes) for (let i = 0; i < 40 || (i < 1500 && type === likes.at(-1) && unused.size); i++) {
+      const job = R.makeJob(state, i < 40 ? type : likes[i % likes.length], rng, true, false, name); if (!likes.includes(job.type)) continue;
+      const own = Object.values(LETTERS[name]).flat().filter((l) => has(job, l)); assert.equal(own.length, 1, `${name} has no letter of their own about ${job.type}: ${job.text}`);
+      assert((!job.rush || job.text.includes(REGULARS[name].rush.split('{by}')[0])) && !/[{}<>&"`]|undefined/.test(job.text), job.text); unused.delete(own[0]);
+    }
+    assert.equal(unused.size, 0, `${name} never sends ${[...unused].map(([s]) => s)}`);
+    for (const key of Object.keys(LETTERS[name])) assert(EMAILS[key], `no such letter: ${key}`);
+  }
+  for (const type of SCHOOL.types) assert(LETTERS[SCHOOL.name][type], `the school has no letter about ${type}`);
 }
 
 // Old saves carry over.

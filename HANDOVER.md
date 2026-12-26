@@ -4,15 +4,15 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 
 ## Where to begin
 
-- **State:** everything described here is built, passes its tests, and is published. The branch `expansion-cards` was merged into `main` on 26 December 2026, with the rest of the fixes to the models.
-- **Published:** `main` and `expansion-cards` are the same. Work in progress can go on a new branch.
-- **Next:** nothing is agreed. All fixes to the models are done, but for 36, which the user does not want, and the height of the small towers in 38, see below.
+- **State:** everything described here is built, passes its tests, and is published. On 26 December 2026 the branch `expansion-cards` went to `main` as `503e4ec`, and the game file on the public page was the same as ours, byte for byte. `git log origin/main..HEAD` shows what has been committed since. Start new work on a new branch.
+- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters`. See "Making it sound less like a machine".
+- **Next:** nothing else is agreed. The user was advised to play first, starting with a water loop job (`plumb`), because it is the newest and most complicated part. Expect a list of notes: see "What the user wants". Of the fixes to the models only 36, which the user does not want, and the height of the small towers in 38 are left.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
 
 ## The last job: fixes to the 3D models
 
-Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26 December 2026, and then 13 (the power supply) and 15 (the back of the case), which brought 26 (slot covers in line with the cards) along, and then all the others. Left out: 36, by the user's own choice, and part of 38. The mATX cases are 37 mm shorter and the slim ones 7 mm, but the small towers stay tall, because their power supply sits under the board: that takes a new layout. The pictures and measurements in the research notes show the models from before.
+Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26 December 2026, and then 13 (the power supply) and 15 (the back of the case), which brought 26 (slot covers in line with the cards) along, and then all the others. Left out: 36, by the user's own choice, and part of 38. The mATX cases are 37 mm shorter and the slim ones 7 mm, but the small towers stay tall, because their power supply sits under the board: that takes a new layout. The pictures and measurements in the research notes show the models from before: `tools/sheet.html` and `tools/measure.mjs` make new ones.
 
 What the user decided: **the PC on the main bench stays larger than life**, a little over twice its size in the room, and so do the tools on the wall. All other PCs in the room are at `SMALL` (0.5) in `scene.js`.
 
@@ -32,6 +32,21 @@ What to know before changing these models again:
 - The top of the counter is at `FLOOR + 4.335`. `COUNTER_PC` and `HOLD` in `visitor.js` hang from it
 - Keys have `h` (rows tall) and `row` (counted from the space bar up). Keys in the game are 18 mm apart, so a cap is 17 mm wide and the gap 1 mm
 - Speed did not change: 5.4 ms for a picture of the room and 6.4 ms at the bench, before and after the first twelve, on this PC in the browser pane. All the later ones together added about 0.2 ms
+
+## Making it sound less like a machine
+
+The user asked on 26 December 2026 what would make the game less "AI like". The answer they were given, in this order: the customers' voices, the title and menus, traces of the old owner in the shop, stories for the regulars, and recorded sound. They said to start with the regulars, and then to rewrite the other mails. Both are built. Nothing else on that list is agreed.
+
+- `LETTERS` in `people.js` holds what each regular writes, under the same names as `EMAILS`. `makeJob()` takes a letter from there first. A test fails when a regular has no letter for a job in their `likes`, or when a letter can never come up, so a new `likes` needs new letters
+- `hello`, `warm`, `cold`, `joy`, `fine` (four stars) and `cross` are lists. `rush` is only for regulars whose jobs can be urgent
+- `EMAILS` holds the 143 letters of everybody else, each by a different person: no two should share a habit. Before, all 130 were short and without contractions, and many ended on a joke. `RUSH`, `REACTIONS` and `THANKS` were rewritten with them
+- The PCs of the school are numbered (`Hillside School 3`), so `makeJob()` drops the number to find their letters in `LETTERS`
+- Never write "a {name}" for a processor, cooler or board: Ember, Archway and Anvil need "an"
+- The same letter has to work in an email and spoken at the counter, so it cannot mention writing or attachments. An emailed one has its greeting and sign-off on lines of their own (`.letter` in `index.html`)
+- No `<`, `>`, `"` or backtick in any letter (a test checks): `fromFile()` refuses shop files that contain them
+- Voices: Mrs Okafor rambles about church. Big Dave has a stuck caps lock and no apostrophes, a friend Kev and a partner Shaz. Lindqvist uses no contractions and studies moss. Pixelpanda has no capitals. Mr Tan is as short as he can be. Aunt Marisol talks about family, above all Lucía, who is seven. Vesper notes down times and is matter-of-fact about it. Coach Bruno talks football and has a daughter
+- In simulated games regulars bring about 1 in 6 jobs, and 0 to 4 of their letters come twice
+- Not touched: sticky notes, the notebook, spam, project offers, R., the newspaper and the reviews of parts. They still have the old short, dry voice
 
 ## What this is
 
@@ -78,6 +93,15 @@ Tools for looking and for shaking the game, all run from this folder:
 | `npx esbuild tools/sheet.js --bundle --format=esm --outfile=tmp-sheet.js` | Builds `tools/sheet.html`, which draws labelled sheets of the models: open it with `?gpu`, `?fans` and so on, or `?ids=tower,gale&from=0,0,1` |
 
 Run both shakers after a change to `rules.js`, `jobs.js`, `loop.js` or `main.js`.
+
+**To look at the game from any angle,** copy `src`, `index.html` and `desktop.css` to a scratch folder, and in that copy put `dbg: (window.dbg = { scene, camera, renderer, room, THREE, pcView }),` first in what `createScene()` returns. Bundle it there, serve it on a port of its own, and draw `dbg.scene` with a camera of your own. The same trick times the drawing: draw 40 pictures, then read one pixel, so that the graphics card has to finish. Do it for the old and the new version, with nothing else running.
+
+**To publish,** only when the user asks. Every step was needed at least once:
+1. Commit, `git fetch origin main`, and look at `git diff origin/main HEAD` for anything private. The repository is public, and so are the notes in it
+2. Merge `origin/main` into the branch, build, and run all the tests on the result, with `npm run pacing` and both shakers beside them
+3. Check that shops from the published version still open: take `src` out of `origin/main` with `git archive`, make shops with its `rules.js`, and give them to the new `upgradeSave()`. No test does this by itself
+4. Start the build once in high quality and once in compatibility mode
+5. `git push origin <branch>:main`, without force. The page follows in about half a minute: compare its `game.js` with ours
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1` (one may already be running).
 
@@ -190,7 +214,7 @@ Browser testing tips:
 
 ## Traps that have already caught me
 
-- **A `//` comment swallowing code** when lines are joined by a script. It broke the game twice. Rebuild and look at the game after scripted edits.
+- **A `//` comment swallowing code** when lines are joined by a script. It broke the game twice and a test once. Inside a line use `/* */`. Rebuild and look at the game after scripted edits.
 - **Never dispose of a material when a PC is drawn again.** When the last material that uses a shader goes, three.js throws the shader away, and the next click waits about a quarter of a second for a new one. This was the lag at every action.
 - **Two faces at the same height flicker.** The vents were level with the lid.
 - **The browser pane sometimes pauses for exactly one second.** That is not the game. Time the work on the page's own thread instead.
@@ -198,7 +222,7 @@ Browser testing tips:
 - **Graphics drivers often run both sides of a short `if`.** In shaders, skip work with loops of varying length instead.
 - **Shadow map size matters more than sample count.** Going from 4096 to 2048 took full HD from 45 to 61 frames a second.
 - **`REACH` in `effects.js` must cover both shops**, or sunlight leaks on to walls.
-- **Tests use seeded dice.** Adding a random call shifts every later result, so an unrelated test may fail. Check whether the test or the game is wrong before changing either.
+- **Tests use seeded dice.** Adding a random call shifts every later result, so an unrelated test may fail. Check whether the test or the game is wrong before changing either. It can also fail only now and then: run that part 18 times, and count how often the thing really happens, in the old version too. That is how a test that wanted all ten causes of a `complaint` in 150 draws was found to be at fault, and not the game.
 - **Long shell commands with inline code** can be blocked by the safety check. Write a script file and run that.
 - **Small cases need testing by shape.** Run `node test-view.js sizes` after touching any part's size, a case or `layout.js`.
 - **`makeJob()` may return another type** when nothing suits. A test that needs one type must ask again until it gets it.
@@ -266,9 +290,9 @@ All of this is built and passes its tests: 238 parts in three sizes and four soc
 
 **Last on that day:** the comparison of all 238 models with real hardware, and then the fixes from it.
 
-The details of 4 to 7 in the first list were Claude's own choice: the user said to finish everything. As far as we know they have played nothing that was built after `e93325c`. The names Observatory and Firefly are real products, so do not use them.
+The details of 4 to 7 in the first list were Claude's own choice: the user said to finish everything. As far as we know they have played nothing that was built after `e93325c`, but all of it is public now, so other players can reach it. The names Observatory and Firefly are real products, so do not use them.
 
-**Pacing, from simulated players:** the ending comes after about 2.8 hours for a quick player, 5.0 for an average one and 8.2 for a new one. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
+**Pacing, from simulated players:** the ending comes after about 2.9 hours for a quick player, 4.9 for an average one and 8.0 for a new one, measured on the published version. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
 
 **Never checked:**
 - Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts
@@ -276,7 +300,9 @@ The details of 4 to 7 in the first list were Claude's own choice: the user said 
 - A real person playing from day 1 to the ending. This is the biggest gap. The user has played the early days twice, but as far as we know not the later jobs, prices or minigames
 - Smoothness on the user's own screen since the last fixes, and opening a box by holding the mouse button. The second passes an automated test
 - Whether the sounds and music are pleasant, the keyboards above all. They were only measured
-- Safari, very old graphics cards, a real phone. Firefox 162 was tested on 26 December on this PC's Intel graphics: 15 of 15 steps, 60 pictures a second in normal quality. Mouse capture there was not
+- Safari, very old graphics cards, a real phone. Firefox 162 was tested on 26 December on this PC's Intel graphics: 15 of 15 steps, 60 pictures a second in normal quality. That was before the new models. Mouse capture there was not
+- The new models on a slow graphics chip or in Firefox. In compatibility mode only the title screen was looked at
+- The front fans while they turn, now that they blow in, and the edges of the glowing names on cards from close up in normal quality
 - Opening `index.html` by double-clicking it
 - A real download of a photo or a shop file
 - In a browser: the heatwave, storm, sale and school days, and the "cores" and "make it smaller" jobs. Their rules are tested
@@ -310,7 +336,7 @@ For another kind of part, start in `SLOTS` (`rules.js`) and `layout.js`, then `m
 
 ## Ideas not started
 
-1. Small stories for the eight regulars, told over several visits
+1. Small stories for the eight regulars, told over several visits. They have voices of their own now, but nothing happens to them yet
 2. Comfort settings: larger text, changeable keys, help for colour-blind players on light jobs
 3. More detailed people and furniture
 4. An itch.io page. The user would have to create the account
