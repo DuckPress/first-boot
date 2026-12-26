@@ -80,6 +80,10 @@ function open() {
   g.choose(R.newFree()); await pause(5); await g.answer('yes'); assert.equal(saved().cash, 777, 'a free build replaced the shop'); assert(JSON.parse(disk.get('pc-workshop-free')).free);
   const h = open(); h.choose(other); await pause(5); await h.answer('yes'); assert.equal(saved().cash, 42);
 }
+{ // R. orders a PC that does not exist yet, so he brings none. The shop goes on, his order can be taken, and a save made while he waits still opens.
+  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), rep: 1000, jobs: [], inbox: [] }; R.endDay(s); assert.equal(s.callers[0].job.finale, 1); s.time = s.callers[0].at; s.event = null; const { id } = s.callers[0].job; disk.set('pc-workshop', JSON.stringify(s));
+  let g = open(); let seen = null; g.scene.setGuest = (who) => { seen = who; }; g.press('go-on'); g.frame(2); assert.deepEqual([seen?.name, seen?.box], ['R.', undefined]); g = open(); g.press('go-on'); g.go('counter'); await g.answer('yes'); assert(saved().jobs.some((j) => j.id === id), 'his order cannot be taken');
+}
 { // At the counter: one visitor hands over a PC, and another collects theirs and pays.
   const s = { ...R.newGame(), callers: [], inbox: [] }; const job = R.makeJob(s, 'dust', Math.random, false, true); s.callers = [{ at: R.OPEN, came: false, job }]; disk.set('pc-workshop', JSON.stringify(s));
   let g = open(); g.press('go-on'); g.go('counter'); await g.answer('yes'); assert.deepEqual([saved().jobs[0].id, saved().callers.length], [job.id, 0]);
