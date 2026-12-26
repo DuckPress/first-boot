@@ -26,7 +26,15 @@ export const FITTINGS = {
 
   dock:     { kind: 'extra', name: 'Bench dock', text: 'A small box on the bench with one plug on it. Power, screen, keyboard and mouse go in together.', price: 250, level: 3, appeal: 0 },
   bench2:   { kind: 'extra', name: 'Second bench', text: 'Room for one more PC, by the back wall.', price: 1200, level: 3, appeal: 0 },
-  window:   { kind: 'extra', name: 'Display window', text: 'Show off two PCs of your own. The better they look, the more people notice.', price: 1800, level: 4, appeal: 1 },
+  front:    { kind: 'extra', name: 'Clean shop front', text: 'Down with the boards and the old newspaper. Clean glass from floor to ceiling, a long shelf behind it with six places for whatever you like, and a sign with your own name.', price: 300, level: 2, appeal: 1 },
+  window:   { kind: 'extra', name: 'Display window', text: 'Lamps over the window and in the sign, and two stands for PCs of your own. The better they look, the more people notice.', price: 1800, level: 4, appeal: 1, needs: 'front' },
+  // Small things for the shelf in the window. One of each is plenty.
+  fern:     { kind: 'decor', name: 'Potted fern', text: 'Forgives almost anything.', price: 25, level: 1, appeal: 0, needs: 'front' },
+  robot:    { kind: 'decor', name: 'Tin robot', text: 'Wound up once, in 1961. Still leaning forward.', price: 45, level: 1, appeal: 0, needs: 'front' },
+  kettle:   { kind: 'decor', name: 'Neon kettle', text: 'It glows. It makes no tea.', price: 90, level: 1, appeal: 0, needs: 'front' },
+  beige:    { kind: 'decor', name: 'Old home computer', text: 'Eight colours, one of them brown.', price: 60, level: 1, appeal: 0, needs: 'front' },
+  film:     { kind: 'decor', name: 'Film poster', text: 'Attack of the Cable Snakes, in a frame.', price: 20, level: 1, appeal: 0, needs: 'front' },
+  lantern:  { kind: 'decor', name: 'Paper lantern', text: 'Warm light, and a very long flex.', price: 30, level: 1, appeal: 0, needs: 'front' },
   // Gear brings in jobs that nobody hands to a shop without it: see `gear` in rules.js.
   solder:   { kind: 'gear', name: 'Soldering station', text: 'Some parts can be saved, not replaced. People with a burnt part they cannot let go of will find you.', price: 900, level: 4, appeal: 0 },
   rig:      { kind: 'gear', name: 'Rescue rig', text: 'It reads drives that nothing else can read, one at a time, and it will not be hurried. People will bring you the ones with their whole life on them.', price: 1500, level: 5, appeal: 0 },

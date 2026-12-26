@@ -50,9 +50,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   room.bench2.add(second);
   const SMALL = 0.5; const FEET = 2.87 * SMALL; // PCs around the room are half the size of the one on the bench, and this is how far their feet are below the middle
   // The player's own PCs, running in the window.
-  const windows = [...[-2.4, 2.4].map((z) => [room.plinth, 0, z, Math.PI / 2 - Math.sign(z) * 0.3]), ...room.stands.map((x) => [room.annex, x, 23, Math.PI - (x + 6) * 0.045])].map(([home, x, z, turn], i) => {
+  const windows = [...[-2.25, 2.25].map((z) => [room.plinth, 0, z, Math.PI / 2 - Math.sign(z) * 0.2, 1.56]), ...room.stands.map((x) => [room.annex, x, 23, Math.PI - (x + 6) * 0.045, 3.16])].map(([home, x, z, turn, high], i) => {
     const v = createPcView(home, { still, desk: false, whole: true });
-    v.group.position.set(x, FLOOR + 3.16 + FEET, z); v.group.rotation.y = turn; v.group.scale.setScalar(SMALL); v.group.userData.go = `show:${i}`;
+    v.group.position.set(x, FLOOR + high + FEET, z); v.group.rotation.y = turn; v.group.scale.setScalar(SMALL); v.group.userData.go = `show:${i}`;
     return { v, pc: null };
   });
 
@@ -177,8 +177,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const player = { x: 0, z: 11, yaw: 0, pitch: -0.16 };
   // Where you end up standing when you step away from the bench or the desk.
   const STAND = { bench: { x: 0, z: 7.4, yaw: 0, pitch: -0.26 }, desk: { x: -8.4, z: 4.9, yaw: 0.45, pitch: -0.22 } };
-  const SOLID = [[-4.8, 4.8, -3.7, 2.6], [-14.6, -7.6, -3.6, 2.4], [7.6, 14.6, -5, 0.2], [8, 10, 9.1, 14.1]]; // bench, desk, shelf, counter
-  const PARCELS = [-13.3, -11.1, 7.2, 11.4]; const BENCH2 = [-4.4, 2, 11.2, 14.6]; const PLINTH = [-17, -13.6, 1.1, 10.9];
+  const SOLID = [[-4.8, 4.8, -3.7, 2.6], [-14.6, -7.6, -3.6, 2.4], [6.4, 12.8, -5, -2.1], [8, 10, 9.1, 14.1]]; // bench, desk, shelf, counter
+  const PARCELS = [-13.3, -11.1, 7.2, 11.4]; const BENCH2 = [-4.4, 2, 11.2, 14.6]; const DISPLAY = [14.9, 17, -5, 4.8]; const STANDS = [13.7, 17, -5, 4.8];
   const BACK = [[8.3, 14.9, 21.9, 25]]; const WET = [13.8, 17, 16.4, 22.4]; const PILLARS = [[-3.9, -2.9, 14.6, 15.7], [4.9, 5.9, 14.6, 15.7]];
   const BODY = 1.1;
   const REACH = 11;
@@ -189,12 +189,13 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let walking = 0;
   // The workshop, and through the archway to the shop next door.
   const within = (x, z, x0, x1, z0, z1) => x > x0 && x < x1 && z > z0 && z < z1;
-  const inside = (x, z) => within(x, z, -15.8, 15.6, -3.6, 13.6)
+  const outdoors = () => player.x > 17.2; // the doorway, and the pavement in front of the shop and its neighbours
+  const inside = (x, z) => within(x, z, -15.8, 15.6, -3.6, 13.6) || within(x, z, 15, 19.4, 6.3, 8.7) || within(x, z, 18.7, 27.4, -8, 18)
     || (room.annex.visible && (within(x, z, -10.1, -6.9, 13, 17.5) || within(x, z, -13.9, 1.9, 16.5, 20.4)))
     || (room.store.visible && (within(x, z, 4.1, 6.3, 13, 17.5) || within(x, z, 4.4, 15.9, 16.5, 23.8)))
     || (room.whole && (within(x, z, -10.1, 12.1, 13, 17.5) || within(x, z, 1.5, 5, 16.5, 20.4)));
   const blocked = (x, z) => !inside(x, z)
-    || [...SOLID, ...(parcelsOut ? [PARCELS] : []), ...(room.bench2.visible ? [BENCH2] : []), ...(room.plinth.visible ? [PLINTH] : []), ...(room.store.visible ? BACK : []), ...(room.wet && room.store.visible ? [WET] : []), ...(room.whole ? PILLARS : [])].some(([x0, x1, z0, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);
+    || [...SOLID, ...(parcelsOut ? [PARCELS] : []), ...(room.bench2.visible ? [BENCH2] : []), ...(room.front.solid ? [room.plinth.visible ? STANDS : DISPLAY] : []), ...(room.store.visible ? BACK : []), ...(room.wet && room.store.visible ? [WET] : []), ...(room.whole ? PILLARS : [])].some(([x0, x1, z0, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);
   const facing = () => new THREE.Vector3(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
   const eye = () => new THREE.Vector3(player.x, EYE + (still ? 0 : Math.abs(Math.sin(stride)) * 0.14 * walking), player.z);
   function turn(dx, dy) {
@@ -220,7 +221,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     walking += (Math.min(moved, 1) - walking) * Math.min(dt * 10, 1);
     const foot = Math.floor(stride / Math.PI);
     stride += dt * pace * walking;
-    if (Math.floor(stride / Math.PI) !== foot) onSound('step');
+    if (Math.floor(stride / Math.PI) !== foot) onSound(outdoors() ? 'pavement' : 'step');
   }
 
   // ---------- Camera ----------
@@ -456,7 +457,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       }
     }
     visitors.update(dt, camera.position);
-    if (room.swing(doorOpen, dt)) stale = Math.max(stale, 1);
+    if (room.swing(doorOpen || (view === 'room' && Math.hypot(player.x - 17, player.z - 7.5) < 3.4), dt)) stale = Math.max(stale, 1);
     if (visitors.ready() !== wasReady) { wasReady = visitors.ready(); if (view === 'room') onLook(looking); }
     pcView.shine(now); if (view !== 'desk') pcView.flow(still ? 0 : now);
     second.visible = view !== 'bench'; // the bench camera can swing back this far
@@ -489,6 +490,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     setRank(n) { room.setRank(n); },
     // Moves to another side of the work at the bench. Whoever turned the camera by hand keeps it until then.
     stand(where) { if (where === stance) return; stance = where; if (view === 'bench') { view = ''; setView('bench'); } },
+    setFront(what) { if (room.front.set(what)) stale = 2; }, get outdoors() { return view === 'room' && outdoors(); },
     setBenchtop(what) { if (room.benchtop.set(what)) stale = 2; },
     setDeskKeys(kb) { room.setDeskKeys(kb); },
     dress(fit) { lastFit = fit; if (room.dress(fit)) stale = 2; },
@@ -508,7 +510,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     // The room as it would look with these fittings.
     photoRoom(fit, w, h, nextDoor) {
       drawn = 0; const now = lastFit; room.dress(fit);
-      const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); const from = { annex: [[-8.9, 2.6, 11.4], [-6.2, -0.9, 23]], backroom: [[5, 2.8, 12.6], [11.5, -2.2, 23.5]], wetbench: [[7.2, 2.4, 17.2], [15.2, -2.6, 19.8]], bigfloor: [[14.6, 5.4, -1.5], [-4.5, -2.6, 21]] }[nextDoor]; if (from) { cam.position.set(...from[0]); cam.lookAt(...from[1]); } else { cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5); }
+      const cam = new THREE.PerspectiveCamera(58, w / h, 0.1, 160); const from = { annex: [[-8.9, 2.6, 11.4], [-6.2, -0.9, 23]], backroom: [[5, 2.8, 12.6], [11.5, -2.2, 23.5]], wetbench: [[7.2, 2.4, 17.2], [15.2, -2.6, 19.8]], bigfloor: [[14.6, 5.4, -1.5], [-4.5, -2.6, 21]], front: [[36, 0.4, -4], [16.5, 1.7, 2.6]] }[nextDoor]; if (from) { cam.position.set(...from[0]); cam.lookAt(...from[1]); } else { cam.position.set(12.6, 3.4, 10.6); cam.lookAt(-5, -1.4, 1.5); }
       const hidden = visitors.group.visible; visitors.group.visible = false;
       const picture = studio.snap(scene, cam, w, h);
       visitors.group.visible = hidden; if (now) room.dress(now);

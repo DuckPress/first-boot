@@ -75,8 +75,24 @@ function car(solid, glow, rnd, x, z, way) {
   solid.block(8.6, 0.04, 21, 0x3c4043, x, 0.04 - LOW, z);
 }
 
-// One side: x runs from the wall of the shop to the far houses.
-function side(seed, gap) {
+// The houses on our own side, which only somebody on the pavement sees. They are thin, because the rooms of the shop are right behind them, and
+// there is none where the shop has its own front: only the storeys above it.
+const OURS = [-5.9, 15.8]; const SHOP_HIGH = 15.95;
+function row(solid, glow, signs, rnd) {
+  const pick = (list) => list[Math.floor(rnd() * list.length)]; const plain = saving.on; const cream = 0xe6e0d2;
+  const upstairs = (z, wide, from, to) => { const across = Math.max(2, Math.round(wide / 7.5)); for (let y = from; y < to - 6; y += STOREY) for (let k = 0; k < across; k++) { const wz = z + wide * ((k + 0.5) / across - 0.5); solid.block(0.3, 7.2, 4.4, 0xe9e4d8, 0.7, y, wz); solid.block(0.3, 6.4, 3.7, 0x566c74, 0.8, y, wz); solid.block(0.9, 0.4, 5, cream, 0.95, y - 3.8, wz); if (!plain) { solid.block(0.2, 6.4, 0.2, 0xe9e4d8, 0.95, y, wz); solid.block(0.2, 0.2, 3.7, 0xe9e4d8, 0.95, y + 0.8, wz); } if (rnd() < 0.55) glow.block(0.1, 6, 3.3, pick([0xc4823c, 0xd8a868, 0xa8703a]), 0.98, y, wz, { lit: true }); } };
+  { const [z0, z1] = OURS; const z = (z0 + z1) / 2; const wide = z1 - z0; solid.block(0.6, 27, wide, 0xb9694c, 0.3, SHOP_HIGH + 13.5, z); solid.block(1.4, 1.1, wide + 0.6, cream, 0.7, SHOP_HIGH + 27, z); solid.block(1, 0.5, wide, cream, 0.5, SHOP_HIGH + 0.25, z); upstairs(z, wide, SHOP_HIGH + 6.6, SHOP_HIGH + 27); }
+  for (const way of [-1, 1]) for (let z = way < 0 ? OURS[0] : OURS[1], n = 0; Math.abs(z) < 70; n++) {
+    const wide = 18 + Math.floor(rnd() * 4) * 3; const mid = z + (way * wide) / 2; const high = (2 + Math.floor(rnd() * 3)) * STOREY + 2; const wall = pick(WALLS); const paint = pick(PAINT); const door = mid - way * (wide / 2 - 4); const glassW = wide - 10; const glass = mid + way * 2.6;
+    solid.block(0.6, high, wide - 0.2, wall, 0.3, high / 2, mid); solid.block(1.4, 1.1, wide, cream, 0.7, high, mid); solid.block(0.3, STOREY - 1.2, wide - 1.6, paint, 0.7, (STOREY - 1.2) / 2, mid); solid.block(0.3, 6.6, glassW, 0x50666c, 0.85, 5, glass); solid.block(0.6, 0.35, glassW + 0.6, cream, 0.95, 1.6, glass); solid.block(0.3, 8.4, 4, 0x3a2f2a, 0.85, 4.2, door); solid.block(0.2, 4.2, 2.7, 0x5d757b, 1, 5.6, door);
+    glow.block(0.1, 6.2, glassW - 0.4, 0xc98a4a, 1.02, 5, glass, { lit: true }); const sign = (n * 3 + (way > 0 ? 1 : 5)) % SIGNS.length; const name = new THREE.PlaneGeometry(Math.min(glassW, 12), 1.6); name.rotateY(Math.PI / 2); name.translate(0.9, 10.2, mid); const { uv } = name.attributes; for (let i = 0; i < 4; i++) uv.setY(i, 1 - (sign + 1 - uv.getY(i)) / SIGNS.length); signs.push(name);
+    if (!plain) { const second = 0xf0eadb; const stripes = Math.round(glassW / 1.5); for (let k = 0; k < stripes; k++) { const b = new THREE.BoxGeometry(2.6, 0.14, glassW / stripes); b.rotateZ(-0.42); solid.add(b, k % 2 ? second : paint, { x: 2, y: 8.8, z: glass + glassW * ((k + 0.5) / stripes - 0.5) }); } }
+    upstairs(mid, wide, STOREY + 6, high); z += way * wide;
+  }
+}
+
+// One side: x runs from the wall of the shop to the far houses. `ours` is the side with the door.
+function side(seed, gap, ours) {
   const rnd = dice(seed); const solid = collect(); const glow = collect(); const signs = []; const plain = saving.on;
   solid.block(KERB, 1, LONG * 2, 0xa9a59b, KERB / 2, -0.5, 0); solid.block(ROAD - KERB, 1, LONG * 2, 0x565b5e, (KERB + ROAD) / 2, -0.5 - LOW, 0); solid.block(FRONT - ROAD + 1, 1, LONG * 2, 0xa9a59b, (ROAD + FRONT + 1) / 2, -0.5, 0);
   for (const x of [KERB - 0.35, ROAD + 0.35]) solid.block(0.7, 0.62, LONG * 2, 0xc9c5ba, x, -0.27, 0);
@@ -87,6 +103,7 @@ function side(seed, gap) {
   for (const z of [-LONG - 6, LONG + 14]) solid.block(FRONT + 24, 34, 12, 0x9aa3a0, FRONT / 2 + 6, 17, z); // a house closes each end
   for (let z = -LONG + 12, k = 0; z < LONG; z += 23, k++) { if (Math.abs(z - gap) > 9) lamp(solid, glow, k % 2 ? KERB - 1.6 : ROAD + 1.6, z, k % 2 ? 1 : -1); tree(solid, rnd, ROAD + 4.2, z + 11); }
   for (let z = -LONG + 16; z < LONG - 12; z += 25) { if (rnd() < 0.72 && Math.abs(z - gap) > 17) car(solid, glow, rnd, ROAD - 4.6, z, 1); if (rnd() < 0.55 && Math.abs(z - gap) > 24) car(solid, glow, rnd, KERB + 4.6, z + 9, -1); }
+  if (ours) row(solid, glow, signs, rnd);
   // A bench, a bin and a letterbox over the way, where they can be seen from the counter.
   const bx = FRONT - 3.4; const bz = gap + 9; for (const [y, d] of [[2.1, 0], [3.3, 0.9], [4, 1]]) solid.block(d ? 0.25 : 2, d ? 0.6 : 0.25, 8, 0x8a5f3d, bx + d, y, bz); for (const s of [-3.2, 3.2]) solid.block(1.8, 2.1, 0.3, 0x2d3538, bx, 1.05, bz + s);
   solid.add(new THREE.CylinderGeometry(0.95, 0.8, 3.6, 12), 0x3f5a4c, { x: bx, y: 1.8, z: bz + 7 }); solid.add(new THREE.CylinderGeometry(1.15, 1.15, 5.6, 14), 0xb8322c, { x: ROAD + 2.2, y: 2.8, z: gap - 12 }); solid.add(new THREE.SphereGeometry(1.25, 14, 6, 0, 7, 0, 1.6), 0xb8322c, { x: ROAD + 2.2, y: 5.5, z: gap - 12 });
@@ -100,7 +117,7 @@ export function createStreet(scene, { floor, wall, window: atWindow, door: atDoo
   const day = hazy(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); const names = hazy(new THREE.MeshBasicMaterial({ map: texture('shopnames'), transparent: true, toneMapped: false }));
   const night = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...ADD_ONLY }); const group = new THREE.Group(); group.name = 'keep'; scene.add(group);
   for (const [seed, way, gap] of [['the window', -1, atWindow], ['the door', 1, atDoor]]) {
-    const { solid, glow, signs } = side(seed, gap); const g = new THREE.Group(); g.position.set(way * (wall + 0.3), floor - 0.03, 0); if (way < 0) { g.rotation.y = Math.PI; g.position.z = 2 * gap; } group.add(g);
+    const { solid, glow, signs } = side(seed, gap, way > 0); const g = new THREE.Group(); g.position.set(way * (wall + 0.3), floor - 0.03, 0); if (way < 0) { g.rotation.y = Math.PI; g.position.z = 2 * gap; } group.add(g);
     for (const [shape, material] of [[solid, day], [glow, night], [signs, names]]) { const m = new THREE.Mesh(shape, material); m.raycast = () => {}; g.add(m); }
   }
   // The sky is a dome, paler towards the ground, with a few clouds.

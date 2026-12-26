@@ -102,6 +102,7 @@ export function createSound(prefs) {
     click() { puff(1300, 24, { loud: 0.4, q: 2 }); tone(140, 50, { loud: 0.12, to: 90 }); },
     beep(step = 0) { tone(880 + step * 70, 70, { type: 'square', loud: 0.05 }); },
     step(floor) { const [low, heel] = HEELS[floor] || HEELS.boards; const k = 0.85 + Math.random() * 0.3; puff(low * k, 95, { type: 'lowpass', loud: 0.42 }); puff(heel * k, 22, { loud: 0.05, q: 1.5 }); },
+    pavement() { this.step('concrete'); },
     hammer() { for (const at of [0, 0.22, 0.44]) { puff(900, 45, { at, loud: 0.35, q: 1.5 }); tone(260, 90, { at, loud: 0.12, to: 180 }); } },
   };
 

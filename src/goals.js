@@ -24,6 +24,7 @@ export const GOALS = {
   show: { name: 'Show-off', text: 'Send back a PC with a style score of 90.', cash: 250, of: 90, now: (s) => s.tally.style },
   faults: { name: 'Seen it all', text: 'Fill the fault pages of your notebook.', cash: 300, of: Object.keys(SYMPTOMS).length, now: (s) => Object.keys(SYMPTOMS).filter((f) => s.notes.includes(`fault:${f}`)).length },
   loop: { name: 'Plumber', text: 'Finish a water loop job.', cash: 300, of: 1, now: (s) => s.tally.loops },
+  dressed: { name: 'Window shopping', text: 'Fill all six places on the shelf in the window.', cash: 100, of: 6, now: (s) => s.front.spots.filter(Boolean).length },
   proper: { name: 'A proper shop', text: 'Own the second bench and the display window.', cash: 300, of: 2, now: (s) => ['bench2', 'window'].filter((id) => s.fit.owned.includes(id)).length },
   fifty: { name: 'Fifty PCs', text: 'Send back fifty PCs.', cash: 500, of: 50, now: (s) => s.tally.served },
   mend: { name: 'Smell of solder', text: 'Save three burnt parts.', cash: 300, of: 3, now: (s) => s.tally.mend },

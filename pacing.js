@@ -78,7 +78,7 @@ function game(kind, seed) {
   function improve() {
     for (const id of SKILLS) if (R.skillPoints(s) > 0) R.upgrade(s, id);
     for (const id of Object.keys(TREE)) if (TREE[id].price && s.cash > TREE[id].price + who.spare) R.upgrade(s, id);
-    for (const id of ['dock', 'keymat', 'bench2', 'solder', 'window', 'backroom', 'rig', 'tuner', 'wetbench', 'cream', 'lino', 'globes', 'concrete', 'panels', 'oak', 'slate', 'annex', 'bigfloor']) if (!R.hasFitting(s, id) && s.cash > FITTINGS[id].price + who.spare * 2) { R.fitOut(s, id); R.knock(s, id); break; }
+    for (const id of ['front', 'dock', 'keymat', 'bench2', 'solder', 'window', 'backroom', 'rig', 'tuner', 'wetbench', 'cream', 'lino', 'globes', 'concrete', 'panels', 'oak', 'slate', 'annex', 'bigfloor']) if (!R.hasFitting(s, id) && s.cash > FITTINGS[id].price + who.spare * 2) { R.fitOut(s, id); R.knock(s, id); break; }
   }
   const mark = () => { R.award(s); for (let l = 1; l <= R.levelOf(s); l++) log.level[l] ??= s.day; for (let r = 0; r <= R.rankOf(s); r++) log.rank[r] ??= s.day; };
 

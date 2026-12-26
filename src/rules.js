@@ -6,6 +6,7 @@ import { HOLES, ROUTED, holesOf, routeOf, neatness, untie, runNeatly } from './c
 import { FITTINGS, LOOKS, PLACES } from './fittings.js';
 import { DAYS, SCHOOL } from './days.js';
 import { socketsOf } from './ports.js';
+import { newFront, saneFront, cleanSign, SHOWABLE } from './frontage.js';
 import { LOOP_SLOTS, RAD_AT, FINE, stops, joinsOf, looseEnds, closed, canJoin, joinAll, clash, crusty, rise, afterCard, craft, flowOf, airIn, speedOf } from './loop.js';
 import { CONTRACTS, OFFER_DAYS, CLIENT_WORDS } from './contracts.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
@@ -631,7 +632,7 @@ export const partPrice = (state, id) => Math.round(PARTS[id].price * (owns(state
 export const deliveryPrice = (state, speed) => (!owns(state, 'trade') ? DELIVERY[speed].price : speed === 'slow' ? 0 : DELIVERY[speed].price / 2);
 
 export function newGame(rng = Math.random, relaxed = false) {
-  const state = { v: 2, relaxed, day: 1, time: OPEN, cash: 300, xp: 0, ratings: [], regulars: {}, notes: [], inbox: [], jobs: [], market: [], items: [], orders: [], boxes: [], later: [], recent: [], tools: [], fit: newFit(), display: [], bench: null, nextId: 1, today: { cash: 300, done: 0 }, ...newName() };
+  const state = { v: 2, relaxed, day: 1, time: OPEN, cash: 300, xp: 0, ratings: [], regulars: {}, notes: [], inbox: [], jobs: [], market: [], items: [], orders: [], boxes: [], later: [], recent: [], tools: [], fit: newFit(), front: newFront(), display: [], bench: null, nextId: 1, today: { cash: 300, done: 0 }, ...newName() };
   firstMail(state, rng);
   planCallers(state, rng);
   return state;
@@ -656,6 +657,8 @@ function dropUnknown(state) {
   for (const x of [...state.items, ...state.boxes]) for (const tie of ['keep', 'from']) if (typeof x[tie] === 'number' && !state.jobs.some((j) => j.id === x[tie])) delete x[tie]; // its owner is long gone
   for (const j of state.jobs) nameParts(j);
   state.fit ??= newFit(); // shops saved before they could be done up
+  if (state.fit.owned.includes('window') && !state.fit.owned.includes('front')) state.fit.owned.push('front'); // the window came first once
+  state.front = saneFront(state.front);
   state.display = (state.display || []).filter(whole);
   state.fit.owned = state.fit.owned.filter((id) => FITTINGS[id]); if (state.fit.standing) { state.fit.standing = [state.fit.standing].flat().filter((id) => ROOMS.includes(id) && state.fit.owned.includes(id)); if (!state.fit.standing.length) delete state.fit.standing; }
   for (const kind of Object.keys(LOOKS)) if (FITTINGS[state.fit[kind]]?.kind !== kind) state.fit[kind] = newFit()[kind];
@@ -748,7 +751,7 @@ export function fromFile(text, rng = Math.random) {
     if (text.length > 3e6) return null;
     const { firstBoot, shop } = JSON.parse(text);
     if (firstBoot !== 1 || shop?.v !== 2 || !plain(shop)) return null;
-    const model = newGame(rng); shop.boxes ??= []; shop.later ??= []; shop.recent ??= []; // files from before parts came in boxes, mail at any time, and jobs that take turns
+    const model = newGame(rng); shop.front ??= {}; shop.boxes ??= []; shop.later ??= []; shop.recent ??= []; // files from before parts came in boxes, mail at any time, and jobs that take turns
     for (const key of Object.keys(model)) if (!['bench', 'event', 'school', 'contract'].includes(key) && kind(shop[key]) !== kind(model[key])) return null;
     const state = upgradeSave(shop, rng);
     const shaped = (list, shape) => list.every((x) => Object.entries(shape).every(([key, type]) => typeof x?.[key] === type));
@@ -1049,8 +1052,27 @@ export const showing = (pc) => { const best = Math.max(...Object.keys(THEMES).ma
 export function appeal(state) {
   const best = {};
   for (const id of state.fit.owned) { const { kind, appeal: n } = FITTINGS[id]; const key = LOOKS[kind] ? kind : id; best[key] = Math.max(best[key] || 0, n); }
-  return rankOf(state) + Object.values(best).reduce((a, b) => a + b, 0) + state.display.reduce((n, d) => n + showing(d.pc), 0);
+  return rankOf(state) + Object.values(best).reduce((a, b) => a + b, 0) + state.display.reduce((n, d) => n + showing(d.pc), 0) + charm(state);
 }
+// ---------- The shelf in the window ----------
+// A handful of small things makes people stop, and more than six fit nowhere.
+export const charm = (state) => (hasFitting(state, 'front') ? Math.floor(state.front.spots.filter(Boolean).length / 3) : 0);
+// What could go there: things of your own from the stock, one of each kind, and whatever you bought for it. In free build every part there is.
+export function forSpot(state) {
+  const out = new Map(); const items = state.free ? Object.keys(PARTS).filter((id) => !PARTS[id].made).map((id) => ({ id, used: false, broken: false })) : state.items;
+  for (const item of items) if (SHOWABLE.includes(PARTS[item.id].type) && !ownerOf(item) && !item.until && (!out.has(item.id) || item.kb)) out.set(item.kb ? `${item.id} ${out.size}` : item.id, { item });
+  return [...Object.keys(FITTINGS).filter((id) => FITTINGS[id].kind === 'decor' && hasFitting(state, id) && !state.front.spots.some((s) => s?.decor === id)).map((decor) => ({ decor })), ...out.values()];
+}
+// Puts something in a place, or takes away what is there. Parts come out of your stock, and go back to it.
+export function setSpot(state, i, what = null) {
+  if (!hasFitting(state, 'front') || !(i in state.front.spots)) return false;
+  if (what && !(what.decor ? forSpot(state).some((x) => x.decor === what.decor) : state.free || (state.items.includes(what.item) && !ownerOf(what.item)))) return false;
+  const old = state.front.spots[i]; if (old?.item && !state.free) state.items.push(old.item);
+  if (what?.item && !state.free) state.items.splice(state.items.indexOf(what.item), 1);
+  state.front.spots[i] = what && (what.decor ? { decor: what.decor } : { item: what.item }); return true;
+}
+export function setSign(state, sign) { state.front.sign = saneFront({ sign: { ...state.front.sign, ...sign, name: cleanSign(sign.name ?? state.front.sign.name) } }).sign; }
+export const shopName = (state) => (hasFitting(state, 'front') ? state.front.sign.name : ''); // until then R.'s old sign hangs there
 export const appealPay = (state) => Math.round(appeal(state) * APPEAL_PAY * 100);
 // Money customers have already paid for parts. Spending it on something big would leave no way to finish their PCs.
 const promised = (state) => state.jobs.reduce((sum, j) => sum + j.deposit, 0);

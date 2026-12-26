@@ -5,8 +5,8 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 ## Where to begin
 
 - **State:** everything described here is built, passes its tests, and is published. On 26 December 2026 the branch `expansion-cards` went to `main` as `503e4ec`, and the game file on the public page was the same as ours, byte for byte. `git log origin/main..HEAD` shows what has been committed since. Start new work on a new branch.
-- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters` (see "Making it sound less like a machine"), and on top of that stage 1 of the bench and the shop front, on `bench-stage`.
-- **Next:** nothing else is agreed. The user was advised to play first, starting with a water loop job (`plumb`), because it is the newest and most complicated part. Expect a list of notes: see "What the user wants". Of the fixes to the models only 36, which the user does not want, and the height of the small towers in 38 are left.
+- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters` (see "Making it sound less like a machine"), and on top of that stage 1 of the bench and the shop front, on `bench-stage`, and stage 2 on `shop-front`. Each branch holds the ones before it.
+- **Next:** the user plays the bench and the shop front, which they have not done yet, and sends notes. Nothing else is agreed. Before that they were advised to play first, starting with a water loop job (`plumb`), because it is the newest and most complicated part. Expect a list of notes: see "What the user wants". Of the fixes to the models only 36, which the user does not want, and the height of the small towers in 38 are left.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
 
@@ -131,6 +131,7 @@ Browser testing tips:
 | `src/client.js`, `framemark.js` | The customers' PCs: start-up, desktops, virus scan, benchmark flight, copying files back, the tuner |
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
 | `src/ports.js`, `back.js` | The sockets on the back of a PC, and which wire fits in each; how they and the wires look |
+| `src/shopfront.js`, `frontage.js` | The windows, shelf, stands and sign of the shop; which colours, letters and things there are |
 | `src/benchtop.js` | What stands on the workbench: screen, keyboard, mouse, screw tray, lamp, radio and dock |
 | `src/cables.js` | Which way each power cable runs, and how neat that is |
 | `src/detour.js` | Leads a power cable round the parts in its way |
@@ -173,6 +174,12 @@ Browser testing tips:
 - `inTray(pc)` counts the screws in the tray. Nothing keeps a list: it follows from the screws that are open, and from `pc.out`, the parts that were taken out
 - `scene.stand()` moves the camera at the bench: `bench`, `back`, `screen` while a PC runs, or `mat`
 - On a phone (no fine pointer) one button plugs in everything, also without the dock
+- **The front of the shop.** `shopfront.js` draws the windows, the shelf, the stands and the sign, and `frontage.js` holds the choices. `room.js` leaves a hole in the wall for it, `GLASS`. Everything that is painted is one shape in the colour of the sign
+- Two fittings: `front` cleans it up, and `window` needs it and adds lamps and two stands. Shops that had `window` get `front` when they open. Fittings of kind `decor` are small things for the shelf
+- `state.front` holds the six places and the sign. `setSpot()` moves parts between the stock and the shelf, `saneFront()` cleans what comes out of a file, and `charm()` is what the shelf adds to appeal, at most 2. `shopName()` is empty until the front is clean and has a name: the paper, the mail and the bank use it
+- The door opens for whoever comes near, and leads to a strip of pavement. The sign on its glass is `go: 'door'` and ends the day. `scene.outdoors` says where the player is
+- The houses on our side of the street are thin, because the rooms are right behind them: `row()` in `street.js`
+- The dust in the sunbeams stops at the glass. From outside, the shader starts at the wall: see `RAYS` in `effects.js`
 - A PC that nobody works on is melted down to a few shapes: `bake(group, true)`, used for the PCs on display and for the bench seen from the room. The number of shapes on screen matters more than their detail.
 - `setPc()` and `setRoom()` in `scene.js` do nothing when they are asked for what is already there. At the desk only about six pictures a second are drawn.
 - Free build stays shut until the ending has been seen once. `prefs.finished` remembers that, so it survives a new shop.
@@ -302,6 +309,8 @@ All of this is built and passes its tests: 238 parts in three sizes and four soc
 
 The details of 4 to 7 in the first list were Claude's own choice: the user said to finish everything. As far as we know they have played nothing that was built after `e93325c`, but all of it is public now, so other players can reach it. The names Observatory and Firefly are real products, so do not use them.
 
+**After stage 2, the shop front, 26 December 2026:** pacing did not change: about 3.0, 5.1 and 8.5 hours. Looking straight at the new windows takes about 15% longer to draw on the slow test chip, and everything else the same. It was looked at in high quality and in compatibility mode, by pictures only. Never checked: the pavement by a real person, a phone, Firefox, and rain seen from outside.
+
 **After stage 1 of the bench, 26 December 2026:** the ending comes after about 3.0, 5.2 and 8.4 hours for the same three players, 5% later, because every PC has to be plugged in. Drawing the bench takes about 9% longer on the slow test chip, and the room the same. Never checked: the new bench by a real person, on a phone, in Firefox or in compatibility mode, and nobody has listened to the sounds of the plugs.
 
 **Pacing, from simulated players:** the ending comes after about 2.9 hours for a quick player, 4.9 for an average one and 8.0 for a new one, measured on the published version. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
@@ -344,7 +353,7 @@ Stage 1, the bench, is built. The user has not played it yet. How it works is un
 - A lamp that switches, a power strip, drawers, a worn mat, R.'s mug and a radio that switches the music
 - A sticky note hints at the wires, which lie in plain sight. No pop-up
 
-Stage 2, the shop:
+Stage 2, the shop, is built too:
 - Windows from floor to ceiling beside the door, old and half covered at first. The room keeps its size and the shelf moves. The small window on the other side stays
 - Two upgrades: clean up the front (about $300, level 2), then lights and room for two PCs ($1,800, level 4) in place of the old `window`. Whoever has `window` gets both, and their PCs move
 - A display with fixed spots, about two large and six small: PCs, parts, keyboards and headphones from the storeroom, and cheap decorations. Small things add a little appeal, up to a limit. Nothing is sold from it. Customers' own parts cannot go in

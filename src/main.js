@@ -21,8 +21,9 @@ import { tubeLine } from './loop.js';
 import * as KB from './keyboards.js';
 import { keymatHtml } from './keymat.js';
 import { ROUTED, routeOf, bestRoute } from './cables.js';
-import { achievements } from './apps.js';
+import { achievements, spotPic } from './apps.js';
 import { cardHtml, partsHtml, nextType, cleanName } from './freebuild.js';
+import { BOARDS, INKS, LETTERS, LONGEST, cleanSign } from './frontage.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'pc-workshop';
@@ -118,6 +119,8 @@ const scene = createScene($('view'), {
     else if (place.startsWith('note:')) readNote(place.slice(5));
     else if (place.startsWith('job:')) { toBench(Number(place.slice(4))); SOUNDS.part(); toast(`${owner(job())} is on the bench.`); render(); }
     else if (place.startsWith('show:')) lookAtShow(Number(place.slice(5)));
+    else if (place.startsWith('spot:')) fillSpot(Number(place.slice(5)));
+    else if (place === 'shopsign') { if (R.hasFitting(state, 'front')) editSign(); else toast('You can still read most of it. R. never did like ladders.'); }
     else if (place === 'window' || place === 'annex') toast(state.display.length >= R.showPlaces(state) ? 'Every stand is taken.' : 'A PC of your own would look good here.');
     else if (place.startsWith('wall:')) swing(place.slice(5));
     else if (place === 'wetbench') toast('Steel, a drain, and a pump with a needle. Fill a loop on the workbench, and test it from there.');
@@ -165,8 +168,9 @@ function placeName(seen) {
   if (place.startsWith('job:')) { const j = state.jobs.find((x) => x.id === Number(place.slice(4))); return j ? `Put ${owner(j).replace('The ', 'the ')} on the bench` : ''; }
   if (place.startsWith('show:')) return `Look at the ${state.display[place.slice(5)]?.subject}`;
   if (place === 'counter' && ui.guest && scene.guestReady()) return ui.guest.pickup ? `Give ${ui.guest.pickup.name} the PC` : `Talk to ${ui.guest.caller.job.name}`;
+  if (place.startsWith('spot:')) { const what = state.front.spots[place.slice(5)]; return what ? spotName(what) : 'Put something here'; }
   if (place.startsWith('wall:')) return ui.hits ? 'Again' : 'Swing the hammer';
-  return { lamp: 'Switch the lamp', radio: prefs.music && prefs.sound ? 'Switch the radio off' : 'Switch the radio on', screen: job() ? `Work on ${owner(job())}` : 'Workbench', wetbench: 'Water bench', shelf2: 'Empty shelf', keys: 'Build a keyboard', counter: 'Counter', bench2: 'Second bench', window: 'Display window', annex: 'Showroom', computer: 'Use the computer', door: state.free ? 'Leave' : 'Close up and go home', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
+  return { lamp: 'Switch the lamp', radio: prefs.music && prefs.sound ? 'Switch the radio off' : 'Switch the radio on', screen: job() ? `Work on ${owner(job())}` : 'Workbench', wetbench: 'Water bench', shelf2: 'Empty shelf', keys: 'Build a keyboard', counter: 'Counter', bench2: 'Second bench', window: 'Display window', annex: 'Showroom', computer: 'Use the computer', door: state.free ? 'Turn the sign and leave' : 'Turn the sign and go home', shopsign: R.hasFitting(state, 'front') ? 'Change your sign' : 'Look at the old sign', shelf: 'Empty shelf', bench: job() ? `Work on ${owner(job()).replace('The ', 'the ')}` : 'Workbench' }[place];
 }
 
 // Four good swings bring a wall down.
@@ -246,7 +250,7 @@ $('view').addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === 
 
 function draw() {
   if (state) for (const x of [...state.jobs, ...state.callers.map((c) => c.job), ...state.later.map((c) => c.job), ...state.inbox]) scene.prepare(x.pc); // so that nobody waits for them later
-  if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); scene.setBenchtop({ shows: 'desk|#1f5f63|#ffc83d|', lit: true }); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
+  if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); if (state) scene.setFront(state.front); scene.setBenchtop({ shows: 'desk|#1f5f63|#ffc83d|', lit: true }); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
   const j = job();
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
   const back = ui.view === 'bench' && ui.mode === 'back'; const mat = !!(j?.goals.desk || j?.goals.keys); const { pc } = j || {};
@@ -257,7 +261,7 @@ function draw() {
   applyHands(); scene.setDeskKeys(state.desk || KB.OFFICE);
   scene.setHoldTime(R.owns(state, 'quick') ? 0.2 : 0.55);
   const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id, name: x.name });
-  scene.dress(state.fit); scene.setRank(R.rankOf(state));
+  scene.dress(state.fit); scene.setRank(R.rankOf(state)); scene.setFront(state.front);
   scene.setRoom({ keepsake: state.keepsake, dark: R.powerOut(state), pcs: rest.map(closed), spare: spare && closed(spare), boxes: state.boxes.map(({ id, shop }) => ({ id, shop })), shown: state.display.map((d) => { d.pc.heat = 50; return d.pc; }) });
   hear();
   const { held } = ui;
@@ -290,6 +294,27 @@ function dialog(html, buttons = [['ok', 'OK']], look = '') {
   return new Promise((done) => {
     d.addEventListener('close', () => { if (ui.view === 'room' && mouse) scene.lock(); done(d.returnValue); }, { once: true });
   });
+}
+
+// ---------- The window ----------
+const spotName = (s) => (s.decor ? FITTINGS[s.decor].name : PARTS[s.item.id].name);
+let choices = []; let spotNow = 0;
+async function fillSpot(i) {
+  const now = state.front.spots[i]; choices = R.forSpot(state); spotNow = i;
+  const tile = (html, name, id) => `<button data-act="spotput" data-id="${id}" data-key="put-${id}">${html}<small>${name}</small></button>`; const kit_ = kit();
+  await dialog(`<h2>${now ? spotName(now) : 'An empty place'}</h2><p class="soft">${choices.length ? 'What should people see here?' : state.items.length ? 'Nothing in your stock would show behind the glass.' : 'You have nothing to put here yet. The room planner has a few small things.'}</p><div class="spotlist">${now ? tile('<i>✕</i>', 'Take it away', -1) : ''}${choices.map((c, n) => tile(spotPic(kit_, c), spotName(c), n)).join('')}</div>`, [['', 'Leave it']], 'window');
+  render();
+}
+// The sign is drawn again with every letter, and hung up when the ladder goes away.
+function drawSignBox() {
+  const s = ui.sign; const row = (act, set, now, look) => `<div class="hues" role="group">${Object.entries(set).map(([id, x]) => `<button data-act="${act}" data-id="${id}" aria-pressed="${now === id}" aria-label="${x[0]}" title="${x[0]}" style="${look(x)}">${act === 'letters' ? x[0] : ''}</button>`).join('')}</div>`; const font = (css) => css.replace('{}px ', '18px ').replaceAll('"', "'");
+  $('signbox').innerHTML = `<div class="signview" style="background:${BOARDS[s.board][1]};color:${INKS[s.ink][1]};font:${font(LETTERS[s.letters][1])}"><span>${s.name.trim() || 'Repairs'}</span></div><h3>Board</h3>${row('board', BOARDS, s.board, (x) => `--c:${x[1]}`)}<h3>Paint</h3>${row('ink', INKS, s.ink, (x) => `--c:${x[1]}`)}<h3>Letters</h3>${row('letters', LETTERS, s.letters, (x) => `font:${font(x[1])}`)}
+    <button class="wide" data-act="signlit" aria-pressed="${s.lit}" ${R.hasFitting(state, 'window') ? '' : 'disabled'}>${R.hasFitting(state, 'window') ? `Lamps over the sign: ${s.lit ? 'on' : 'off'}` : 'There are no lamps over it yet'}</button>`;
+}
+async function editSign(first = false) {
+  ui.sign = { ...state.front.sign };
+  const open = dialog(`<h2>${first ? 'What is it called?' : 'Your sign'}</h2>${first ? '<p>The old letters came off with the newspaper. The board is yours to paint.</p>' : ''}<label class="name">Name <input type="text" data-act="shopname" maxlength="${LONGEST}" value="${ui.sign.name}" autocomplete="off"></label><div id="signbox"></div>`, [['ok', 'Hang it up'], ...(first ? [] : [['', 'Leave it']])], 'signs'); drawSignBox();
+  const said = await open; if (said === 'ok' || first) { R.setSign(state, ui.sign); SOUNDS.hammer(); if (R.shopName(state)) toast(`${R.shopName(state)}. It looks good up there.`); } ui.sign = null; render();
 }
 
 // ---------- Clues ----------
@@ -545,11 +570,11 @@ async function ending() {
 const roomShots = new Map();
 function photoRoom(whole, nextDoor) {
   const { standing, ...fit } = whole; // a picture shows how it will be
-  const key = JSON.stringify([fit, state.day, nextDoor || '']);
+  const key = JSON.stringify([fit, state.day, nextDoor || '', state.front]);
   if (!roomShots.has(key)) { if (roomShots.size > 30) roomShots.clear(); roomShots.set(key, scene.photoRoom(fit, 520, 260, nextDoor)); }
   return roomShots.get(key);
 }
-const kit = () => ({ state, ui, prefs, pc: job()?.pc, money, many, payText, condition, whose, whoseTag, wrongText, showText, photo, photoPc: scene.photoPc, photoRoom, stations: sound.stations });
+const kit = () => ({ state, ui, prefs, pc: job()?.pc, money, many, payText, condition, whose, whoseTag, wrongText, showText, spotName, photo, photoPc: scene.photoPc, photoRoom, stations: sound.stations });
 function renderComputer() {
   const el = $('computer'); el.hidden = ui.view !== 'computer';
   if (el.hidden) return;
@@ -966,6 +991,9 @@ const ACTIONS = {
   airtest() { const why = R.airTest(state, job().pc); if (why) { SOUNDS.bad(); toast(why); } else { SOUNDS.good(); toast('The needle does not move. Not a drop will get out of there.'); } render(); },
   rock() { const { pc } = job(); R.rock(pc); SOUNDS.gurgle(); render(); },
   power, scan, mark, finish,
+  spotat: (id) => { fillSpot(Number(id)); }, signedit: () => { editSign(); },
+  spotput(id) { if (R.setSpot(state, spotNow, choices[id] || null)) SOUNDS.slot(); if (ui.held && !state.items.includes(ui.held)) ui.held = null; $('dialog').close('put'); },
+  board(id) { ui.sign.board = id; drawSignBox(); }, ink(id) { ui.sign.ink = id; drawSignBox(); }, letters(id) { ui.sign.letters = id; drawSignBox(); }, signlit() { ui.sign.lit = !ui.sign.lit; drawSignBox(); },
   async giveup() {
     const j = job(); const flip = j.type === 'flip';
     if (j.contract) { if (await dialog('<h2>Put this one aside?</h2><p>Everything goes back in its box, and it waits in your mail until you want it again. The project still has to be done in time.</p>', [['yes', 'Put it aside'], ['', 'Keep working']])) { R.giveUp(state, j); toBench(state.bench); if (state.jobs.length) render(); else go('room'); } return; }
@@ -983,7 +1011,9 @@ const ACTIONS = {
   drop: (id) => { ui.basket.splice(ui.basket.indexOf(id), 1); render(); },
   buy(speed) { const why = R.buy(state, ui.basket, speed); if (why) return toast(why); ui.basket = []; SOUNDS[speed === 'fast' ? 'bell' : 'cable'](); toast(speed === 'fast' ? 'A courier leaves a box by the window.' : 'Ordered for tomorrow.'); render(); },
   sell(id) { const item = state.items[id]; if (ui.held === item) ui.held = null; R.sell(state, item); SOUNDS.cable(); render(); },
-  fit(id) { const isNew = !R.hasFitting(state, id); const why = R.fitOut(state, id); if (why) return toast(why); SOUNDS[isNew ? 'hammer' : 'click'](); if (isNew && FITTINGS[id].kind === 'gear' && !state.free) toast('Word gets out fast. Somebody has written to you about it.'); if (isNew && FITTINGS[id].kind === 'room') toast('Signed and paid. A hammer is leaning against the back wall, under a cross in chalk.'); render(); },
+  fit(id) { const isNew = !R.hasFitting(state, id); const why = R.fitOut(state, id); if (why) return toast(why); SOUNDS[isNew ? 'hammer' : 'click'](); if (isNew && FITTINGS[id].kind === 'gear' && !state.free) toast('Word gets out fast. Somebody has written to you about it.'); if (isNew && FITTINGS[id].kind === 'room') toast('Signed and paid. A hammer is leaning against the back wall, under a cross in chalk.');
+    if (isNew && FITTINGS[id].kind === 'decor') { const i = state.front.spots.indexOf(null); if (i >= 0) R.setSpot(state, i, { decor: id }); toast(i >= 0 ? 'It is in the window already.' : 'The shelf in the window is full. Take something away first.'); }
+    render(); if (isNew && id === 'front') editSign(true); },
   show() { const j = job(); if (!R.putInWindow(state, j)) return; SOUNDS.good(); toBench(state.bench); toast(showText(state.display.at(-1))); if (state.jobs.length) render(); else go('room'); },
   unshow: (id) => (state.free ? takeBack(Number(id)) : sellShow(Number(id))),
   upgrade(id) { const why = R.upgrade(state, id); if (why) return toast(why); SOUNDS.good(); render(); },
@@ -1008,6 +1038,7 @@ document.addEventListener('input', (e) => {
   if (act === 'find') { Object.assign(ui.shop, { find: e.target.value, at: '', page: '' }); render(); }
   if (act === 'sort') { ui.shop.sort = e.target.value; if (byMouse) e.target.blur(); render(); }
   if (act === 'dept') { ui.dept = e.target.value; ui.held = null; if (byMouse) e.target.blur(); render(); }
+  if (act === 'shopname' && ui.sign) { ui.sign.name = cleanSign(e.target.value); drawSignBox(); }
   if (act === 'name') { job().name = cleanName(e.target.value); render(); }
   if (act === 'pick') { const i = Number(e.target.dataset.id); ui.cl.picks = on ? [...ui.cl.picks, i] : ui.cl.picks.filter((x) => x !== i); render(); }
   if (act === 'fits') { ui.fitsOnly = on; render(); }

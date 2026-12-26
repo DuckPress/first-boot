@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { box, disc, mat, bake, model } from './models.js';
 import { createBenchtop } from './benchtop.js';
+import { createShopfront, GLASS } from './shopfront.js';
 import { texture } from './textures.js';
 import { FITTINGS } from './fittings.js';
 import { REACH, SOFT } from './effects.js';
@@ -26,7 +27,7 @@ export function createRoom(scene) {
   const room = new THREE.Group();
   scene.add(room);
   const WIN = { y0: -1.6, y1: 6.2, z0: 1.8, z1: 10.2 }; const DOOR = { z: 7.5, half: 2.35, high: 10.45 };
-  box(room, 36, 0.2, 21, 0xffffff, 0, 9.5, 5, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 }); // ceiling
+  box(room, 35.3, 0.2, 21, 0xffffff, -0.35, 9.5, 5, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 }); // ceiling
   // Walls, floor and lampshades are drawn again whenever the player changes them.
   const looks = new THREE.Group(); scene.add(looks); const marks = {};
   // The rooms behind the back wall: next door on the left, the back room on the right, and one big floor once the walls between have gone.
@@ -36,13 +37,13 @@ export function createRoom(scene) {
     free(looks); looks.clear(); for (const id of Object.keys(marks)) delete marks[id];
     const wall = (w, h, d, x, y, z) => box(looks, w, h, d, 0xffffff, x, y, z, { ...WALL, tone: FITTINGS[paint].tone });
     const { tex, tile, rough } = FITTINGS[floor];
-    box(looks, 36, 0.2, 21, 0xffffff, 0, FLOOR - 0.1, 5, { tex, tile, rough, bump: floor === 'boards' ? 1.4 : 0.5, round: 0 });
-    wall(36, 16, 0.3, 0, 1.6, -5.15);
+    box(looks, 35.3, 0.2, 21, 0xffffff, -0.35, FLOOR - 0.1, 5, { tex, tile, rough, bump: floor === 'boards' ? 1.4 : 0.5, round: 0 });
+    wall(35.3, 16, 0.3, -0.35, 1.6, -5.15); // up to the outside of the front, and not on to the pavement
     // The wall with the door in it, with a real way out.
-    { const [z0, z1, top] = [DOOR.z - DOOR.half, DOOR.z + DOOR.half, FLOOR + DOOR.high]; wall(0.3, 16, z0 + 5.5, 17.15, 1.6, (z0 - 5.5) / 2); wall(0.3, 16, 15.5 - z1, 17.15, 1.6, (z1 + 15.5) / 2); wall(0.3, 9.6 - top, z1 - z0, 17.15, (9.6 + top) / 2, DOOR.z); }
+    { const [z0, z1, top] = [DOOR.z - DOOR.half, DOOR.z + DOOR.half, FLOOR + DOOR.high]; wall(0.3, 16, GLASS.z0 + 5.5, 17.15, 1.6, (GLASS.z0 - 5.5) / 2); wall(0.3, 16, z0 - GLASS.z1, 17.15, 1.6, (z0 + GLASS.z1) / 2); wall(0.3, 9.6 - FLOOR - GLASS.high, GLASS.z1 - GLASS.z0, 17.15, (9.6 + FLOOR + GLASS.high) / 2, (GLASS.z0 + GLASS.z1) / 2); wall(0.3, 16, 15.5 - z1, 17.15, 1.6, (z1 + 15.5) / 2); wall(0.3, 9.6 - top, z1 - z0, 17.15, (9.6 + top) / 2, DOOR.z); }
     // The back wall, from one opening to the next. An archway is 10.4 high, and over one big floor only a beam is left.
     const holes = all ? [[-11, 13, 5]] : [...(left ? [[-11, -6, 5.4]] : []), ...(right ? [[3.2, 7.2, 5.4]] : [])]; let from = -18;
-    for (const [x0, x1, over] of [...holes, [18, 18, 0]]) { if (x0 > from) { wall(x0 - from, 16, 0.3, (from + x0) / 2, 1.6, 15.15); box(looks, x0 - from, 0.6, 0.12, 0xefe9db, (from + x0) / 2, FLOOR + 0.3, 14.94, TRIM); } if (x1 > x0) wall(x1 - x0, over, 0.3, (x0 + x1) / 2, 9.6 - over / 2, 15.15); from = x1; }
+    for (const [x0, x1, over] of [...holes, [17.3, 17.3, 0]]) { if (x0 > from) { wall(x0 - from, 16, 0.3, (from + x0) / 2, 1.6, 15.15); box(looks, x0 - from, 0.6, 0.12, 0xefe9db, (from + x0) / 2, FLOOR + 0.3, 14.94, TRIM); } if (x1 > x0) wall(x1 - x0, over, 0.3, (x0 + x1) / 2, 9.6 - over / 2, 15.15); from = x1; }
     // Whatever is behind it. The wall between the two rooms belongs to both.
     for (const [x0, x1, on] of [[-15.2, 3.2, left], [3.2, 17.15, right]]) if (on) {
       const [w, x] = [x1 - x0 + 0.3, (x0 + x1) / 2]; box(looks, w, 0.2, 9.9, 0xffffff, x, FLOOR - 0.1, 20.2, { tex, tile, rough, bump: floor === 'boards' ? 1.4 : 0.5, round: 0 }); box(looks, w, 0.2, 9.8, 0xffffff, x, 9.5, 20.1, { tex: 'plaster', tone: 0xe4ded0, tile: 8, rough: 1, round: 0 }); wall(w, 16, 0.3, x, 1.6, 24.95); wall(0.3, 16, 9.8, x0 < 0 ? x0 : x1, 1.6, 20.1);
@@ -94,7 +95,7 @@ export function createRoom(scene) {
   const rain = new THREE.Group(); room.add(rain); rain.visible = false; const drops = new THREE.MeshBasicMaterial({ map: texture('rain').clone(), transparent: true, toneMapped: false, depthWrite: false }); drops.map.repeat.set(16, 3);
   for (const [x, z] of [[-19, midZ], [-26, midZ], [20, DOOR.z], [28, DOOR.z]]) { const m = flat(150, 56, drops, x, 14, z, x < 0 ? Math.PI / 2 : -Math.PI / 2); m.raycast = () => {}; rain.add(m); }
 
-  for (const [w, d, x, z] of [[36, 0.12, 0, -4.94], [0.12, 10.4, 16.94, -0.3], [0.12, 5.4, 16.94, 12.8], [0.12, 21, -16.94, 5]]) box(room, w, 0.6, d, 0xefe9db, x, FLOOR + 0.3, z, TRIM);
+  for (const [w, d, x, z] of [[34.2, 0.12, -0.1, -4.94], [0.12, 5.4, 16.94, 12.8], [0.12, 21, -16.94, 5]]) box(room, w, 0.6, d, 0xefe9db, x, FLOOR + 0.3, z, TRIM);
 
   // Soft dark patches where furniture meets the floor.
   const patches = [];
@@ -102,7 +103,7 @@ export function createRoom(scene) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: texture('shadow'), transparent: true, depthWrite: false, opacity: 0.75 }));
     m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, FLOOR + 0.02, z); parent.add(m); patches.push(m.material);
   };
-  contact(13, 9.4, 0, -0.5); contact(9, 6, -11, -0.5, 0.45); contact(9, 5, 11, -2.4, -0.35);
+  contact(13, 9.4, 0, -0.5); contact(9, 6, -11, -0.5, 0.45); contact(9, 4.4, 9.6, -3.5);
 
   const group = (go, x, y, z, turn = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = turn; g.userData.go = go; room.add(g); return g; };
   const bench = group('bench', 0, 0, 0);
@@ -144,12 +145,12 @@ export function createRoom(scene) {
   disc(chair, 0.12, 1.6, 0x8b979f, 0, 1.12, 0, 14, { metal: 0.8, rough: 0.3 }).rotation.x = 0;
   for (let i = 0; i < 5; i++) { const a = i * 1.257; const l = box(chair, 1.4, 0.14, 0.2, 0x20262b, Math.cos(a) * 0.7, 0.36, Math.sin(a) * 0.7); l.rotation.y = -a; const c = disc(chair, 0.14, 0.18, 0x15181b, Math.cos(a) * 1.34, 0.14, Math.sin(a) * 1.34, 14, { rough: 0.6 }); c.rotation.z = a + 0.6; }
 
-  const shelf = group('shelf', 11, 0, -2.4, -0.35);
+  const shelf = group('shelf', 9.6, 0, -3.5); // along the wall, clear of the windows
   for (const y of [-5.6, -2.2, 1.2]) box(shelf, 6.4, 0.25, 2.6, 0xffffff, 0, y, 0, WOOD);
   for (const x of [-3.2, 3.2]) for (const z of [-1.15, 1.15]) box(shelf, 0.28, 8.4, 0.28, 0xffffff, x, -2, z, DARK);
   box(shelf, 6.4, 0.2, 0.1, 0xffffff, 0, 2, -1.2, DARK);
 
-  const door = group('door', 16.95, FLOOR, 7.5);
+  const door = group(undefined, 16.95, FLOOR, 7.5);
   for (const z of [-2.55, 2.55]) box(door, 0.3, 10.9, 0.5, 0xefe9db, -0.02, 5.45, z, TRIM);
   box(door, 0.3, 0.5, 5.6, 0xefe9db, -0.02, 10.75, 0, TRIM);
   // The door itself hangs on hinges, so people can come in.
@@ -158,6 +159,9 @@ export function createRoom(scene) {
   for (const [h, d, y, z] of [[0.16, 3.2, 6.34, 2.3], [0.16, 3.2, 9.26, 2.3], [3, 0.16, 7.8, 0.84], [3, 0.16, 7.8, 3.76]]) box(leaf, 0.26, h, d, 0x6e2f20, 0, y, z, { rough: 0.5, round: 0 });
   for (const y of [2.1, 4.1]) box(leaf, 0.22, 1.5, 3.4, 0xffffff, 0, y, 2.3, { tex: 'wood', tone: 0x793524, tile: 6, rough: 0.5 });
   { const pane = box(leaf, 0.04, 3, 3, 0xdfeef0, 0, 7.8, 2.3, { rough: 0.08, transparent: true, opacity: 0.14, depthWrite: false, round: 0 }); pane.castShadow = false; }
+  // The sign on its glass. Whoever turns it closes the shop. From the inside you see the side that the street does not.
+  const turnSign = new THREE.Group(); turnSign.name = 'keep'; turnSign.userData.go = 'door'; turnSign.position.set(0, 7.85, 2.3); leaf.add(turnSign); box(turnSign, 0.05, 1.05, 1.9, 0x23272b, 0, 0, 0, { rough: 0.5 }); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.95), new THREE.MeshStandardMaterial({ map: texture('doorsign', s < 0 ? 'Closed' : 'Open'), roughness: 0.7 })); m.rotation.y = (s * Math.PI) / 2; m.position.x = s * 0.03; turnSign.add(m); }
+  disc(leaf, 0.18, 0.3, 0xd9a530, 0.2, 4.9, 4.1, 18, { metal: 0.9, rough: 0.25 }).rotation.set(0, 0, Math.PI / 2);
   disc(leaf, 0.18, 0.3, 0xd9a530, -0.2, 4.9, 4.1, 18, { metal: 0.9, rough: 0.25 }).rotation.set(0, 0, Math.PI / 2);
 
   // The counter, with a till, a bell and somewhere to put a PC down.
@@ -189,23 +193,19 @@ export function createRoom(scene) {
   // Sticky notes left by the old owner
   const note = (id, parent, x, y, z, rx = 0, ry = 0, rz = 0.06) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshStandardMaterial({ map: texture('note'), roughness: 0.9, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.userData.go = `note:${id}`; m.receiveShadow = true; parent.add(m); return m; };
   const loose = [
-    note('toolwall', room, 2.85, 6.2, -4.8), note('window', room, -16.9, 0.5, 11.2, 0, Math.PI / 2), note('poster', poster, -2.05, -1.7, -0.09, 0, Math.PI, -0.1), note('door', room, 16.96, FLOOR + 6.5, 4.1, 0, -Math.PI / 2),
+    note('toolwall', room, 2.85, 6.2, -4.8), note('window', room, -16.9, 0.5, 11.2, 0, Math.PI / 2), note('poster', poster, -2.05, -1.7, -0.09, 0, Math.PI, -0.1), note('door', room, 16.96, FLOOR + 6.5, 11, 0, -Math.PI / 2),
   ];
   note('monitor', desk, 2.19, -0.4, -0.47); note('desk', desk, 3.1, -4.3, 0.6, 0, Math.PI / 2, -0.08);
   note('bench', bench, -4.2, -2.33, 1.4, -Math.PI / 2, 0, 0.3); note('back', bench, -4.25, -2.33, -2.95, -Math.PI / 2, 0, -0.2); note('shelf', shelf, -2.3, 0.72, 1.32);
 
-  // Bought later: a second bench by the back wall, and a plinth in the window.
+  // Bought later: a second bench by the back wall, and what stands in the windows.
   const bench2 = group('bench2', -1.2, 0, 12.8, Math.PI);
   box(bench2, 6.4, 0.3, 3.2, 0xffffff, 0, -2.6, 0, WOOD);
   for (const x of [-2.9, 2.9]) for (const z of [-1.3, 1.3]) box(bench2, 0.35, 3.45, 0.35, 0xffffff, x, -4.47, z, DARK);
   box(bench2, 5.6, 0.2, 2.6, 0xffffff, 0, -5.1, 0, DARK);
   box(bench2, 4.6, 0.05, 2.5, 0xffffff, 0, -2.43, 0, { tex: 'rubber', tone: 0x5a4a3a, tile: 2, rough: 0.9, round: 0.02 });
   contact(8.6, 5, 0, 0, 0, bench2);
-  const plinth = group('window', -15.3, 0, 6);
-  box(plinth, 3, 2.9, 9.4, 0xffffff, 0, FLOOR + 1.45, 0, { tex: 'wood', tone: 0x2f3437, tile: 5, rough: 0.6 });
-  box(plinth, 3.3, 0.16, 9.7, 0xffffff, 0, FLOOR + 2.98, 0, WOOD);
-  for (const z of [-2.4, 2.4]) disc(plinth, 1.45, 0.12, 0x1c2125, 0, FLOOR + 3.1, z, 40, { rough: 0.35, metal: 0.4 }).rotation.x = 0;
-  contact(5.4, 11, 0.3, 0, 0, plinth);
+  const front = createShopfront(room, FLOOR); const plinth = front.stands;
   // Gear for harder jobs stands on a shelf over the bench.
   const gearShelf = new THREE.Group(); const gear = Object.fromEntries(['solder', 'rig', 'tuner', 'keymat'].map((id, i) => { const g = new THREE.Group(); g.position.set(-2.65 + i * 1.72, 2.62, -4.25); return [id, g]; }));
   for (const g of [gearShelf, ...Object.values(gear)]) { g.name = 'keep'; g.visible = false; room.add(g); }
@@ -263,7 +263,7 @@ export function createRoom(scene) {
     g.visible = false; return g;
   });
 
-  for (const g of [arch, arch2, shelf2, sink, store, heater, bench, desk, shelf, door, leaf, counter, bench2, plinth, annex, gearShelf, ...Object.values(gear), ...frames, room]) bake(g); // hundreds of little boxes become a handful of meshes
+  for (const g of [arch, arch2, shelf2, sink, store, heater, bench, desk, shelf, door, leaf, counter, bench2, annex, gearShelf, ...Object.values(gear), ...frames, room]) bake(g); // hundreds of little boxes become a handful of meshes
 
   // ---------- Light ----------
   const hemi = new THREE.HemisphereLight(0xfff6e6, 0x7a6248, 0.9); scene.add(hemi);
@@ -298,7 +298,7 @@ export function createRoom(scene) {
     strips.color.setHex(0xfff4e0).multiplyScalar(0.12 + 1.15 * lampLevel); sign.material.color.setHex(0xffc46b).multiplyScalar(screenOn ? 1.7 : 0.12);
     for (const l of ceiling) l.intensity = 48 * lampLevel * bright * DIM;
     for (const bulb of bulbs) bulb.material.emissiveIntensity = 0.05 + 1.5 * lampLevel;
-    glow.intensity = screenOn ? (7 + 9 * (1 - lampLevel)) * DIM : 0;
+    glow.intensity = screenOn ? (7 + 9 * (1 - lampLevel)) * DIM : 0; front.light(light, screenOn);
   }
   let shown = '';
   function dress(fit) {
@@ -306,7 +306,7 @@ export function createRoom(scene) {
     if (key === shown) return false;
     shown = key;
     drawLooks(fit);
-    bench2.visible = fit.owned.includes('bench2'); plinth.visible = fit.owned.includes('window');
+    bench2.visible = fit.owned.includes('bench2'); front.dress(fit.owned);
     for (const [id, g] of Object.entries(gear)) g.visible = fit.owned.includes(id);
     gearShelf.visible = Object.values(gear).some((g) => g.visible);
     const open = (id) => fit.owned.includes(id) && !fit.standing?.includes(id); annex.visible = open('annex'); store.visible = open('backroom'); sink.visible = fit.owned.includes('wetbench'); all = open('bigfloor'); arch.visible = arch2.visible = !all;
@@ -318,8 +318,8 @@ export function createRoom(scene) {
   dress({ paint: 'teal', floor: 'boards', lamps: 'shades', owned: [] });
 
   return {
-    bench, benchtop, desk, shelf, shelf2, store, door, bench2, plinth, annex, stands, dress, looks, marks, get whole() { return all; }, get wet() { return sink.visible; },
-    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...[bench2, plinth, annex, gear.keymat].filter((g) => g.visible), ...(store.visible ? [shelf2, ...(sink.visible ? [sink] : [])] : [])]; },
+    bench, benchtop, desk, shelf, shelf2, store, door, bench2, plinth, front, annex, stands, dress, looks, marks, get whole() { return all; }, get wet() { return sink.visible; },
+    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...front.targets, ...[bench2, annex, gear.keymat].filter((g) => g.visible), ...(store.visible ? [shelf2, ...(sink.visible ? [sink] : [])] : [])]; },
     setDeskKeys(kb) { const key = JSON.stringify(kb); if (deskKeys.userData.key === key) return; deskKeys.userData.key = key; deskKeys.clear(); deskKeys.add(keyboardModel(kb)); },
     counter, monitor, sun, windowAt: -17,
     setRank(n) { frames.forEach((f, i) => { f.visible = i < n; }); },

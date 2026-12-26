@@ -1,5 +1,6 @@
 // Every surface is painted here in code, so the game needs no image files.
 import * as THREE from 'three';
+import { BOARDS, INKS, LETTERS } from './frontage.js';
 
 const cache = {};
 let seed = 1;
@@ -187,6 +188,26 @@ const MAKERS = {
       g.fillStyle = 'rgba(12,18,22,.82)'; g.fillRect(0, h - 38, w, 38); g.fillStyle = '#ffb84d'; g.beginPath(); g.ellipse(24, h - 19, 6, 11, 0, 0, 7); g.fill();
     }
   }),
+  // The sign over the windows. Without a choice it is the old one: faded, and short of a few letters.
+  shopsign: (what) => paint(2048, 296, (g, w, h) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle'; const fit = (text, font, most) => { let size = 210; do g.font = font.replace('{}', size); while (g.measureText(text).width > most && (size -= 6) > 40); };
+    if (!what) {
+      g.fillStyle = '#7b877d'; g.fillRect(0, 0, w, h); speckle(g, w, h, 5200, 0.16, 9); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(120,86,58,${rnd() * 0.4})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 14 + rnd() * 60, 5 + rnd() * 16, rnd(), 0, 7); g.fill(); }
+      const text = 'COMPUTER REPAIRS'; g.font = '700 170px Georgia, serif'; const all = g.measureText(text).width; let x = (w - all) / 2; g.textAlign = 'left'; [...text].forEach((c, i) => { g.fillStyle = [3, 7, 12].includes(i) ? 'rgba(60,70,64,.35)' : 'rgba(243,232,205,.78)'; g.fillText(c, x, h / 2 + 8); x += g.measureText(c).width; }); return;
+    }
+    const [name, board, ink, letters] = JSON.parse(what); g.fillStyle = BOARDS[board][1]; g.fillRect(0, 0, w, h); speckle(g, w, h, 1500, 0.05, 6); const color = INKS[ink][1]; g.strokeStyle = color; g.lineWidth = 5; g.globalAlpha = 0.75; g.strokeRect(22, 22, w - 44, h - 44); g.globalAlpha = 1; g.fillStyle = color; const text = name || 'Repairs'; fit(text, LETTERS[letters][1], w - 190); g.fillText(text, w / 2, h / 2 + 8);
+  }),
+  doorsign: (word) => paint(512, 270, (g, w, h) => { g.fillStyle = word === 'Open' ? '#f4ecd8' : '#8a3f2c'; g.fillRect(0, 0, w, h); g.strokeStyle = word === 'Open' ? '#8a3f2c' : '#f4ecd8'; g.lineWidth = 10; g.strokeRect(16, 16, w - 32, h - 32); g.fillStyle = g.strokeStyle; g.font = '700 128px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, w / 2, h / 2 + 6); }),
+  // Pages of an old paper, taped over the glass by somebody in a hurry.
+  newsprint: () => paint(1024, 850, (g, w, h) => {
+    g.clearRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+      const [x, y] = [c * 172 - 14 + rnd() * 16, r * 206 + 18 + rnd() * 22]; g.save(); g.translate(x + 95, y + 112); g.rotate((rnd() - 0.5) * 0.16); g.fillStyle = ['#d9ceb0', '#d2c5a2', '#dfd6bb'][Math.floor(rnd() * 3)]; g.fillRect(-100, -120, 200, 240); g.fillStyle = 'rgba(50,46,40,.8)'; g.fillRect(-86, -106, 172, 18 + rnd() * 10); g.fillStyle = 'rgba(70,64,54,.42)';
+      const pic = rnd() < 0.5; for (let k = 0; k < 3; k++) for (let l = 0; l < 17; l++) if (!(pic && k === 1 && l < 8)) g.fillRect(-86 + k * 60, -72 + l * 10.5, 40 + rnd() * 12, 3.4); if (pic) { g.fillStyle = 'rgba(80,74,64,.55)'; g.fillRect(-28, -74, 56, 76); } g.fillStyle = 'rgba(240,232,190,.75)'; g.fillRect(-112, -116, 40, 14); g.restore(); } }),
+  grime: () => paint(512, 512, (g, w, h) => { g.clearRect(0, 0, w, h); const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, 'rgba(120,112,92,.42)'); s.addColorStop(0.5, 'rgba(120,112,92,.2)'); s.addColorStop(1, 'rgba(96,86,66,.6)'); g.fillStyle = s; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(100,92,72,${rnd() * 0.16})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 10 + rnd() * 70, 8 + rnd() * 34, rnd() * 3, 0, 7); g.fill(); } }),
+  film: () => paint(344, 512, (g, w, h) => {
+    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#1b1330'); s.addColorStop(0.55, '#8a2f4a'); s.addColorStop(1, '#f0a04a'); g.fillStyle = s; g.fillRect(0, 0, w, h); g.fillStyle = '#140d1c'; for (let i = 0; i < 9; i++) { const bh = 60 + rnd() * 90; g.fillRect(i * 40, h - 120 - bh, 36, bh + 120); }
+    for (const [c, k] of [['#7ff0d0', 0], ['#ffc83d', 1], ['#e2683c', 2]]) { g.strokeStyle = c; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(60 + k * 105, h); g.bezierCurveTo(-60 + k * 170, 360, 260 - k * 50, 330, 80 + k * 90, 190 + k * 22); g.stroke(); g.fillStyle = c; g.fillRect(60 + k * 90, 160 + k * 22, 42, 32); g.fillStyle = '#fff'; g.fillRect(68 + k * 90, 150 + k * 22, 7, 12); g.fillRect(86 + k * 90, 150 + k * 22, 7, 12); }
+    g.fillStyle = '#ffe9b0'; g.textAlign = 'center'; g.font = '700 34px Impact, sans-serif'; g.fillText('ATTACK OF THE', w / 2, 58); g.font = '700 50px Impact, sans-serif'; g.fillText('CABLE SNAKES', w / 2, 110); g.font = '700 17px Georgia, serif'; g.fillText('They were only untied for a minute', w / 2, h - 22); }),
   clock: () => paint(512, 512, (g, w) => {
     g.fillStyle = '#f7f3e8'; g.fillRect(0, 0, w, w); g.translate(w / 2, w / 2); g.fillStyle = '#20282d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 54px sans-serif';
     for (let i = 0; i < 60; i++) { const a = (i * Math.PI) / 30; g.save(); g.rotate(a); g.fillRect(-(i % 5 ? 1.5 : 5), -232, i % 5 ? 3 : 10, i % 5 ? 12 : 26); g.restore(); if (i % 5 === 0) g.fillText(String(i / 5 || 12), Math.sin(a) * 172, -Math.cos(a) * 172); }

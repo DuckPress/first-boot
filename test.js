@@ -331,7 +331,7 @@ for (let run = 0; run < 25; run++) {
 {
   for (let i = 0; i < 12; i++) {
     const s = R.newGame(rng, i % 2 === 0); s.xp = R.LEVELS[i % 10]; s.cash = 50000; s.rep = i * 14;
-    for (let d = 0; d < i * 2; d++) { if (s.inbox[0] && !R.accept(s, s.inbox[0].id) && d % 3 === 0) R.giveUp(s, s.jobs.at(-1)); R.award(s); R.fitOut(s, 'window'); R.endDay(s, rng); }
+    for (let d = 0; d < i * 2; d++) { if (s.inbox[0] && !R.accept(s, s.inbox[0].id) && d % 3 === 0) R.giveUp(s, s.jobs.at(-1)); R.award(s); R.fitOut(s, 'front'); R.fitOut(s, 'window'); R.endDay(s, rng); }
     if (s.fit.owned.includes('window')) s.display.push({ pc: R.randomPc(5, rng, false), subject: 'PC from Jin', paid: 100, xp: 60 });
     const plain = JSON.parse(JSON.stringify(s)); assert.deepEqual(R.fromFile(R.toFile(s)), plain, 'a shop changed on its way through a file');
   }
@@ -391,9 +391,23 @@ for (const late of [false, true]) {
 {
   const s = stateAt(TOP); const pc = R.withParts(R.randomPc(1, rng), { case: 'gust', board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: null, gpu: 'pika60', psu: 'brick1000', cooler: 'tidepool', hdd: null, fan1: null, fan2: null, fan3: null }); pc.coolant.tested = false; assert(R.airTest(s, pc)); s.fit.owned.push('backroom', 'wetbench'); pc.parts.cooler.screws[5] = false; assert.match(R.airTest(s, pc), /needle sinks/); pc.parts.cooler.screws[5] = true; pc.coolant.level = 2; assert.match(R.airTest(s, pc), /no full loop/); pc.coolant.level = 3; assert.equal(R.airTest(s, pc), ''); assert(pc.coolant.tested);
 }
+// The front of the shop: six small places, a sign, and shops from before there was one.
+{
+  const s = stateAt(TOP, { cash: 50000, items: [{ id: 'pika60', used: false, broken: false }, { id: 'pika60', used: false, broken: false }, { id: 'pika40', used: true, broken: false, keep: 5 }, { id: 'swift16', used: false, broken: false }] }); const item = s.items[0];
+  assert.equal(R.setSpot(s, 0, { item }), false, 'a shelf behind boarded glass'); assert.equal(R.shopName(s), ''); assert.equal(R.fitOut(s, 'fern'), 'Needs Clean shop front'); assert.equal(R.fitOut(s, 'front'), ''); const plain = R.appeal(s);
+  assert.deepEqual(R.forSpot(s).map((x) => x.item?.id), ['pika60'], 'only your own, one of a kind, and large enough to see'); assert(R.setSpot(s, 0, { item })); assert.equal(s.items.length, 3); assert(!R.setSpot(s, 1, { item }), 'one card in two places'); assert(!R.setSpot(s, 1, { item: s.items.find((i) => i.keep) }), "a customer's part went on show"); assert(!R.setSpot(s, 6, { item: s.items[0] }));
+  assert(!R.setSpot(s, 1, { decor: 'fern' }), 'a fern nobody bought'); for (const [i, id] of ['fern', 'robot', 'kettle', 'beige', 'film'].entries()) { assert.equal(R.fitOut(s, id), ''); assert(R.setSpot(s, i + 1, { decor: id })); } assert(!R.setSpot(s, 0, { decor: 'fern' }), 'the same fern twice'); assert.equal(s.items.length, 3); assert.equal(R.appeal(s), plain + 2);
+  assert(R.setSpot(s, 0)); assert.equal(s.items.at(-1), item); assert.equal(R.appeal(s), plain + 1); assert(R.setSpot(s, 0, { item }));
+  R.setSign(s, { name: '  Bits <b>& "Bobs" of a very long name', board: 'plum', ink: 'nonsense' }); const { sign } = s.front; assert.deepEqual([sign.board, sign.ink], ['plum', 'cream']); assert(sign.name.length <= 20 && !/[<>"&]/.test(sign.name) && sign.name.startsWith('Bits')); assert.equal(R.shopName(s), sign.name);
+  const back = R.fromFile(R.toFile(s)); assert.deepEqual(back.front, s.front);
+  // From before: whoever had the window has the front as well. Nonsense in a file is dropped, and never the shop with it.
+  const old = JSON.parse(JSON.stringify(s)); delete old.front; old.fit.owned = ['window']; const next = R.upgradeSave(JSON.parse(JSON.stringify(old))); assert(R.hasFitting(next, 'front') && next.front.spots.length === 6 && next.front.spots.every((x) => x === null)); assert(R.fromFile(JSON.stringify({ firstBoot: 1, shop: old })), 'an older file does not open');
+  for (const front of [7, [], { spots: 'x', sign: null }, { spots: [{ item: { id: 'gone' } }, { decor: 'cream' }, { decor: 'fern' }, { decor: 'fern' }, 4], sign: { name: 5, board: '__proto__', letters: [] } }]) { const t = R.upgradeSave({ ...JSON.parse(JSON.stringify(s)), front }); assert.deepEqual([t.front.spots.length, t.front.spots.filter(Boolean).length <= 1, t.front.sign.board, t.front.sign.name], [6, true, 'green', '']); }
+  const free = R.newFree(rng); assert(R.forSpot(free).length > 60); assert(R.setSpot(free, 2, R.forSpot(free).at(-1)) && free.items.length === 0 && R.setSpot(free, 2) && free.items.length === 0);
+}
 // The shop next door comes after the window, costs rent, and makes room.
 {
-  const s = stateAt(TOP, { cash: 50000 }); assert.equal(R.fitOut(s, 'annex'), 'Needs Display window'); assert.equal(R.fitOut(s, 'window'), '');
+  const s = stateAt(TOP, { cash: 50000 }); assert.equal(R.fitOut(s, 'annex'), 'Needs Display window'); assert.equal(R.fitOut(s, 'window'), 'Needs Clean shop front'); assert.equal(R.fitOut(s, 'front'), ''); assert.equal(R.fitOut(s, 'window'), '');
   s.jobs = [{ id: 1, type: 'build', deposit: 39000, pc: R.emptyPc() }]; assert.match(R.fitOut(s, 'annex'), /for customers' parts/); s.jobs[0].deposit = 47000; assert.match(R.fitOut(s, 'backroom'), /for customers' parts/, 'a room was paid for with deposits'); s.jobs = []; const [jobs, rent] = [R.maxJobs(s), R.rentOf(s)];
   assert.equal(R.showPlaces(s), 2); assert.equal(R.fitOut(s, 'annex'), ''); assert.deepEqual([R.maxJobs(s), R.showPlaces(s)], [jobs, 2], 'a room is of use before its wall is down'); assert.match(R.whyNotFitting(s, 'bigfloor'), /wall is still standing/); assert.deepEqual(R.fromFile(R.toFile(s))?.fit.standing, ['annex']); { const night = structuredClone(s); assert.deepEqual(R.endDay(night, rng).walls, ['annex']); assert(R.isOpen(night, 'annex'), 'the builders never came'); } R.knock(s, 'annex'); assert.deepEqual([R.maxJobs(s) - jobs, R.rentOf(s) - rent, R.showPlaces(s)], [2, 400, 6]);
 }

@@ -52,6 +52,10 @@ const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
   const { scene, done, run } = start(); scene.setView('bench', true); scene.setPc(pc, same(), '', null); run(1); const t = same().find((x) => x.kind === 'screw'); const { x, y } = scene.where(t);
   scene.startHold(t, x, y); run(1); assert.deepEqual(done, [t]); scene.startHold(t, x, y); run(0.1); scene.setView('door'); run(2); assert.equal(done.length, 1, 'a screw was turned after closing time');
 }
+{ // The door opens for whoever walks up to it, and leads out to the pavement and back in. Nobody walks through the glass next to it.
+  const { scene, run } = start(); scene.setView('door', true); scene.setView('room', true); run(0.5); const hold = (code, time) => { globalThis.fire('keydown', { code, key: code, preventDefault() {} }); run(time); globalThis.fire('keyup', { code, key: code, preventDefault() {} }); run(0.05); };
+  hold('ArrowRight', 1.31); hold('KeyD', 0.12); assert.equal(scene.outdoors, false); hold('KeyW', 1.4); assert.equal(scene.outdoors, true, 'the door leads nowhere'); hold('KeyA', 0.7); hold('KeyS', 1.5); assert.equal(scene.outdoors, true, 'somebody walked through the window'); hold('KeyW', 3); hold('KeyD', 0.7); hold('KeyS', 1.7); assert.equal(scene.outdoors, false, 'no way back in');
+}
 { // A box opens when E is held for a moment. Letting go too soon leaves it shut.
   const { scene, canvas, went, looks, run } = start(); scene.setRoom({ pcs: [], boxes: [{ id: 4, shop: 'Mei' }, { id: 5, shop: 'Mei' }, { id: 6, shop: 'Mei' }], shown: [] }); scene.setView('room', true); run(0.5);
   const keys = (type, code) => globalThis.fire(type, { code, key: code, preventDefault() {} }); let tries = 0; while (!looks.at(-1)?.startsWith('box:') && tries++ < 200) { keys('keydown', 'ArrowRight'); run(0.05); keys('keyup', 'ArrowRight'); run(0.1); }
