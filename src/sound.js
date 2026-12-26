@@ -28,8 +28,9 @@ export function createSound(prefs) {
   }
   function apply() {
     if (!ctx) return;
-    ease(main.gain, prefs.sound ? prefs.volume ** 1.5 : 0, 0.05);
-    ease(music.gain, prefs.music ? 0.5 : 0, 0.3);
+    ease(main.gain, prefs.sound ? 1 : 0, 0.05);
+    for (const g of [fx, air]) ease(g.gain, prefs.volume ** 1.5, 0.05);
+    ease(music.gain, prefs.music ? 0.5 * prefs.tunes ** 1.5 : 0, 0.3);
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else ctx?.resume(); });
 

@@ -6,7 +6,11 @@ import { PARTS } from './src/parts.js';
 import { TREE } from './src/tree.js';
 import { FITTINGS } from './src/fittings.js';
 import * as R from './src/rules.js';
-import { appHtml, DESK, treeMap, achievements } from './src/apps.js';
+import { appHtml, DESK, treeMap, achievements, unread } from './src/apps.js';
+import { bookHtml, leafOf, turnTo } from './src/notebook.js';
+import { NOTES, SYMPTOMS } from './src/people.js';
+import { GOALS } from './src/goals.js';
+import { GOAL_SIGNS } from './src/icons.js';
 import { solderHtml } from './src/solder.js';
 import { keymatHtml } from './src/keymat.js';
 import * as KB from './src/keyboards.js';
@@ -35,7 +39,7 @@ function look(html, where) {
 }
 
 const kit = (state, ui, pc, station) => ({
-  state, ui, pc, prefs: { music: true, sound: true, volume: 0.5, station }, money: (n) => `$${n}`, many: (n, w) => `${n} ${w}`,
+  state, ui, pc, prefs: { music: true, sound: true, volume: 0.5, tunes: 0.5, station }, money: (n) => `$${n}`, many: (n, w) => `${n} ${w}`,
   payText: () => 'Pays', condition: (x) => (x.used ? 'Used, faulty' : 'New'), whose: () => 'Mei', whoseTag: () => '<span>Mei</span>', wrongText: () => 'Two things', showText: () => 'Nice',
   photo: () => 'x', photoPc: () => 'x', photoRoom: () => 'x', stations: [{ name: 'a', about: 'b', art: ['#000', '#fff'] }],
 });
@@ -129,6 +133,29 @@ assert.deepEqual(ui.win.map((w) => w.app), ['mail', 'web']);
 D.toggleApp(ui, 'mail'); assert(D.closeFront(ui)); assert.deepEqual(ui.win.map((w) => w.app), ['web']);
 D.toggleApp(ui, 'web'); assert(ui.win[0].min); assert(!D.closeFront(ui), 'a window that was put away got closed');
 D.visit(ui, 'news'); D.visit(ui, 'loft'); D.goBack(ui); assert.equal(ui.site, 'news'); D.goBack(ui); assert.equal(ui.site, 'parts');
+
+// A window opened before the desktop knew its size, or on a larger one, still has all of itself on the screen. There is one way to stand up, not two.
+for (const [w, h] of [[918, 538], [1350, 624], [1000, 560]]) {
+  D.setRoom(1600, 900, false); const ui = { ...D.freshDesk(), type: 'gpu', basket: [], fitsOnly: true }; for (const id of DESK) D.openApp(ui, id); D.setRoom(w, h, false, w > 1300); const html = D.desktopHtml(kit(R.newGame(rng), ui, undefined, 0));
+  for (const [, left, top, wide, high] of html.matchAll(/left:([\d.]+)px;top:([\d.]+)px;width:([\d.]+)px;height:([\d.]+)px/g)) assert(+left >= 0 && +top >= 0 && +left + +wide <= w && +top + +high <= h - 44, `a window hangs over the edge of ${w} x ${h}`);
+  assert.equal((html.match(/data-act="away"/g) || []).length, w > 1300 ? 1 : 0);
+}
+{ // Receipts, the bank and junk do not count as mail that somebody is waiting on, and stay out of the inbox.
+  const s = R.newGame(rng); const { length } = s.inbox; s.mails = ['receipt', 'bank', 'junk', 'person'].map((kind, i) => ({ id: 900 + i, day: 1, kind, from: 'A', subject: `S-${kind}`, text: 'T' })); assert.equal(unread(s), length + 1);
+  const html = appHtml.mail(kit(s, D.freshDesk(), undefined, 0)); assert(html.includes('S-person') && !/S-(receipt|bank|junk)/.test(html));
+}
+{ // Every achievement has a drawing of its own.
+  for (const id of Object.keys(GOALS)) assert(GOAL_SIGNS[id], `${id} has no drawing`); assert.equal(new Set(Object.values(GOAL_SIGNS)).size, Object.keys(GOALS).length);
+}
+{ // A window can fill the desktop, and goes back to where it was.
+  const ui = D.freshDesk(); D.setRoom(1280, 760, false); D.openApp(ui, 'mail'); const s = R.newGame(rng); const draw = () => { const html = D.desktopHtml(kit(s, ui, undefined, 0)); look(html, 'a large window'); return html; }; const before = draw(); D.stretchApp(ui, 'mail'); assert(draw().includes('left:0;top:0;width:1280px;height:716px')); D.stretchApp(ui, 'mail'); assert.equal(draw().replace(/z-index:\d+/, ''), before.replace(/z-index:\d+/, ''));
+}
+{ // Every page of the notebook can be turned to, and everything that was found is on exactly one of them.
+  const all = [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((x) => `fault:${x}`)]; const seen = [];
+  for (let at = 0; ; at = turnTo(all, at, 1)) { seen.push(bookHtml(all, at)); look(seen.at(-1), 'notebook'); if (turnTo(all, at, 1) === at) break; } const text = seen.join('');
+  for (const { title } of [...Object.values(NOTES), ...Object.values(SYMPTOMS)]) assert.equal(text.split(`<h3>${title}</h3>`).length, 2, `${title} is not in the notebook once`);
+  for (const key of all) assert(bookHtml(all, leafOf(all, key)).includes((key.startsWith('fault:') ? SYMPTOMS[key.slice(6)] : NOTES[key]).title)); assert.equal(turnTo(all, 0, -1), 0); assert(bookHtml([], 0).includes('Empty')); look(bookHtml([], 0), 'empty notebook');
+}
 
 // Lines joined by a script can end up behind a comment, where they do nothing and nobody notices. It has happened three times.
 for (const file of readdirSync('src')) readFileSync(`src/${file}`, 'utf8').split('\n').forEach((line, i) => assert(!/\/\/ [^'"`]*\b(return;|return \w+;|else \w+\(|\w+\(\);)/.test(line), `src/${file}:${i + 1}: there is code in this comment`));

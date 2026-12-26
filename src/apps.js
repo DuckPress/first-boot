@@ -6,7 +6,7 @@ import { FITTINGS, LOOKS } from './fittings.js';
 import { DAYS } from './days.js';
 import { CONTRACTS, OFFER_DAYS, POPULAR } from './contracts.js';
 import { RANKS, GOALS, FINALE, FINALE_LEVEL } from './goals.js';
-import { ICONS, SIGNS } from './icons.js';
+import { ICONS, SIGNS, GOAL_SIGNS } from './icons.js';
 import * as R from './rules.js';
 
 export const APPS = {
@@ -31,8 +31,9 @@ export function letters({ state }) {
   const jobs = state.inbox.map((j) => ({ id: j.id, day: j.arrived, from: j.name, subject: j.subject, text: j.text, kind: 'job', read: j.read, job: j }));
   return [...jobs, ...state.mails].sort((a, b) => b.day - a.day || b.id - a.id);
 }
-const inFolder = (m, f) => (f === 'inbox' ? m.kind !== 'junk' : f === 'jobs' ? m.kind === 'job' || m.kind === 'offer' : f === 'paid' ? m.kind === 'receipt' || m.kind === 'bank' : m.kind === 'junk');
-export const unread = (k) => letters(k).filter((m) => !m.read && m.kind !== 'junk').length;
+const quiet = (m) => ['receipt', 'bank', 'junk'].includes(m.kind); // nobody is waiting for an answer to these
+const inFolder = (m, f) => (f === 'inbox' ? !quiet(m) : f === 'jobs' ? m.kind === 'job' || m.kind === 'offer' : f === 'paid' ? m.kind === 'receipt' || m.kind === 'bank' : m.kind === 'junk');
+export const unread = (state) => letters({ state }).filter((m) => !m.read && !quiet(m)).length;
 function mail(k) {
   const { ui, state } = k; const all = letters(k); const list = all.filter((m) => inFolder(m, ui.folder)); const open = all.find((m) => m.id === ui.mailAt);
   const full = state.jobs.length >= R.maxJobs(state);
@@ -42,7 +43,7 @@ function mail(k) {
       <div class="body"><p class="letter">${esc(open.text)}</p>${j ? `<div class="card"><b>${k.payText(j)}</b><span>${j.rush ? `${k.money(j.rush.extra)} more if it is ready by ${R.clockText(j.rush.by)} today.` : `You would have ${k.many(R.jobDays(state, j), 'day')}.`}</span></div>` : ''}${o ? `<div class="card"><b>${o.pcs} PCs at ${k.money(o.pay)} each, and ${k.money(o.bonus)} when the last one is done.</b><span>All the same, and they send the parts. You would have ${k.many(o.days, 'day')}. This offer stands for ${k.many(OFFER_DAYS, 'day')}.</span></div>` : ''}</div>
       <footer>${j ? (full ? '<p class="bad">Every place in the shop is taken. Finish something first.</p>' : `<button class="main" data-act="accept" data-id="${j.id}" data-key="accept-${j.id}">↩ Reply: “Bring it in”</button>`) : `${o ? open.signed ? '<p class="good">✓ Signed</p>' : `<button class="main" data-act="sign" data-id="${open.id}" data-key="sign-${open.id}" ${no ? 'disabled' : ''}>Sign the contract</button>${no ? `<p class="bad">${no}</p>` : ''}` : ''}<button data-act="bin" data-id="${open.id}" data-key="bin-${open.id}">Delete</button>`}</footer>`;
   };
-  return `<div class="mail ${open ? 'reading' : ''}"><nav aria-label="Folders">${Object.entries(FOLDERS).map(([f, name]) => { const n = all.filter((m) => inFolder(m, f) && !m.read).length; return `<button data-act="folder" data-id="${f}" data-key="folder-${f}" aria-pressed="${ui.folder === f}">${name}${n ? `<b>${n}</b>` : ''}</button>`; }).join('')}<small>${state.jobs.length} of ${R.maxJobs(state)} places in the shop are taken.</small></nav>
+  return `<div class="mail ${open ? 'reading' : ''}"><nav aria-label="Folders">${Object.entries(FOLDERS).map(([f, name]) => { const n = all.filter((m) => inFolder(m, f) && !quiet(m) && !m.read).length; return `<button data-act="folder" data-id="${f}" data-key="folder-${f}" aria-pressed="${ui.folder === f}">${name}${n ? `<b>${n}</b>` : ''}</button>`; }).join('')}<small>${state.jobs.length} of ${R.maxJobs(state)} places in the shop are taken.${state.contract ? `<br>${CONTRACTS[state.contract.kind].name}: ${state.contract.done} of ${state.contract.total} done.` : ''}</small></nav>
     <ul class="list" data-scroll="mail">${list.map((m) => `<li><button data-act="mail" data-id="${m.id}" data-key="mail-${m.id}" class="${m.read ? '' : 'new'}" aria-pressed="${m === open}">${face(m.from)}<span><b>${esc(m.from)}</b><i>${dayName(k, m.day)}</i></span><strong>${esc(m.subject)}</strong><small>${m.job ? `${k.money(m.job.pay)}${m.job.rush ? ', rush' : ''} · ` : ''}${esc(m.text.slice(0, 60))}</small></button></li>`).join('') || '<li class="none">Nothing here.</li>'}</ul>
     <article data-scroll="letter">${open ? `<button class="all" data-act="mail" data-id="" data-key="mail-up">‹ All mail</button>${read()}` : `<div class="empty">${ICONS.mail}<p>Choose a message to read it.</p></div>`}</article></div>`;
 }
@@ -110,7 +111,7 @@ function school(k) {
   const { state, ui } = k; const { at, lines, heads, rows } = treeMap(); const X = 158; const Y = 66; const points = R.skillPoints(state); const next = R.nextLevelXp(state);
   const spot = (id) => [at[id].x * X + 12, at[id].y * Y + 8]; const id = ui.node && TREE[ui.node] ? ui.node : null; const u = TREE[id];
   const why = id && !R.owns(state, id) ? R.whyNotUpgrade(state, id) : '';
-  return `<div class="acad"><div class="schooltop"><b>Elbow Grease <em>Academy</em></b><span><b>${k.many(points, 'skill point')}</b> to spend. ${next ? 'Each level brings one.' : 'Every 1,000 experience brings another.'}</span></div>
+  return `<div class="acad"><div class="schooltop"><b>Elbow Grease <em>Academy</em></b><span class="level">You are level <b>${R.levelOf(state)}</b>${next ? ` <progress max="${next}" value="${state.xp}" aria-label="${state.xp} of ${next} experience"></progress>` : ''}</span><span><b>${k.many(points, 'skill point')}</b> to spend. ${next ? 'Each level brings one.' : 'Every 1,000 experience brings another.'}</span></div>
     <div class="map" data-scroll="map"><div style="width:${4 * X + 8}px;height:${rows * Y + 6}px"><svg width="${4 * X}" height="${rows * Y}" aria-hidden="true">${lines.map(([a, b]) => { const [ax, ay] = spot(a); const [bx, by] = spot(b); return `<path d="M${ax + 134} ${ay + 24}C${ax + 150} ${ay + 24} ${bx - 16} ${by + 24} ${bx} ${by + 24}" class="${R.owns(state, a) ? 'lit' : ''}"/>`; }).join('')}</svg>
     ${heads.map(([b, y]) => `<h3 style="top:${y * Y + 8}px">${BRANCHES[b]}</h3>`).join('')}
     ${Object.keys(TREE).map((n) => { const [x, y] = spot(n); const has = R.owns(state, n); const shut = !has && R.whyNotUpgrade(state, n); return `<button class="${has ? 'has' : shut ? 'shut' : 'can'}" style="left:${x}px;top:${y}px" data-act="node" data-id="${n}" data-key="node-${n}" aria-pressed="${n === id}"><b>${TREE[n].name}</b><small>${has ? (TREE[n].price ? '✓ Owned' : '✓ Learned') : TREE[n].price ? k.money(TREE[n].price) : '1 point'}</small></button>`; }).join('')}</div></div>
@@ -118,9 +119,10 @@ function school(k) {
 }
 
 // Everything there is to achieve. What is won comes first, then whatever is closest.
+const PATCHES = ['#2f6b5c', '#a8432b', '#34548a', '#8a5a1c', '#6b3f73', '#3d6b34', '#8c3558']; // cloth
 export function achievements({ state, money }) {
-  const list = Object.entries(GOALS).map(([id, g]) => ({ g, won: state.goals.includes(id), n: Math.min(g.now(state), g.of) })).sort((a, b) => b.won - a.won || b.n / b.g.of - a.n / a.g.of);
-  return `<p class="soft">${state.goals.length} of ${list.length} won</p><div class="badges">${list.map(({ g, won, n }) => `<div class="badge ${won ? 'won' : ''}"><i style="--p:${won ? 1 : n / g.of}">${won ? '★' : ''}</i><b>${g.name}</b><small>${g.text}</small><small>${won ? 'Won' : `${n.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} · ${money(g.cash)}`}</small></div>`).join('')}</div>`;
+  const list = Object.entries(GOALS).map(([id, g], i) => ({ id, i, g, won: state.goals.includes(id), n: Math.min(g.now(state), g.of) })).sort((a, b) => b.won - a.won || b.n / b.g.of - a.n / a.g.of);
+  return `<p class="soft">${state.goals.length} of ${list.length} won</p><div class="badges">${list.map(({ id, i, g, won, n }) => `<div class="badge ${won ? 'won' : ''}"><i style="--p:${won ? 1 : n / g.of};--c:${PATCHES[i % PATCHES.length]}">${GOAL_SIGNS[id]}</i><b>${g.name}</b><small>${g.text}</small><small>${won ? 'Won' : `${n.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} · ${money(g.cash)}`}</small></div>`).join('')}</div>`;
 }
 const HEADLINES = [
   ['Old repair shop opens its doors again', 'A light was seen on at the back. Nobody knows who is in there, but the kettle has been heard.'], ['“They fixed it,” says local person', 'Word is getting round about the little shop with the red door. Some people have even been back twice.'],
@@ -189,7 +191,7 @@ function hum(k) {
   const { prefs, stations } = k; const at = prefs.station % stations.length; const on = prefs.music && prefs.sound;
   return `<div class="hum ${on ? 'on' : ''}"><div class="cover" style="--a:${stations[at].art[0]};--b:${stations[at].art[1]}">${'<i></i>'.repeat(9)}</div><h3>${stations[at].name}</h3><p class="soft">${stations[at].about}</p>
     <div class="keys"><button data-act="station" data-id="-1" data-key="st-prev" aria-label="Previous">⏮</button><button class="main" data-act="tune" data-key="tune" aria-label="${on ? 'Pause' : 'Play'}">${on ? '❚❚' : '▶'}</button><button data-act="station" data-id="1" data-key="st-next" aria-label="Next">⏭</button></div>
-    <label>Volume <input type="range" data-act="volume" data-key="volume" min="0" max="1" step="0.05" value="${prefs.volume}"></label></div>`;
+    <label>Volume <input type="range" data-act="tunes" data-key="tunes" min="0" max="1" step="0.05" value="${prefs.tunes}"></label></div>`;
 }
 
 export const appHtml = { mail, web, stock, plan, bank, hum };

@@ -51,7 +51,7 @@ function open() {
   await g.$('morning').onclick(); assert.equal(g.$('top').hidden, false);
 }
 { // Coming back later, the same shop is there.
-  const g = open(); assert.match(g.$('go-on').textContent, /day 2/); g.press('go-on'); assert.deepEqual([saved().day, saved().jobs.length], [2, 1]);
+  const g = open(); assert.match(g.$('where').textContent, /Day 2/); g.press('go-on'); assert.deepEqual([saved().day, saved().jobs.length], [2, 1]);
 }
 { // One customer's part is refused by another's PC, and a poor shop is not charged for a healthy capacitor.
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), cash: R.OVERDRAFT, inbox: [], callers: [] }; s.fit.owned.push('solder');
@@ -123,7 +123,7 @@ function open() {
 }
 { // A project is signed in the mail, and its PCs arrive one letter at a time.
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), callers: [], ratings: Array(30).fill(5) }; while (!s.mails.some((m) => R.standing(s, m))) { R.endDay(s); s.ratings = Array(30).fill(5); } s.jobs = []; s.callers = []; disk.set('pc-workshop', JSON.stringify(s)); const offer = s.mails.find((m) => R.standing(s, m));
-  const g = open(); g.press('go-on'); g.go('computer'); g.press('mail', offer.id); g.press('sign', offer.id); const { total } = saved().contract; assert.equal(saved().inbox.filter((j) => j.contract).length, total); assert(g.$('top').innerHTML.includes(`0 of ${total}`));
+  const g = open(); g.press('go-on'); g.go('computer'); g.press('mail', offer.id); g.press('sign', offer.id); const { total } = saved().contract; assert.equal(saved().inbox.filter((j) => j.contract).length, total); assert(g.$('computer').innerHTML.includes(`0 of ${total} done`));
   const { id } = saved().inbox.find((j) => j.contract); g.press('mail', id); g.press('accept', id); g.press('away'); g.go('bench'); g.press('giveup'); await g.answer('yes'); assert.deepEqual([saved().jobs.length, saved().inbox.filter((j) => j.contract).length], [0, total]);
 }
 { // A shop that cannot be saved is not left for the title screen, which would only find the old one on the disk.
