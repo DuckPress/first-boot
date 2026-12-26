@@ -27,6 +27,10 @@ Then open http://127.0.0.1:5190. It is made for a keyboard and mouse. Your shop 
 
 If it runs slowly, turn on compatibility mode in Settings.
 
+## As a Windows program
+
+`npm install`, and then `npm run exe`, makes `dist/First Boot-win32-x64`. Start `First Boot.exe` in there, and keep the folder together. It has its own shops: use "Save to a file" and "Open a shop file" to bring one over from the browser. F11 switches full screen on and off.
+
 ## Change it
 
 You need [Node.js](https://nodejs.org).
