@@ -11,10 +11,10 @@ Sam Sanjay Sanna Selam Siti Sofia Stefan Tala Tara Tariq Tomas Tuan Uma Valentin
 export const REGULARS = {
   'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup', 'hifi'], hello: 'Dear young person,', warm: 'You did such a lovely job last time. I have told my whole choir.', cold: 'I am giving you one more chance. My nephew says I should not.', bye: 'Kind regards, Mrs Okafor', joy: 'Oh, you clever thing. I shall sing about this on Sunday.', cross: 'I see. I shall have to ring my nephew.' },
   'Big Dave': { likes: ['score', 'loud', 'hot', 'tune'], hello: 'ALRIGHT MATE', warm: 'LAST ONE WAS SPOT ON. TOP WORK', cold: 'NOT BEING FUNNY BUT LAST TIME WAS ROUGH', bye: 'CHEERS, DAVE', joy: 'GET IN! LOOK AT THAT! COME HERE, YOU!', cross: 'NAH MATE. NAH.' },
-  'Professor Lindqvist': { likes: ['cpu', 'ram', 'storage'], hello: 'To the technician.', warm: 'Your previous work was, statistically, excellent.', cold: 'I have documented the shortcomings of your previous work. Please improve upon them.', bye: 'Prof. E. Lindqvist', joy: 'Remarkable. I have no corrections.', cross: 'I shall be writing this down.' },
+  'Professor Lindqvist': { likes: ['cpu', 'ram', 'storage', 'sluggish'], hello: 'To the technician.', warm: 'Your previous work was, statistically, excellent.', cold: 'I have documented the shortcomings of your previous work. Please improve upon them.', bye: 'Prof. E. Lindqvist', joy: 'Remarkable. I have no corrections.', cross: 'I shall be writing this down.' },
   Pixelpanda: { likes: ['score', 'case', 'style', 'lights', 'shrink', 'stream'], hello: 'hiii', warm: 'chat still talks about how good my pc runs now', cold: 'so last time was kind of not it?', bye: 'ok thx, pixelpanda', joy: 'omg. OMG. clip that', cross: 'oh. ok. that is a choice' },
-  'Mr Tan': { likes: ['replace', 'diagnose', 'storage', 'nocable'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.', joy: 'Good.', cross: 'Not good.' },
-  'Aunt Marisol': { likes: ['dust', 'case', 'virus', 'rescue'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol', joy: 'Ay, precious! You are too thin. I will bring food.', cross: 'It is fine. No, no. It is fine.' },
+  'Mr Tan': { likes: ['replace', 'diagnose', 'storage', 'nocable', 'archive'], hello: 'Hello.', warm: 'Last time was good. No complaints.', cold: 'Last time was not good.', bye: 'Tan.', joy: 'Good.', cross: 'Not good.' },
+  'Aunt Marisol': { likes: ['dust', 'case', 'virus', 'rescue', 'gauge'], hello: 'Hola, my dear!', warm: 'Everyone at dinner asked who fixed it. I said, a genius.', cold: 'I am not angry. I am only disappointed.', bye: 'Kisses, Marisol', joy: 'Ay, precious! You are too thin. I will bring food.', cross: 'It is fine. No, no. It is fine.' },
   Vesper: { likes: ['double', 'diagnose', 'hot', 'mend', 'complaint'], hello: 'It is happening again.', warm: 'You silenced it last time. I was grateful.', cold: 'Last time, you did not listen to it.', bye: 'V.', joy: 'It is quiet now. Do you hear that? No. Exactly.', cross: 'It is still in there. I can tell.' },
   'Coach Bruno': { likes: ['ram', 'cpu', 'build'], hello: "Let's go, champ!", warm: 'You brought the A game last time!', cold: 'We lost that last one. Shake it off. Do better.', bye: 'Hustle, Coach Bruno', joy: 'THAT is what I am talking about! Bring it in!', cross: 'Walk it off. Both of us. Walk it off.' },
 };
@@ -42,9 +42,9 @@ export const EMAILS = {
     ['Slideshow mode', 'Switching windows takes so long I make tea. I was told {goal} GB of memory would cure it.'],
   ],
   storage: [
-    ['Out of space again', 'I deleted every photo I could live without. Please fit at least {goal} of storage. I have a backup, so nothing needs copying.'],
-    ['One game ate my drive', 'It wants another update and there is nothing left to delete. I would like {goal} or more.'],
-    ['Wedding videos', 'I film weddings and I have run out of room for the crying. At least {goal}, please. Everything is backed up.'],
+    ['Out of space again', 'I deleted every photo I could live without. Please swap the main drive for one of at least {goal}. I have a backup, so nothing needs copying.'],
+    ['One game ate my drive', 'It wants another update and there is nothing left to delete. I would like a main drive of {goal} or more.'],
+    ['Wedding videos', 'I film weddings and I have run out of room for the crying. A main drive of at least {goal}, please. Everything is backed up.'],
   ],
   replace: [
     ['Dead {part}', 'A friend tested it and says the {part} has died. It was a {name}. The same or something better, please.'],
@@ -81,6 +81,25 @@ export const EMAILS = {
     ['No socket in the attic', 'My new room has everything except a hole in the wall for the network. Could it do without the cable? They tell me I need {goal}.'],
     ['Somebody will trip', 'The network cable runs down the stairs and across the cat. I want it gone, and I still want my internet. {goal} or better, please.'],
     ['Moving to the shed', 'The PC is going to the bottom of the garden, and a cable will not reach. {goal} should be plenty.'],
+  ],
+  archive: [
+    ['Every photo since 1998', 'I throw nothing away. I need a big drive next to the one I have, {goal} or more. It may be slow. So am I.'],
+    ['The choir archive', 'Forty years of concerts, and some of them are good. Please add a big drive for them, at least {goal}.'],
+    ['My films are homeless', 'The quick drive is for working and should stay as it is. I want a second, big one for my films. {goal} at least.'],
+  ],
+  sluggish: [
+    ['The kettle wins', 'I press the button, I make tea, I drink the tea, and then it is ready. They tell me I need a main drive that reads {goal}. I have a backup.'],
+    ['Loading', 'I have read every tip on the loading screen. All nine. I want a main drive that reads {goal}. Everything is backed up.'],
+    ['Big files, slow mornings', 'Opening one project takes until ten. Something that reads {goal} would give me my mornings back. The files are safe elsewhere.'],
+  ],
+  'gauge-temp': [['I worry about it', 'I would sleep better if I could see how warm it is. Could you put a little screen inside that tells me?']],
+  'gauge-cat': [['The landlord said no pets', 'So I would like a cat inside my computer. On a little screen, I mean. Please do not make me explain it to anyone else.']],
+  'gauge-fire': [['No chimney', 'I have always wanted a fireplace, and I live on the ninth floor. Is there a small screen that could burn quietly inside my PC?']],
+  'gauge-sea': [['A window', 'My office has no window. If the PC had a small screen inside, with the sea on it, that would help more than you think.']],
+  'no-space': [
+    ['My films are gone', 'It starts as if nothing had happened, and all of my films have left. The big drive was there yesterday.'],
+    ['Half of it is missing', 'My letters are here and my music is not. It all used to be in one computer.'],
+    ['Where did the photos go', 'Twenty years of photos on the big drive, and today there is no big drive. Please tell me it is only sulking.'],
   ],
   hifi: [
     ['There is a hiss', 'It was always there. Now I cannot stop hearing it. I would like proper sound, {goal} or better.'],

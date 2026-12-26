@@ -191,7 +191,7 @@ if (only !== 'parts') {
     next.panel = { on: true, screws: [true, true] }; view.set(next); world.updateMatrixWorld(true); const L = layoutOf(next); const lift = view.group.position;
     const psu = new THREE.Box3().setFromObject(view.part('psu')).translate(lift.clone().negate());
     // Whichever way a power cable runs, it goes round the parts. Its ends may touch what they are plugged into.
-    const solid = ['gpu', 'card1', 'card2', 'cooler', 'psu', 'ram1', 'ram2', 'fan1', 'fan2', 'fan3', 'hub', 'ssd'].flatMap((s) => { const list = []; view.part(s)?.traverse((o) => { if (o.isMesh) { o.userData.of = s; list.push(o); } }); return list; });
+    const solid = ['gpu', 'card1', 'card2', 'hdd', 'cooler', 'psu', 'ram1', 'ram2', 'fan1', 'fan2', 'fan3', 'hub', 'ssd'].flatMap((s) => { const list = []; view.part(s)?.traverse((o) => { if (o.isMesh) { o.userData.of = s; list.push(o); } }); return list; });
     for (const c of ROUTED) if (next.cables[c]) for (const r of ['loose', ...holesOf(next)]) { wires++; const path = new THREE.CatmullRomCurve3(cablePath({ ...next, routes: { [c]: r } }, c)); const long = path.getLength(); const at = path.getSpacedPoints(60).map((v) => v.clone().add(lift));
       if (at.some((v, k) => { if (!k) return false; const way = v.clone().sub(at[k - 1]); const far = way.length(); ray.set(at[k - 1], way.normalize()); ray.far = far; const [first, last] = [(k * long) / 60 < 0.25, long - (k * long) / 60 < 0.35]; return ray.intersectObjects(solid, false).some(({ object: { userData: { of } } }) => !(first && of === 'psu') && !(last && of === c)); })) crossed++; }
     ray.far = Infinity;

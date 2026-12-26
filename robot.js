@@ -74,7 +74,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   while (look('cable', null, (t) => t.kind === 'tie')) go('cable', null, (t) => t.kind === 'tie');
   all('install', 'screw');
   while (R.canFill(pc)) go('install', { coolant: 'cyan' }, (t) => t.kind === 'fill');
-  Object.assign(pc.glow, job.glow, { fault: '' });
+  Object.assign(pc.glow, job.glow, { fault: '' }); if (job.goals.face) pc.face = job.goals.face;
   pc.virus = false; // the scan on the test screen
   const result = R.pressPower(pc);
   assert(result.ok, `${job.type}: ${result.text}`);

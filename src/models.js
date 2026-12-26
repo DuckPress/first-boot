@@ -423,11 +423,11 @@ const WIRES = [0xd8b12c, 0xb3261e, 0x1b1f23, 0xd9702b, 0x1b1f23, 0xd8b12c];
 export const DRAW = {
   psu(whole, p) {
     const g = new THREE.Group(); whole.add(g); if (p.small) g.scale.set(0.624, 0.74, 0.832); // the same box, three sizes down
-    const c = { bare: 0x9aa4ab, black: 0x23272b, white: 0xe9ecec, best: 0x1b1f23 }[p.grade]; const steel = p.grade === 'bare' ? METAL : { rough: 0.55, metal: 0.4 };
+    const c = { bare: 0x9aa4ab, black: 0x23272b, white: 0xe9ecec, best: 0x1b1f23, copper: 0xa8653c, pink: 0xf0b3c8 }[p.grade]; const steel = p.grade === 'bare' ? METAL : { rough: 0.55, metal: 0.4 };
     box(g, 1.78, 0.96, 1.67, c, 0, 0, 0, { ...steel, round: 0.03 });
     box(g, 1.1, 0.52, 0.01, p.grade === 'bare' ? 0xf4f1e8 : p.grade === 'white' ? 0x8fa396 : 0x3a4046, -0.05, 0, 0.838, plain); box(g, 0.62, 0.1, 0.01, p.grade === 'best' ? 0xc99a2e : 0xf4f6f7, -0.24, 0.12, 0.845, plain); for (let i = 0; i < 3; i++) box(g, 0.5 - i * 0.1, 0.035, 0.01, p.grade === 'bare' ? 0x57646b : 0xb6bfc5, -0.3, -0.02 - i * 0.08, 0.845, plain);
     for (const [a, b] of [[-0.8, -0.4], [0.8, 0.4]]) disc(g, 0.05, 0.02, 0xc9d1d6, a, b, 0.84, 6, SHINE);
-    if (p.grade === 'best' || p.grade === 'white') for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) box(g, 0.02, 0.2, 0.38, 0x0b0d0e, 0.89, 0.28 - i * 0.28, 0.5 - k * 0.48, plain);
+    if (!['bare', 'black'].includes(p.grade)) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) box(g, 0.02, 0.2, 0.38, 0x0b0d0e, 0.89, 0.28 - i * 0.28, 0.5 - k * 0.48, plain);
     else (p.grade === 'bare' ? WIRES : WIRES.map(() => 0x15181b)).forEach((w, i) => { const m = disc(g, 0.028, 0.34, w, 1.04, -0.05 + (i % 3) * 0.06, 0.2 + Math.floor(i / 3) * 0.07, 8); m.rotation.set(0, 0, Math.PI / 2); });
   },
   board: drawBoard,
@@ -446,9 +446,15 @@ export const DRAW = {
   },
   ssd(g, p) {
     box(g, 0.89, 0.245, 0.02, 0x14181b, 0, 0, 0, plain); box(g, 0.04, 0.22, 0.024, 0xc9a54a, -0.43, 0, 0, { ...SHINE, round: 0 });
-    if (p.sink) { box(g, 0.85, 0.27, 0.05, 0x3a4046, 0, 0, 0.035, DARK); for (let i = 0; i < 5; i++) box(g, 0.83, 0.022, 0.05, 0x59636b, 0, -0.1 + i * 0.05, 0.075, { ...DARK, round: 0 }); return; }
-    for (const x of [-0.25, 0.04]) box(g, 0.22, 0.19, 0.02, 0x0f1315, x, 0, 0.02, plain); box(g, 0.5, 0.16, 0.004, p.gb >= 1000 ? 0x2f6fb0 : 0xe9e4d8, -0.1, 0, 0.032, plain);
+    if (p.sink) { box(g, 0.85, 0.27, 0.05, p.color ?? 0x3a4046, 0, 0, 0.035, DARK); for (let i = 0; i < 5; i++) box(g, 0.83, 0.022, 0.05, 0x59636b, 0, -0.1 + i * 0.05, 0.075, { ...DARK, round: 0 }); return; }
+    for (const x of [-0.25, 0.04]) box(g, 0.22, 0.19, 0.02, 0x0f1315, x, 0, 0.02, plain); box(g, 0.5, 0.16, 0.004, p.color ?? (p.gb >= 1000 ? 0x2f6fb0 : 0xe9e4d8), -0.1, 0, 0.032, plain);
   },
+  // A big drive on its side, in the cage that holds it.
+  hdd(g, p) {
+    box(g, 1.6, 0.2, 1.08, 0x23272b, 0, -0.02, 0, DARK); box(g, 1.56, 0.05, 1.04, 0xc3cbd0, 0, 0.1, 0, METAL); disc(g, 0.4, 0.02, 0xaeb8bf, -0.24, 0.13, 0, 32, METAL).rotation.x = 0; box(g, 0.62, 0.012, 0.8, 0xf4f1e8, 0.42, 0.13, 0, plain); box(g, 0.62, 0.014, 0.2, p.color, 0.42, 0.131, -0.2, plain);
+    box(g, 0.9, 0.1, 0.01, p.color, 0.1, -0.01, 0.545, plain); for (const x of [-0.78, 0.78]) box(g, 0.04, 0.32, 1.1, 0x59636b, x, 0, 0, METAL);
+  },
+  screen(g, p) { const w = mm(p.wide); const h = mm(p.high); box(g, w, h, 0.07, p.color, 0, 0, 0, PLASTIC); box(g, w - 0.08, h - 0.08, 0.01, 0x0b0d0e, 0, 0, 0.036, { rough: 0.15, round: 0 }); },
   gpu: drawCard, card: drawSmallCard, mouse: drawMouse, headset: drawHeadset,
   fan(g, p, id, slot) { const f = fan(g, 0.62, 0, 0, 0, { color: p.color, frame: p.frame, blades: p.blades, joined: p.ring, leds: p.leds }); if (slot === 'fan3') f.rotation.x = Math.PI / 2; else if (slot) f.rotation.y = -Math.PI / 2; },
   strip(g, p, id, slot, plan) {
@@ -472,6 +478,11 @@ function drawFront(g, p, { front, midY, high }, deep, midZ) {
   if (p.front === 'mesh') { face(0.05, 5, 2, new THREE.Color(c).multiplyScalar(0.55).getHex(), 0, 0, { rough: 0.7 }, 2.66); for (let y = -2.35; y <= 2.4; y += 0.19) for (let z = -0.85; z <= 0.9; z += 0.19) face(0.02, 0.11, 0.11, 0x0b0d0e, y, z, plain, 2.685); }
   if (p.front === 'padded') { for (const y of [-1.7, 0, 1.7]) face(0.14, 1.62, 2.1, new THREE.Color(c).multiplyScalar(0.8).getHex(), y, 0, { rough: 1, round: 0.07 }, 2.68); }
   if (p.front === 'wood') { face(0.1, 3.7, 2.2, 0xffffff, 0.7, 0, { tex: 'wood', tone: 0x8a5a38, tile: 3, rough: 0.5 }, 2.68); face(0.04, 0.05, 2.2, 0xc99a2e, -1.2, 0, SHINE, 2.68); for (let i = 0; i < 6; i++) face(0.03, 0.06, 1.8, 0x0b0d0e, -1.45 - i * 0.18, 0, plain, 2.66); }
+  if (p.front === 'slats') { for (let i = 0; i < 17; i++) face(0.12, 0.17, 2.1, i % 2 ? new THREE.Color(c).multiplyScalar(0.7).getHex() : c, -2.4 + i * 0.3, 0, look, 2.68); face(0.03, 5, 0.05, 0xc99a2e, 0, -0.95, SHINE, 2.75); }
+  if (p.front === 'dots') for (let i = 0; i < 3; i++) for (const [y, z] of [[[0, 0]], [[-0.45, -0.45], [0.45, 0.45]], [[-0.45, -0.45], [0, 0], [0.45, 0.45]]][i]) { const m = disc(f, 0.2, 0.05, 0xf4f6f7, 2.66, 1.75 - i * 1.75 + y, z, 24, plain); m.rotation.set(0, 0, Math.PI / 2); }
+  if (p.front === 'dots') for (const y of [-0.88, 0.88]) face(0.03, 0.05, 2, 0xf4f6f7, y, 0, plain, 2.66);
+  if (p.front === 'radio') { face(0.08, 5.1, 2.16, 0xffffff, 0, 0, { tex: 'wood', tone: 0x6b4226, tile: 3, rough: 0.45 }, 2.67); face(0.05, 2.6, 1.7, 0xcbb48a, -0.95, 0, { rough: 1 }, 2.71); for (let i = 0; i < 12; i++) face(0.03, 0.03, 1.66, 0x8a7349, -2.15 + i * 0.22, 0, plain, 2.735); face(0.04, 0.75, 1.7, 0xf2d79a, 1.1, 0, { rough: 0.4 }, 2.71); face(0.03, 0.62, 0.03, 0xb3261e, 1.1, 0.3, plain, 2.735); for (const z of [-0.55, 0.55]) disc(f, 0.24, 0.14, 0xc99a2e, 2.74, 1.95, z, 24, SHINE).rotation.set(0, 0, Math.PI / 2); }
+  if (p.front === 'moon') { const pale = p.color === 0x1a1c22; disc(f, 0.78, 0.05, pale ? 0xd9c27a : 0xc3cbd0, 2.665, 1.2, 0, 48, pale ? SHINE : { rough: 0.5, metal: 0.3 }).rotation.set(0, 0, Math.PI / 2); disc(f, 0.7, 0.06, c, 2.67, 1.38, 0.26, 48, look).rotation.set(0, 0, Math.PI / 2); for (let i = 0; i < 9; i++) face(0.02, 0.05, 1.7 - i * 0.12, pale ? 0xd9c27a : 0x9aa4ab, -0.6 - i * 0.2, 0, plain, 2.655); }
   if (p.front === 'smoked') { box(f, 0.05, 5, 2.1, 0x2a3138, 2.69, 0, 0, { transparent: true, opacity: 0.82, rough: 0.06, metal: 0.4 }); for (const z of [-1.1, 1.1]) face(0.12, 5.2, 0.08, c, 0, z, look, 2.68); }
 }
 // The slim ones: a wall with the board on it, and a sandwich goes on behind that wall.
@@ -534,7 +545,7 @@ export function drawItem(g, id) { g.add(id === 'panel' ? model('panel', 'crate')
 const cardEnd = (pc) => { const p = PARTS[pc.parts.gpu?.id]; const { at, rot = [0, 0, 0] } = layoutOf(pc).slots.gpu; return p ? V(mm(p.length) * 0.62 + (p.water ? 0.5 : 0), -0.09, mm(p.high)).applyEuler(new THREE.Euler(...rot)).add(V(...at)) : V(0, 0, 0); };
 const cooler = (pc) => PARTS[pc.parts.cooler?.id];
 // What a power cable has to go round. A liquid cooler sprawls over the whole case, so only its pump, radiator and tank count.
-const IN_THE_WAY = ['board', 'psu', 'gpu', 'card1', 'card2', 'cooler', 'ram1', 'ram2', 'ssd', 'hub', 'fan1', 'fan2', 'fan3', 'strip1', 'strip2', 'strip3'];
+const IN_THE_WAY = ['board', 'psu', 'gpu', 'card1', 'card2', 'hdd', 'screen', 'cooler', 'ram1', 'ram2', 'ssd', 'hub', 'fan1', 'fan2', 'fan3', 'strip1', 'strip2', 'strip3'];
 function obstacles(pc, L) {
   return IN_THE_WAY.filter((s) => pc.parts[s]).flatMap((s) => {
     const { id, at } = pc.parts[s]; const p = PARTS[id]; const place = L.slots[s]; const [x, y, z] = place.at;

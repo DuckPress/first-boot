@@ -6,6 +6,9 @@ export const COLOURS = {
   'Ice white': '#eaf4ff', 'Warm white': '#ffb46b', Red: '#ff1a1a', Orange: '#ff6a00', Green: '#19ff5a', Cyan: '#00e5ff', Blue: '#1f55ff', Violet: '#6a2bff', Magenta: '#ff2bd6', Pink: '#ff6fb5', Off: '#000000',
 };
 export const EFFECTS = { static: 'Steady', breathing: 'Breathing', cycle: 'Colour cycle', rainbow: 'Rainbow wave', comet: 'Comet', starry: 'Starry', heat: 'Temperature' };
+// What a small screen inside the case can show.
+export const FACES = { temp: { name: 'Temperature', words: 'the temperature' }, cat: { name: 'A cat', words: 'a cat' }, fire: { name: 'A log fire', words: 'a log fire' }, sea: { name: 'The sea', words: 'the sea' } };
+export const faceOf = (pc) => (Object.hasOwn(FACES, pc.face) ? pc.face : 'temp');
 const SMOOTH = ['static', 'breathing', 'comet', 'starry'];
 
 // `body` lists the colours that belong, `accent` the one that should appear somewhere, `light` the lamp colours that suit.
@@ -87,7 +90,7 @@ export function styleScore(pc, { theme, wish }, allPlugged) {
     const list = seen[k].filter(Boolean);
     if (list.length) weight += (w * list.filter((p) => !t.body || good.includes(p.tones[0])).length) / list.length;
   }
-  if (t.body) for (const s of ['card1', 'card2']) if (part(pc, s) && !good.includes(part(pc, s).tones[0])) weight -= 1; // a card can only spoil it
+  if (t.body) for (const s of ['card1', 'card2', 'screen']) if (part(pc, s) && !good.includes(part(pc, s).tones[0])) weight -= 1; // a card can only spoil it
   const all = Object.values(seen).flat().filter(Boolean).flatMap((p) => p.tones);
   // A theme without colours of its own wants variety instead.
   const colours = !t.body ? 40 * Math.min(1, new Set(all).size / 9) : Math.max(0, (40 * weight) / 22 - (t.accent.length && !t.accent.some((a) => all.includes(a)) ? 10 : 0));

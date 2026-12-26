@@ -171,7 +171,7 @@ for (const type of ['build', 'replace']) {
   assert(R.sellPrice(full, used) > R.sellPrice(plain, used)); assert(R.partPrice(full, 'tiger90') < R.partPrice(plain, 'tiger90'));
   assert.deepEqual([R.deliveryPrice(full, 'slow'), R.deliveryPrice(full, 'fast'), R.deliveryPrice(plain, 'slow'), R.deliveryPrice(plain, 'fast')], [0, 20, 10, 40]);
   assert(R.sellPrice(full, { id: 'tiger90' }) < R.partPrice(full, 'tiger90'), 'buying and selling back makes money');
-  const pc = R.randomPc(9, rng); assert(R.resale(full, pc) > R.resale(plain, pc)); assert.equal(R.faultCount(pc), 0);
+  let pc; do pc = R.randomPc(9, rng); while (!pc.parts.gpu); assert(R.resale(full, pc) > R.resale(plain, pc)); assert.equal(R.faultCount(pc), 0);
   pc.paste = false; const dry = R.boot(pc); pc.paste = true; delete pc.cables.fan; const still = R.boot(pc); assert.deepEqual([dry.light, still.light], ['heat', 'heat']); assert.notEqual(dry.text, still.text, 'paste seems to do nothing while the cooler is unplugged'); pc.cables.fan = true; assert(R.boot(pc).ok);
   delete pc.cables.main; pc.parts.gpu.broken = true; pc.paste = false; assert.equal(R.faultCount(pc), 3); assert.equal(R.faultCount(R.emptyPc()), 7);
   const pay = {}; for (const [k, state] of Object.entries({ plain, full })) {
@@ -714,7 +714,19 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
   // Taking a crooked card out and putting it back sets it straight, and it still has to work when an ordinary job goes back.
   const s = stateAt(TOP); pc.parts.card1.screws = [false]; const card = R.act(s, pc, R.targets(pc, 'remove').find((t) => t.slot === 'card1' && t.kind === 'part')); assert(!card.crooked && card.broken);
   const job = { pc: made({ card1: 'nightjar' }), goals: { clean: true }, before: { card1: 'nightjar' }, type: 'dust' }; job.pc.verified = true; const still = () => R.checklist(job).find((c) => /^Sound still/.test(c.text)).ok; assert(still()); delete job.pc.parts.card1; assert(!still());
-  const causes = new Set(); for (let i = 0; i < 80; i++) { const j = R.makeJob(stateAt(TOP), 'complaint', rng); if (j.type === 'complaint') causes.add(Object.keys(j.goals.cards)[0] + R.linkOf(j.pc, Object.keys(j.goals.cards)[0]).state); } assert.equal(causes.size, 8, [...causes].join());
+  const causes = new Set(); for (let i = 0; i < 150; i++) { const j = R.makeJob(stateAt(TOP), 'complaint', rng); if (j.type === 'complaint') causes.add(Object.keys(j.goals.cards)[0] + R.linkOf(j.pc, Object.keys(j.goals.cards)[0]).state); } assert.equal(causes.size, 10, [...causes].join());
+}
+// Big drives need a bay, leave no room for a water loop, and can be heard. Small screens need a wall to hang on.
+{
+  const base = { case: 'gust', psu: 'brick1000', board: 'basalt', cpu: 'volt5', cooler: 'tower', ram1: 'flux16', ram2: null, ssd: 'dash500', gpu: 'lynx70', card1: null, card2: null, hdd: null, screen: null, fan1: null, fan2: null, fan3: null, sleeves: null, hub: null, strip1: null, strip2: null, strip3: null };
+  const made = (more) => { for (let i = 0; i < 9; i++) { const pc = R.withParts(R.randomPc(1, rng), { ...base, ...more }); if (pc) return pc; } return null; }; const itx = { case: 'satchel', board: 'flinti', gpu: 'lynx70m' };
+  assert(made({ hdd: 'cellar16' })); assert(made(itx)); assert(!made({ ...itx, hdd: 'cellar2' })); assert(made({ cooler: 'tidepool' })); assert(!made({ cooler: 'tidepool', hdd: 'cellar2' }));
+  assert(R.noise(made({ cooler: 'monolith', gpu: 'lynx70q', psu: 'hush1200', hdd: 'cellar16' })) > R.noise(made({ cooler: 'monolith', gpu: 'lynx70q', psu: 'hush1200', hdd: 'cellar8q' })));
+  const pc = made({ hdd: 'cellar4' }); assert.equal(R.linkOf(pc, 'space').rate, 4000); assert.equal(R.linkOf(pc, 'sound').rate, 90); pc.cables.hdd = false; assert.equal(R.linkOf(pc, 'space').state, 'bare'); assert(R.boot(pc).ok);
+  assert(made({ screen: 'billboard' })); assert(made({ ...itx, screen: 'postcard' })); assert(!made({ ...itx, screen: 'billboard' })); assert(R.whyNowhere({ ...R.emptyPc(), parts: { case: { id: 'toastie' } } }, 'postcard'));
+  const lit = made({ screen: 'postcard' }); assert(R.screenLit(lit)); lit.cables.screen = false; assert(!R.screenLit(lit));
+  const slow = { pc: made({ ssd: 'stroll1000' }), goals: { clean: true }, before: { ssd: 'dash500' }, type: 'dust' }; assert(!R.checklist(slow).find((c) => /weaker/.test(c.text)).ok, 'a slower drive is a weaker one');
+  for (const [id, p] of Object.entries(PARTS)) if (p.type === 'ssd') assert(p.mbs > 0, id);
 }
 // A type of job stays away until three others have come in. With only three types, it never comes twice in a row. Special days have their own mix.
 for (const [xp, apart] of [[0, 1], [R.LEVELS[1], 3], [TOP, 3]]) {

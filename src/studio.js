@@ -40,6 +40,8 @@ export function createStudio(renderer, reflections) {
       const g = new THREE.Group(); drawItem(g, id); scene.add(g);
       if (PARTS[id]?.type === 'ram') { g.children[0].rotation.y = 1.2; g.rotation.z = Math.PI / 2 - 0.12; } // a stick on its edge is hardly there: lay it down and show its face
       if (PARTS[id]?.type === 'card') g.children[0].rotation.x = -1.15; // the same goes for a small card: show what hangs under it
+      if (PARTS[id]?.type === 'case') g.rotation.y = -1.35; // the front is what tells cases apart
+      if (PARTS[id]?.type === 'hdd') g.children[0].rotation.x = 0.9;
       g.traverse((o) => { if (o.name === 'lamp') o.material = new THREE.MeshBasicMaterial({ color: 0x59cfff }); });
       frame(g, w, h); album.set(id, snap(scene, camera, w, h, PAPER));
       scene.remove(g); free(g);

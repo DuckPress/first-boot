@@ -3,7 +3,7 @@ import { TREE } from './tree.js';
 import { NOTES, SYMPTOMS, ADVERTS } from './people.js';
 import { RANKS, GOALS, FINALE, ENDING } from './goals.js';
 import * as R from './rules.js';
-import { COLOURS, EFFECTS, THEMES, lighting, ledSlots } from './style.js';
+import { COLOURS, EFFECTS, FACES, faceOf, THEMES, lighting, ledSlots } from './style.js';
 import { createScene } from './scene.js';
 import { saving } from './saving.js';
 import { SIGNS } from './icons.js';
@@ -82,8 +82,8 @@ const inShop = () => ['room', 'bench', 'computer'].includes(ui.view);
 
 const job = () => (state && ui.view !== 'title' ? state.jobs.find((j) => j.id === state.bench) : null) || null;
 const targets = () => (job() && !ui.busy ? R.targets(job().pc, ui.mode, ui.held) : []);
-const demo = R.withParts(R.randomPc(1, Math.random, false), { case: 'gust', psu: 'brick1000', board: 'basaltpro', cpu: 'volt7', cooler: 'drift360', ram1: 'flux32', ram2: 'flux32', ssd: 'dash4000', gpu: 'tiger90', fan1: 'aurora', fan2: 'aurora', fan3: null, sleeves: 'sleeveb', strip1: 'silk', strip2: null, strip3: 'silk' });
-Object.assign(demo, { on: true, tidy: true, dust: [], panel: { on: true, screws: [true, true] }, glow: { color: 'Cyan', effect: 'breathing', fault: '' } });
+const demo = R.withParts(R.randomPc(1, Math.random, false), { case: 'gust', psu: 'brick1000', board: 'basaltpro', cpu: 'volt7', cooler: 'drift360', ram1: 'flux32', ram2: 'flux32', ssd: 'dash4000', gpu: 'tiger90', screen: 'billboard', fan1: 'aurora', fan2: 'aurora', fan3: null, sleeves: 'sleeveb', strip1: 'silk', strip2: null, strip3: 'silk' });
+Object.assign(demo, { on: true, heat: 56, tidy: true, dust: [], panel: { on: true, screws: [true, true] }, glow: { color: 'Cyan', effect: 'breathing', fault: '' } });
 
 // ---------- Sound ----------
 const sound = createSound(prefs);
@@ -174,14 +174,14 @@ function doTarget(t) {
   if (t.kind === 'slot') {
     ui.held = null;
     // Memory and fans usually go in several at a time, so pick up the next matching one, but never one that is known to be faulty.
-    if (held.id && !PARTS[held.id].rad && PARTS[held.id].type !== 'card') ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && !R.isElses(i, job()) && !R.whyNowhere(pc, i.id)) || null;
+    if (held.id && !PARTS[held.id].rad && !['card', 'hdd', 'screen'].includes(PARTS[held.id].type)) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && !R.isElses(i, job()) && !R.whyNowhere(pc, i.id)) || null;
   }
   if (t.kind === 'pick') ui.held = { cable: t.slot };
   if (t.kind === 'route') { ui.held = null; if (t.i >= 0) toast(routeOf(pc, t.slot) === bestRoute(pc, t.slot) ? 'It slips out of sight, right behind its plug.' : 'It comes out on the wrong side, and has to cross everything.'); }
   if (t.kind === 'paste' || (t.kind === 'fill' && !R.canFill(pc))) ui.held = null;
   if (state.free) {
     state.items = []; // parts come from nowhere and go back there
-    if (t.kind === 'slot') { ui.dept = ''; if (held.id && !PARTS[held.id].rad && PARTS[held.id].type !== 'card' && !R.whyNowhere(pc, held.id)) { ui.held = { ...held }; ui.dept = PARTS[held.id].type; } }
+    if (t.kind === 'slot') { ui.dept = ''; if (held.id && !PARTS[held.id].rad && !['card', 'hdd', 'screen'].includes(PARTS[held.id].type) && !R.whyNowhere(pc, held.id)) { ui.held = { ...held }; ui.dept = PARTS[held.id].type; } }
   } else if (out) say(`${PARTS[out.id].name} is in your stock.`);
   render();
   if (t.kind === 'slot') scene.slide(t.slot, false);
@@ -404,8 +404,9 @@ function renderPanel() {
     <div class="test"><div class="screen"><div class="pcs" inert>${clientHtml(client()).replace(/ data-(act|key)="[^"]*"/g, '')}</div>${ui.cl.shows === 'dark' ? '<span>Test screen</span>' : '<button data-act="sit" data-key="sit" aria-label="Look closer at its screen"></button>'}</div>
     <p class="heard" role="status">${ui.busy === 'boot' ? '…' : ui.screen || (pc.on ? `Under load: ${R.temperature(pc)} °C, ${R.noise(pc)} dB.` : 'Switched off.')}</p>
     <div class="row"><button class="power" data-act="power" data-key="power" ${ui.busy || !pc.parts.board ? 'disabled' : ''}>${pc.on ? 'Turn off' : 'Power'}</button>
-    ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${pc.on ? lightsHtml(pc) : ''}</div>`;
+    ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${pc.on ? faceHtml(pc) + lightsHtml(pc) : ''}</div>`;
 }
+const faceHtml = (pc) => (R.screenLit(pc) ? `<fieldset class="lights"><legend>Small screen</legend><label>It shows <select data-act="face" data-key="face">${Object.entries(FACES).map(([k, { name }]) => `<option value="${k}" ${faceOf(pc) === k ? 'selected' : ''}>${name}</option>`).join('')}</select></label></fieldset>` : '');
 function lightsHtml(pc) {
   const l = lighting(pc);
   if (!l.lit.length && !ledSlots(pc).length) return '';
@@ -934,6 +935,7 @@ addEventListener('keydown', () => { byMouse = false; }, true);
 document.addEventListener('input', (e) => {
   const { act } = e.target.dataset; const on = e.target.checked;
   if (act === 'effect') { job().pc.glow.effect = e.target.value; if (byMouse) e.target.blur(); render(); } // so E works again after a click
+  if (act === 'face') { job().pc.face = e.target.value; if (byMouse) e.target.blur(); render(); }
   if (act === 'find') { Object.assign(ui.shop, { find: e.target.value, at: '', page: '' }); render(); }
   if (act === 'sort') { ui.shop.sort = e.target.value; if (byMouse) e.target.blur(); render(); }
   if (act === 'dept') { ui.dept = e.target.value; ui.held = null; if (byMouse) e.target.blur(); render(); }

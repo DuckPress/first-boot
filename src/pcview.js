@@ -2,8 +2,8 @@
 // It needs no screen, so test.js can check that nothing the player must click is ever missing.
 import * as THREE from 'three';
 import { PARTS } from './parts.js';
-import { CABLES, FULL, neededCables } from './rules.js';
-import { COLOURS, lighting, ledKey } from './style.js';
+import { CABLES, FULL, neededCables, screenLit } from './rules.js';
+import { COLOURS, faceOf, lighting, ledKey } from './style.js';
 import { texture } from './textures.js';
 import { ROUTED, routeOf } from './cables.js';
 import { layoutOf } from './layout.js';
@@ -151,6 +151,16 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         if (t) { glow(box(pcGroup, 0.42, 0.13, 0.13, HIGHLIGHT, x + 0.36, y + 0.02, z + 0.98), t); addHit(t, x + 0.36, y, z + 0.95, 0.55, 0.36, 0.4); // from inside, because the case hides the plug itself from most sides
           for (const m of shapes) { m.material.color.set(HIGHLIGHT); glow(m, t); } addHit(t, x - 0.24, y + 0.1, z + 0.4, 0.45, 0.6, 0.7); } continue;
       }
+      if (id === 'hdd' || id === 'screen') {
+        const [x, y, z] = places[id].at; const board = places.board; const edge = board.at[0] + board.size[0] / 2; const low = board.at[1] - board.size[1] / 2;
+        const wire = (r, color, points) => { const m = finish(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((v) => new THREE.Vector3(...v))), 30, r, 8), mat(color, { rough: 0.8 })), color, { rough: 0.8 }); pcGroup.add(m); };
+        const w = id === 'screen' && PARTS[pc.parts.screen.id].wide / 180; const plug = id === 'hdd' ? [x - 0.88, y + 0.03, z + 0.25, 0.14, 0.17, 0.5] : [x - w - 0.03, y - 0.12, z + 0.05, 0.1, 0.24, 0.12];
+        if (t) { glow(box(pcGroup, ...plug.slice(3), HIGHLIGHT, ...plug.slice(0, 3)), t); addHit(t, plug[0], plug[1], plug[2] + 0.1, 0.45, 0.45, 0.6); continue; }
+        if (id === 'screen') { wire(0.022, 0x15181b, [[x - w, y - 0.12, z], [(x - w + edge) / 2, y - 0.2, z - 0.03], [edge - 0.05, Math.max(low + 0.15, y - 0.3), BOARD_Z + 0.06]]); continue; }
+        wire(0.05, 0x15181b, [[L.psuRight, places.psu.at[1] - 0.1, z + 0.25], [L.psuRight + 0.25, places.psu.at[1] - 0.25, z + 0.25], [x - 0.95, y + 0.03, z + 0.25], [x - 0.8, y, z + 0.25]]);
+        wire(0.03, 0xb3261e, [[x - 0.8, y, z - 0.15], [x - 0.95, y + 0.1, z - 0.4], [edge + 0.16, low - 0.15, -1.04], [edge + 0.12, Math.max(low + 0.2, -0.4), -1.02], [edge - 0.06, Math.max(low + 0.3, -0.18), BOARD_Z + 0.08]]);
+        continue;
+      }
       const tube = CABLES[id].tube;
       const path = tube ? tubePath(pc, id) : new THREE.CatmullRomCurve3(cablePath(pc, id));
       const strand = (r, color, look = {}, dx = 0, dy = 0) => { const m = finish(new THREE.Mesh(new THREE.TubeGeometry(path, tube ? 90 : 40, r, 10), mat(color, look)), color, look); m.position.set(dx, dy, -dx); m.castShadow = m.receiveShadow = !look.transparent; pcGroup.add(m); if (move && m.material.emissive) glow(m, move); return m; };
@@ -186,6 +196,10 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     if (pc.tidy) for (const id of ROUTED) if (pc.cables[id]) { const p = new THREE.CatmullRomCurve3(cablePath(pc, id)).getPointAt(0.3); box(pcGroup, 0.2, 0.06, 0.2, 0x0b0d0e, p.x, p.y, p.z, { round: 0.02 }); }
     if (PARTS[pc.parts.cooler?.id]?.loop && pc.coolant.level) { const h = (1.06 * pc.coolant.level) / FULL; const m = disc(pcGroup, 0.29, h, liquid(), TANK_AT.x, TANK_AT.y - 0.5 + h / 2, TANK_AT.z, 24, { rough: 0.1, emissive: liquid(), emissiveIntensity: 0.07, transparent: pc.coolant.color === 'clear', opacity: 0.6 }); m.rotation.x = 0; }
 
+    if (pc.parts.screen && pc.on && screenLit(pc)) {
+      const { wide, high } = PARTS[pc.parts.screen.id]; const [x, y, z] = places.screen.at; const what = faceOf(pc) === 'temp' ? `temp ${Math.round(pc.heat || 40)}` : faceOf(pc);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(wide / 90 - 0.1, high / 90 - 0.1), new THREE.MeshBasicMaterial({ map: texture('face', what) })); m.position.set(x, y, z + 0.045); pcGroup.add(m);
+    }
     pc.dust.forEach((d, i) => {
       if (!d || !pc.parts.case) return;
       const [x, y, z] = L.dust[i];
