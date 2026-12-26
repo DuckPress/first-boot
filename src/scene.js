@@ -177,7 +177,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const player = { x: 0, z: 11, yaw: 0, pitch: -0.16 };
   // Where you end up standing when you step away from the bench or the desk.
   const STAND = { bench: { x: 0, z: 7.4, yaw: 0, pitch: -0.26 }, desk: { x: -8.4, z: 4.9, yaw: 0.45, pitch: -0.22 } };
-  const SOLID = [[-4.8, 4.8, -3.7, 2.6], [-14.6, -7.6, -3.6, 2.4], [6.4, 12.8, -5, -2.1], [8, 10, 9.1, 14.1]]; // bench, desk, shelf, counter
+  const SOLID = [[-4.8, 4.8, -3.7, 2.6], [-14.6, -7.6, -3.6, 2.4], [6.4, 12.8, -5, -2.1], [8, 10, 9.1, 14.1], [13.3, 17, 11.7, 15], [-16.6, -14.2, -5, -2.4]]; // bench, desk, shelf, counter, armchair, coat stand
   const PARCELS = [-13.3, -11.1, 7.2, 11.4]; const BENCH2 = [-4.4, 2, 11.2, 14.6]; const DISPLAY = [14.9, 17, -5, 4.8]; const STANDS = [13.7, 17, -5, 4.8];
   const BACK = [[8.3, 14.9, 21.9, 25]]; const WET = [13.8, 17, 16.4, 22.4]; const PILLARS = [[-3.9, -2.9, 14.6, 15.7], [4.9, 5.9, 14.6, 15.7]];
   const BODY = 1.1;
@@ -415,7 +415,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     }
     const beat = still ? 0.2 : 0.15 + 0.1 * Math.sin(now / 220);
     pcView.pulse(beat);
-    if (!still) { pcView.spin(dt * 16); room.fall(dt * 2.4); for (const w of windows) if (w.pc && !saving.on) { w.v.spin(dt * 12); w.v.shine(now); } }
+    if (!still) { pcView.spin(dt * 16); room.fall(dt * 2.4); room.breathe(now); for (const w of windows) if (w.pc && !saving.on) { w.v.spin(dt * 12); w.v.shine(now); } }
     if (spin) { spin = Math.max(0, spin - dt / 0.5); swing(); stale = 2; }
     if (moving.length) stale = 2;
     for (const m of [...moving]) {

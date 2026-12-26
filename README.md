@@ -2,7 +2,7 @@
 
 A small repair shop, and everybody else's problems.
 
-First Boot is a first-person PC repair game for the browser. Read your mail, serve people at the counter, open up their PCs, find out what is wrong, and send them home working. There are no image or sound files in the game: everything is drawn or made in code, with [three.js](https://threejs.org). Only the customers' bodies come from elsewhere: they are based on the free (CC0) characters by [Quaternius](https://quaternius.com).
+First Boot is a first-person PC repair game for the browser. Read your mail, serve people at the counter, open up their PCs, find out what is wrong, and send them home working. There are no image or sound files in the game: nearly everything is drawn or made in code, with [three.js](https://threejs.org). An armchair, a cat and a few other things were modelled in [Blender](https://www.blender.org): they are in `models/`. The customers' bodies come from elsewhere: they are based on the free (CC0) characters by [Quaternius](https://quaternius.com).
 
 ## Play
 
@@ -36,6 +36,8 @@ npm install
 npm run build
 npm test
 ```
+
+The things from Blender are packed with `blender --background models/shop.blend --python tools/things.py`.
 
 The page loads `game.js`, which is built from `src/`, so build again after every change. `HANDOVER.md` explains how the code fits together.
 

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { box, disc, mat, bake, model } from './models.js';
 import { createBenchtop } from './benchtop.js';
 import { createShopfront, GLASS } from './shopfront.js';
+import { crafted } from './crafted.js';
 import { texture } from './textures.js';
 import { FITTINGS } from './fittings.js';
 import { REACH, SOFT } from './effects.js';
@@ -177,6 +178,10 @@ export function createRoom(scene) {
   contact(4.4, 7.4, 9, 11.6);
 
   box(room, 3.4, 0.08, 4.6, 0x46423a, 14.6, FLOOR + 0.04, 7.5, { rough: 1 }); // doormat
+  // Modelled in Blender: a chair for whoever has to wait, taken by the cat, R.'s telephone and coat, and a bowl somebody once made for him.
+  const put = (name, parent, x, y, z, turn = 0) => { const g = crafted(name); g.position.set(x, y, z); g.rotation.y = turn; parent.add(g); return g; };
+  const chairBy = put('armchair', room, 14.75, FLOOR, 13, -2.25); const cat = put('cat', chairBy, 0.05, 2.14, 0.42, 0.25); contact(6.4, 6.2, 14.75, 13);
+  put('coatstand', room, -15.3, FLOOR, -3.5, 0.75); contact(4, 4, -15.3, -3.5); put('telephone', desk, -2.5, -2.75, 0.25, 0.35); put('sweets', counter, 0.5, FLOOR + 4.29, -2.05);
 
   const picture = (name, x, w = 3.4, h = 4.65) => { const g = new THREE.Group(); g.name = 'keep'; g.position.set(x, 3, 14.94); room.add(g); box(g, w + 0.24, h + 0.24, 0.1, 0x20262b, 0, 0, 0); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture(name), roughness: 0.9 })); m.position.z = -0.07; m.rotation.y = Math.PI; m.receiveShadow = true; g.add(m); return g; };
   const poster = picture('poster1', -6.5); const poster2 = picture('poster2', -1.4);
@@ -321,6 +326,7 @@ export function createRoom(scene) {
     bench, benchtop, desk, shelf, shelf2, store, door, bench2, plinth, front, annex, stands, dress, looks, marks, get whole() { return all; }, get wet() { return sink.visible; },
     get targets() { return [desk, bench, shelf, door, counter, ...loose, ...front.targets, ...[bench2, annex, gear.keymat].filter((g) => g.visible), ...(store.visible ? [shelf2, ...(sink.visible ? [sink] : [])] : [])]; },
     setDeskKeys(kb) { const key = JSON.stringify(kb); if (deskKeys.userData.key === key) return; deskKeys.userData.key = key; deskKeys.clear(); deskKeys.add(keyboardModel(kb)); },
+    breathe(now) { cat.scale.y = 1 + 0.016 * Math.sin(now / 1100); },
     counter, monitor, sun, windowAt: -17,
     setRank(n) { frames.forEach((f, i) => { f.visible = i < n; }); },
     // Swings the door towards open or shut. Says whether it moved.

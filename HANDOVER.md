@@ -50,7 +50,7 @@ The user asked on 26 December 2026 what would make the game less "AI like". The 
 
 ## What this is
 
-First Boot is a first-person PC repair game that runs in the browser. The player runs a small repair shop: read mail, serve people at the counter, open PCs, find faults, fit parts by hand, and send them back. The user asked for something like PC Building Simulator with simpler graphics. It uses three.js 0.188 and plain JavaScript modules, bundled by esbuild into `game.js`. There are no image or sound files: everything is drawn or synthesised in code, except the customers' bodies. Those come from Quaternius's CC0 packs and are packed into `src/bodies.js`.
+First Boot is a first-person PC repair game that runs in the browser. The player runs a small repair shop: read mail, serve people at the counter, open PCs, find faults, fit parts by hand, and send them back. The user asked for something like PC Building Simulator with simpler graphics. It uses three.js 0.188 and plain JavaScript modules, bundled by esbuild into `game.js`. There are no image or sound files: everything is drawn or synthesised in code, except the customers' bodies and the things modelled in Blender. Those come from Quaternius's CC0 packs and are packed into `src/bodies.js`.
 
 The folder is `Desktop\PC Workshop` (the old name). It is a git repository, public at https://github.com/DuckPress/first-boot, so never commit anything private. Every push to `main` also updates the game people play at https://duckpress.github.io/first-boot/, so test and build first. Work in progress can go on a branch: `play-test-changes` was one, and is fully merged.
 
@@ -132,6 +132,7 @@ Browser testing tips:
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
 | `src/ports.js`, `back.js` | The sockets on the back of a PC, and which wire fits in each; how they and the wires look |
 | `src/shopfront.js`, `frontage.js` | The windows, shelf, stands and sign of the shop; which colours, letters and things there are |
+| `src/crafted.js`, `things.js` | Unpacks the things from Blender; the packed things, made by `tools/things.py` |
 | `src/benchtop.js` | What stands on the workbench: screen, keyboard, mouse, screw tray, lamp, radio and dock |
 | `src/cables.js` | Which way each power cable runs, and how neat that is |
 | `src/detour.js` | Leads a power cable round the parts in its way |
@@ -180,6 +181,8 @@ Browser testing tips:
 - The door opens for whoever comes near, and leads to a strip of pavement. The sign on its glass is `go: 'door'` and ends the day. `scene.outdoors` says where the player is
 - The houses on our side of the street are thin, because the rooms are right behind them: `row()` in `street.js`
 - The dust in the sunbeams stops at the glass. From outside, the shader starts at the wall: see `RAYS` in `effects.js`
+- **Things from Blender.** `models/shop.blend` holds an armchair, a cat, a telephone, a coat stand and a bowl of sweets, each in a collection of its own. `tools/things.py` packs every collection into `src/things.js`, `crafted(name)` in `crafted.js` unpacks one, and `room.js` puts them in their places. One unit in Blender is one unit in the room, about 20 cm, with -y as the front. Colour attributes: `shade` is baked ambient occlusion, `tint` is colour that changes within one material. The user may add things of their own to that file
+- Blender 5.3.1 is in `Downloads\blender-5.3.1` on the user's PC, without an installer. Blender Lab's own MCP server is in `blender-mcp` in the home folder, and `.mcp.json` in this folder registers it (kept out of git by `.git/info/exclude`). It needs a Blender that runs with `--online-mode`, either `--background --online-mode --command blender_mcp`, or the window with the server started in the preferences of the add-on. Plain scripts with `--background --python` work without it
 - A PC that nobody works on is melted down to a few shapes: `bake(group, true)`, used for the PCs on display and for the bench seen from the room. The number of shapes on screen matters more than their detail.
 - `setPc()` and `setRoom()` in `scene.js` do nothing when they are asked for what is already there. At the desk only about six pictures a second are drawn.
 - Free build stays shut until the ending has been seen once. `prefs.finished` remembers that, so it survives a new shop.
