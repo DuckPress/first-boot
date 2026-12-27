@@ -377,7 +377,7 @@ const mainsFace = (parent, x, y, z, h, d) => made(parent, 'mains', 0, x, y, z).s
 // The outside of a case comes from Blender: a shell for its size, a front of its own, and a side for when it is closed. See models/cases.blend.
 function drawOutside(g, p, closed) {
   const { top, bottom, front, depth, back = 0, midY, high } = layout(p); const size = isCrafted(`shell ${p.id}`) ? p.id : [top, bottom, front, depth, back].join(' ');
-  pieces(g, `shell ${size}`, p.color); pieces(g, `front ${p.id}`, p.color);
+  pieces(g, `shell ${size}`, p.color); if (!p.bare) pieces(g, `front ${p.id}`, p.color);
   if (closed) { pieces(g, `side ${size}`, p.color); if (isCrafted(`${p.id} side`)) pieces(g, `${p.id} side`, p.color); }
   if (p.front === 'glass') box(g, 0.03, high - 0.14, depth + 1.12 - 0.2, 0xbfe3ea, front + 0.115, midY, (depth - 1.12) / 2, { transparent: true, opacity: 0.13, rough: 0.04, depthWrite: false }).castShadow = false;
   if (p.front === 'smoked') box(g, 0.03, high - 0.14, depth + 1.12 - 0.2, 0x2a3138, front + 0.115, midY, (depth - 1.12) / 2, { transparent: true, opacity: 0.72, rough: 0.06, metal: 0.4 });
@@ -451,7 +451,8 @@ function drawSheet(g, p) {
 export function model(slot, id, at, plan = ANY, kb = null) {
   const p = PARTS[id];
   if (p?.type === 'keyboard') return keyboardModel(kb || p.kb);
-  if (slot === 'case') return cast(`case ${id}`, (g) => drawCase(g, { ...p, id }));
+  if (slot === 'case') return cast(`case ${id} ${at || ''}`, (g) => drawCase(g, { ...p, id, bare: at === 'open' })); // open: its front lies beside it
+  if (slot === 'front') return cast(`front ${id}`, (g) => pieces(g, `front ${id}`, p.color));
   if (slot === 'shelf') return cast(`shelf ${id}`, (g) => { const L = layout(p); const c = new THREE.Group(); c.position.set(-L.midX, -2.65 - L.bottom, -L.midZ); g.add(c); drawCase(c, { ...p, id }, true); }); // small ones stand on their feet too
   if (slot === 'panel') return cast(`panel ${id}`, (g) => drawPanel(g, { ...p, id }));
   return cast(`${id} ${at || ''} ${['fan', 'strip', 'rad', 'fits', 'cpu'].includes(p.type) ? slot : ''} ${p.rad || p.type === 'strip' ? plan.key : p.type === 'psu' && plan.slim ? 'slim' : p.brick && plan.mini ? plan.key : ''}`, (g) => (p.type === 'cooler' ? DRAW.cooler(g, p, id, at, plan) : DRAW[p.type](g, { ...p, id }, id, slot, plan, at)));

@@ -127,6 +127,7 @@ for (const type of R.JOB_TYPES) {
   }
 }
 assert.deepEqual(deskOf({ name: 'Kofi', before: { cpu: 'x' } }), deskOf({ name: 'Kofi', before: { cpu: 'y' } }), 'a desktop changes between visits');
+{ const at = (more) => deskOf({ name: 'Big Dave', before: { cpu: 'x' }, ...more }).files; assert(!at({}).includes('BEAT KEV')); assert(at({ told: 1, tale: 1 }).includes('BEAT KEV')); assert(at({ told: 4 }).includes('BABY PICS')); assert(!at({ told: 3, tale: 3 }).includes('LADS'), 'the PC of Kev looks like the one of Dave'); }
 
 // Windows stack, step aside and close in order, and Back retraces the pages you came by.
 const ui = D.freshDesk();
@@ -180,6 +181,10 @@ for (const file of readdirSync('src')) readFileSync(`src/${file}`, 'utf8').split
   ui.guide = { find: '"black <b> screen', at: 'vga' }; const html = appHtml.guides(k); look(html, 'a search'); assert(html.includes('<mark>') && !html.includes('black <b> screen')); ui.guide.find = 'xyzzy'; assert(appHtml.guides(k).includes('Nothing found'));
 }
 
+{ // While a window is dragged its title bar holds the mouse, and not the window: a double click goes to whatever holds it, and only the bar listens for one.
+  const on = {}; let held = ''; const ui = { win: [{ app: 'mail', x: 9, y: 9, z: 1 }], top: 1 }; const win = { dataset: { win: 'mail' }, style: {}, setPointerCapture() { held = 'window'; } }; const bar = { setPointerCapture() { held = 'bar'; } };
+  D.handleDrags({ addEventListener: (type, run) => { on[type] = run; } }, () => ui); D.setRoom(1000, 600, false); on.pointerdown({ target: { closest: (what) => ({ '.win': win, '[data-drag]': bar })[what] || null }, clientX: 20, clientY: 20, pointerId: 1, preventDefault() {} }); assert.equal(held, 'bar', 'a double click on a title bar goes astray');
+}
 // Every button and field has something behind it.
 const main = readFileSync('src/main.js', 'utf8'); const tidied = transformSync(main).code; const list = tidied.slice(tidied.indexOf('const ACTIONS = {')); const named = new Set([...list.slice(0, list.indexOf('\n};')).matchAll(/^  (?:async )?"?([\w-]+)"?(?:\(|:|,|$)/gm)].map((m) => m[1]));
 for (const act of acts) assert(named.has(act) || main.includes(`act === '${act}'`), `nothing happens when you press "${act}"`);

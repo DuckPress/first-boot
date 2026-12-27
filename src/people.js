@@ -9,7 +9,7 @@ Sam Sanjay Sanna Selam Siti Sofia Stefan Tala Tara Tariq Tomas Tuan Uma Valentin
 
 // Regulars remember how their last visit went. With several lines, a different one is used each time. `rush` is for those whose jobs can be urgent.
 export const REGULARS = {
-  'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup', 'hifi'], bye: 'Kind regards, Mrs Okafor',
+  'Mrs Okafor': { likes: ['virus', 'dust', 'tuneup'], bye: 'Kind regards, Mrs Okafor',
     hello: ["Dear young person,", "Hello dear, it's Mrs Okafor from the church."],
     warm: ["You did such a lovely job last time. I have told my whole choir.", "It's run beautifully since you had it, and half the choir wants your number."],
     cold: ["I'm giving you one more chance. My nephew says I shouldn't.", "My nephew wanted me to go to the big shop this time, but that's two buses."],
@@ -93,23 +93,16 @@ export const LETTERS = {
       ["Mr Adeyemi's sneezing", "Mr Adeyemi in the basses sits beside my computer when we do the programmes, and he sneezes, and he says it's the computer and not my carpet. If you could get the dust out of it then we'll know."],
     ],
     tuneup: [
-      ["Passing it on", "My nephew bought me a newer one and this is going to Blessing, who's fourteen and has her exams. It's full of dust and there are things on it I never put there. I'd be ashamed to hand it over like this. Could you do the inside and the programs as well?"],
       ["I've let it go", "It's slow, it's dirty, and it shows me adverts for a casino. I've let it go, I know I have, what with the concert. Please do whatever it needs, inside and out."],
-    ],
-    hifi: [
-      ["The Easter recording", "We recorded the Easter concert, and when I play it on my computer there's a hiss all the way through, like a gas ring. The young man who recorded it says it isn't on his copy so it must be my end. He wrote down what I should ask for. It's {goal}, or better than that."],
-      ["Choosing for the CD", "I'm choosing which songs go on the CD and I can't tell the altos from the noise the computer makes. Grace says hers is fine, she has a sound card, it says {goal} on the box. Please may I have that or better."],
     ],
   },
   'Big Dave': {
     score: [
-      ["KEV", "KEV GOT {goal} ON THAT FRAMEMARK AND HE WONT SHUT UP ABOUT IT. IM ON {now}. I NEED TO AT LEAST MATCH HIM BEFORE HES NEXT ROUND MINE. WHATEVER IT TAKES"],
       ["GAME WONT RUN RIGHT", "GOT THE NEW RALLY GAME AND ITS LIKE LOOKING AT PHOTOS OF A RALLY. BOX SAYS {goal} FRAMEMARK, MINE DOES {now}. ALREADY TURNED EVERYTHING DOWN TO LOW AND THE TREES HAVE GONE SQUARE"],
     ],
     loud: [
       ["NOISE", "SHAZ CAN HEAR IT FROM UPSTAIRS WITH THE DOOR SHUT. SHE SAYS ITS ME OR THE COMPUTER. HER SISTERS ONE IS {goal} DB SO THATS WHAT IM AFTER, {goal} OR LESS"],
       ["SOUNDS LIKE THE VAN", "FANS GO MENTAL EVERY TIME I PLAY ANYTHING. LADS CAN HEAR IT DOWN THE MIC AND THEY KEEP ASKING IF IM DRIVING. CAN YOU GET IT TO {goal} DB OR UNDER"],
-      ["BABY", "BABYS IN THE NEXT ROOM NOW AND THE PC WAKES HER UP. THEN SHE WAKES SHAZ UP. {goal} DB MAX PLEASE PAL"],
     ],
     hot: [
       ["BOILING", "THING IS ROASTING. PUT MY HAND ON THE SIDE AND TOOK IT OFF AGAIN SHARPISH. KEV RECKONS THE PROCESSOR WANTS TO BE {goal} °C OR UNDER WHEN YOUR PLAYING"],
@@ -130,7 +123,6 @@ export const LETTERS = {
     ram: [
       ["Sixty-one articles", "I keep every article open until I have finished with it, and there are at present sixty-one. The machine has {now} GB of memory. My assistant says that {goal} GB would allow this to continue, and that the alternative is to close some of them."],
       ["Insufficient memory", "The program which compares my photographs of moss stops at the four-hundredth photograph, and there are nine hundred. It reports insufficient memory and recommends {goal} GB, where I have {now}. Kindly bring it up to that figure."],
-      ["Lecture 114", "During Lecture 114 the machine took so long to move from one slide to the next that a student offered to describe the slide from memory. It has {now} GB. I am told that {goal} would be usual."],
     ],
     storage: [
       ["Main drive, full", "My main drive is full. I have deleted what could be deleted, which was very little, as I label things properly. Please replace it with one of at least {goal}. The contents have been copied in duplicate and need not concern you."],
@@ -169,7 +161,7 @@ export const LETTERS = {
   },
   'Mr Tan': {
     replace: [
-      ["Broken {part}", "The {part} is dead, the {name}. My brother tried it in his PC, also dead. Same one or better."],
+      ["Broken {part}", "The {part} is dead, the {name}. My neighbour tried it in his PC, also dead. Same one or better."],
       ["{name}", "Stopped on Tuesday. It's the {part}. I want the same or better. Not a cheaper one."],
       ["Need new {part}", "Old one is {name}. Burnt smell, black mark. Please change it. Same level or higher is OK."],
     ],
@@ -182,14 +174,13 @@ export const LETTERS = {
     heat: [["Stops after one minute", "Starts normal. One minute, off. Start again, off again. The side is hot."]],
     storage: [
       ["Drive full", "Main drive is full. Put {goal} or more. I have a backup."],
-      ["Shop accounts", "Twelve years of shop accounts, no more space. I need {goal} for the main drive, can be more. Backup is done already so nothing to copy."],
     ],
     nocable: [
-      ["Cable by the door", "Moved the shop counter, now the network cable goes across the door and people step on it. I want it without the cable. {goal} or faster."],
+      ["Cable by the door", "Moved the big table, now the network cable goes across the door and people step on it. I want it without the cable. {goal} or faster."],
       ["Wireless", "Upstairs has no network socket. Landlord will not drill. Make it wireless please, {goal}."],
     ],
     archive: [
-      ["Second drive", "Camera in my shop records all day. I need a big drive for that, {goal}. Slow is OK. Leave the first drive alone."],
+      ["Second drive", "Camera at my door records all day. I need a big drive for that, {goal}. Slow is OK. Leave the first drive alone."],
       ["More space", "Add one big drive. {goal} or more. The one inside stays, it is fine."],
     ],
   },
@@ -209,7 +200,6 @@ export const LETTERS = {
       ["They want money", "A message says my photos will be locked if I don't pay. I can still open them, I checked every one, it took me the whole afternoon and I cried twice, they're lovely. But take that thing off before it changes its mind."],
     ],
     rescue: [
-      ["The baptism", "The computer says there's no drive. There is, it has the baptism on it, and the only video of my mother dancing. Somebody told me you've got a machine that can still read them. Put everything on a {name}, one that works."],
       ["My mother's recipes", "All my mother's recipes, I typed every one with two fingers, and this morning the drive is dead. Don't ask me about copies, my son already asked me about copies. Please get them back, and put them on a {name} that works."],
     ],
     'gauge-temp': [["Like with a baby", "It sits in the sun all afternoon and I worry, like with a baby. Is there a little screen you can put inside that shows how warm it is? Then I'd just look, and I wouldn't ring you."]],
@@ -286,7 +276,6 @@ export const LETTERS = {
     build: [
       ["New signing", "I want a brand new computer, built from nothing, by you. What it has to do is on the list and the list is not up for discussion! Which parts, I don't know and I don't need to know, that's why I've got you."],
       ["For the clubhouse", "The club finally voted me the money, five to four, so this has to go right. New PC for the clubhouse, you pick the team, as long as it does everything on the list. Somebody WILL spill orange squash near it."],
-      ["For my daughter", "She's off to college and she did it all herself, the grades, the forms, the lot, I only drove the car. So I'm buying her a proper PC and I want you to build it. She wrote the list, so stick to the list."],
     ],
     showpiece: [
       ["For the trophy cabinet", "We've got an empty shelf where the cup should've been and I'm putting a computer on it. New build, {words}. And {wish}! When the other coaches come in I want them looking at that and not at me."],

@@ -5,13 +5,14 @@ import * as R from './rules.js';
 import { ROUTED, HOLES, routeOf, bestRoute } from './cables.js';
 import { ledKey } from './style.js';
 import { pageOf, seek, GUIDES } from './guides.js';
+import { byHand, opens, slackOf } from './dust.js';
 
 const DO = {
   walk: 'Look around with the mouse, and walk with W, A, S and D. Your computer is on the desk by the wall: walk up to it and press E.',
   mail: 'Open Mail. People write when something is broken.', letter: 'Choose a letter from somebody who needs a hand.', accept: 'Read what is wrong, and tell them to bring it in.',
   leavedesk: 'That is all here. Stand up.', shelf: 'Their PC is waiting. Walk up to the shelf or the workbench and press E.', counter: 'Somebody is waiting at the counter. Walk over and press E.',
   panel: 'The parts are behind the side panel. Hold the mouse button on each of its two screws, then click the panel to lift it off.',
-  dust: 'Choose Clean, and click the grey patches one by one.', drain: 'The old water has to come out first. Choose Clean, and drain the loop.',
+  dust: 'Choose Clean, and click everything that does not belong in there. Hair and cobwebs come out by hand, and what sticks needs a second blast.', front: 'The front of this case comes off. Click it: then one blast of air goes right through.', frontback: 'All clean. Put the front of the case back on.', slack: 'One plug is only halfway in, and a blast of air would blow it out. Choose Cables, and push it all the way in.', drain: 'The old water has to come out first. Choose Clean, and drain the loop.',
   out: 'This has to come out. Undo what glows: hold the mouse button on a screw, click a part to lift it.', order: 'You need a part for this. Order it from Parts & Parcel on the shop computer.',
   box: 'Your order is here. Walk to the box by the window, and hold E to cut the tape.', tomorrow: 'The part is on its way. Do something else until then, or go home by the street door.',
   hold: 'Pick up the new part from the list on the right.', place: 'Click the place that glows to put it there.', paste: 'The processor needs thermal paste before the cooler goes on. Take the grey tube, and click the processor.',
@@ -25,7 +26,7 @@ const DO = {
   line: 'Move the mouse until the part stands right over its slot.', notch: 'Compare the two yellow marks. They have to be at the same end. If not, turn it round with R.', press: 'Hold the mouse button to press, and let go while the bar is in the green.',
 };
 export const KINDS = Object.keys(DO);
-const PAGE = { walk: 'firstday', mail: 'firstday', letter: 'firstday', accept: 'firstday', leavedesk: 'firstday', shelf: 'firstday', counter: 'firstday', panel: 'opening', out: 'opening', hold: 'opening', place: 'opening', screw: 'opening', close: 'sendback', finish: 'sendback', order: 'ordering', box: 'ordering', tomorrow: 'ordering', wires: 'plugging', dock: 'plugging', power: 'plugging', line: 'pressing', notch: 'pressing', press: 'pressing' };
+const PAGE = { front: 'dust', frontback: 'dust', slack: 'dust', walk: 'firstday', mail: 'firstday', letter: 'firstday', accept: 'firstday', leavedesk: 'firstday', shelf: 'firstday', counter: 'firstday', panel: 'opening', out: 'opening', hold: 'opening', place: 'opening', screw: 'opening', close: 'sendback', finish: 'sendback', order: 'ordering', box: 'ordering', tomorrow: 'ordering', wires: 'plugging', dock: 'plugging', power: 'plugging', line: 'pressing', notch: 'pressing', press: 'pressing' };
 
 // The page about what is wrong with this PC: what it said when it was switched on, or else the page about this kind of job.
 const PAGES = GUIDES.flatMap((g) => g.pages);
@@ -78,7 +79,9 @@ function move(state, job, looked) {
   // Takes a part out, and first whatever is fixed to it.
   const out = (s) => { const own = s === 'case' && PARTS[pc.parts.case.id].kit; const over = R.SLOT_IDS.find((x) => x !== s && pc.parts[x] && !R.HALVES.includes(x) && (own ? !R.DESK_SLOTS.includes(x) && own[x] !== pc.parts[x].id : R.SLOTS[x].needs === s)); return over ? out(over) : touch('out', 'remove', null, (t) => t.slot === s); };
   if (!table && pc.coolant.murky && pc.coolant.level) { const d = touch('drain', 'clean', null, (t) => t.kind === 'drain'); if (d) return d; }
-  if (goals.clean && pc.dust.includes(true)) return touch('dust', 'clean', null, (t) => t.kind === 'dust');
+  const front = () => touch(pc.frontOff ? 'frontback' : 'front', 'clean', null, (t) => t.kind === 'front');
+  if (goals.clean && pc.dust.includes(true)) return (slackOf(pc) && touch('slack', 'cable', null, (t) => t.kind === 'cable')) || (!pc.frontOff && !pc.panel.on && opens(pc) && pc.dust.filter((d, i) => d && !byHand(pc, i)).length > 2 && front()) || touch('dust', 'clean', null, (t) => t.kind === 'dust');
+  if (pc.frontOff && !pc.panel.on) return front();
   if (!fine) for (const s of R.SLOT_IDS) if (pc.parts[s] && plan[s] === null) return out(s);
   for (const s of wrong) if (pc.parts[s]) return out(s);
   if (pc.parts[asleep] && (pc.parts[asleep].broken || pc.parts[asleep].asleep)) return out(asleep);

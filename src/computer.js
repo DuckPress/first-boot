@@ -50,7 +50,7 @@ export function handleDrags(root, getUi) {
     const win = e.target.closest('.win'); if (!win) return; const ui = getUi(); const w = ui.win.find((x) => x.app === win.dataset.win); if (!w) return;
     if (w.z !== ui.top) { w.z = ++ui.top; win.style.zIndex = w.z; for (const o of root.querySelectorAll('.win')) o.classList.toggle('front', o === win); for (const b of root.querySelectorAll('.task [data-act=task]')) b.setAttribute('aria-pressed', b.dataset.id === w.app); }
     if (room.small || w.max || !e.target.closest('[data-drag]') || e.target.closest('button')) return;
-    drag = { w, win, dx: e.clientX / room.zoom - w.x, dy: e.clientY / room.zoom - w.y }; win.setPointerCapture?.(e.pointerId); e.preventDefault();
+    drag = { w, win, dx: e.clientX / room.zoom - w.x, dy: e.clientY / room.zoom - w.y }; e.target.closest('[data-drag]').setPointerCapture?.(e.pointerId); e.preventDefault();
   });
   root.addEventListener('pointermove', (e) => { if (!drag) return; const { w, win } = drag; w.x = Math.max(60 - win.offsetWidth, Math.min(room.w - 60, e.clientX / room.zoom - drag.dx)); w.y = Math.max(0, Math.min(room.h - 34, e.clientY / room.zoom - drag.dy)); win.style.left = `${w.x}px`; win.style.top = `${w.y}px`; });
   root.addEventListener('dblclick', (e) => { if (e.target.closest('[data-drag]') && !e.target.closest('button')) e.target.closest('.win').querySelector('[data-act=win-max]')?.click(); });

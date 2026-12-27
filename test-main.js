@@ -53,7 +53,7 @@ function open() {
   g.press('new-shop'); await g.answer('normal'); await g.answer('no'); await g.answer('ok'); assert.deepEqual([saved().day, saved().jobs.length], [1, 0]);
   g.go('computer'); const [job] = saved().inbox; g.press('mail', job.id); g.press('accept', job.id); assert.deepEqual([saved().jobs[0].id, saved().cash], [job.id, 300 + job.deposit]);
   g.press('away'); g.go('bench'); assert(g.$('job').innerHTML.includes(job.subject)); g.press('mode', 'clean'); g.press('away');
-  g.go('door'); await g.answer(''); assert.equal(saved().day, 1, 'the day ended without asking'); g.go('door'); await g.answer('yes'); assert.equal(saved().day, 2, 'the night was not saved'); g.win.fire('keydown', { key: ' ' }); await until(() => g.$('morning').onclick, 'the morning'); let kept = true; g.win.fire('keydown', { key: 'Enter', preventDefault() { kept = false; } }); assert(kept, 'Enter does not open up the next day');
+  g.go('door'); await g.answer(''); assert.equal(saved().day, 1, 'the day ended without asking'); g.go('door'); await g.answer('yes'); assert.equal(saved().day, 2, 'the night was not saved'); g.win.fire('keydown', { key: ' ' }); await until(() => g.$('morning').onclick, 'the morning'); let kept = true; g.win.fire('keydown', { key: 'Enter', preventDefault() { kept = false; } }); assert(kept, 'Enter does not open up the next day'); kept = true; g.win.fire('keydown', { key: 'Enter', repeat: true, preventDefault() { kept = false; } }); assert(!kept, 'a key held down skips the summary of the day');
   await g.$('morning').onclick(); assert.equal(g.$('top').hidden, false);
 }
 { // Coming back later, the same shop is there.
@@ -65,6 +65,16 @@ function open() {
   const [other, owner] = s.jobs; other.pc.panel.on = false; s.items = [{ id: 'pika60', used: true, broken: true, keep: owner.id, caps: ['plain', 'burst'] }]; disk.set('pc-workshop', JSON.stringify(s));
   const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 0); assert.equal(g.$('toast').textContent, `That belongs to ${owner.name}.`); assert(!g.$('panel').innerHTML.includes('data-key="hold-0" aria-pressed="true"'), 'it was picked up all the same');
   g.press('solder', 0); g.$('mat').innerHTML = g.$('dialog').innerHTML; g.press('cap', 0); assert.match(g.$('mat').innerHTML, /overdraft/); await g.answer('ok'); assert.deepEqual([saved().cash, saved().items[0].caps[0]], [R.OVERDRAFT, 'plain']);
+}
+{ // What was tried on one desk says nothing about the next.
+  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), inbox: [], callers: [], later: [] }; while (s.jobs.length < 2) { const j = R.makeJob(s, 'desk'); if (j.type !== 'desk') continue; s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); } s.jobs.find((j) => j.id === s.bench).pc.parts.mic = { id: Object.keys(PARTS).find((id) => PARTS[id].type === 'mic'), screws: [] }; disk.set('pc-workshop', JSON.stringify(s));
+  const g = open(); g.press('go-on'); g.go('bench'); g.press('trydesk'); assert(g.$('panel').innerHTML.includes('check trial'), 'nothing was tried'); g.press('bench', s.jobs.find((j) => j.id !== s.bench).id); assert(!g.$('panel').innerHTML.includes('check trial'), 'the next desk shows what was tried on the last one');
+}
+{ // An infected PC shows adverts, also on the small screen, and closing them does not help for long. Sieve explains what to look for.
+  const s = { ...R.newGame(), inbox: [], callers: [], later: [], relaxed: true }; const j = R.makeJob(s, 'virus'); assert.equal(j.type, 'virus'); s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); R.plugAll(j.pc, true); assert(R.pressPower(j.pc).ok); disk.set('pc-workshop', JSON.stringify(s)); disk.delete('pc-workshop-settings');
+  const g = open(); let small = ''; g.scene.setBenchtop = (what) => { small = what.shows; }; const adverts = () => g.$('client').innerHTML.split('data-act="ad"').length - 1; g.press('go-on'); g.go('bench'); g.press('sit'); assert.equal(adverts(), 3, 'no adverts'); assert.match(small, /\|3$/, 'the small screen shows none');
+  for (let i = 0; i < 3; i++) g.press('ad', 0); assert.equal(adverts(), 0); for (let i = 0; i < 50; i++) g.frame(0.2); assert.equal(adverts(), 1, 'they never come back');
+  g.press('run', 'sieve'); g.press('scan'); await until(() => g.$('client').innerHTML.includes('things look odd'), 'the scan'); assert.match(g.$('client').innerHTML, /are programs/); g.press('tips'); assert(!g.$('client').innerHTML.includes('are programs'), 'the help cannot be folded away');
 }
 { // A damaged save is kept aside, and the game still starts.
   disk.set('pc-workshop', '{"v":2'); const g = open(); assert.equal(disk.get('pc-workshop-damaged'), '{"v":2'); assert(g.$('dialog').innerHTML.includes('could not be opened')); assert.equal(g.$('go-on').hidden, true);

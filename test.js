@@ -15,6 +15,10 @@ import { nextMove, pageAbout, pageFor, KINDS, say } from './src/coach.js';
 import { THEMES, styleScore, lighting } from './src/style.js';
 import { RANKS, GOALS, FINALE } from './src/goals.js';
 import { REGULARS, LETTERS, EMAILS } from './src/people.js';
+import { TALES } from './src/tales.js';
+import { newSong, VOICES } from './src/songs.js';
+import * as D from './src/dust.js';
+import { bestSpot, costOf, hold } from './src/card.js';
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
 const rng = seeded(7);
@@ -606,6 +610,33 @@ for (const late of [false, true]) {
   for (const type of SCHOOL.types) assert(LETTERS[SCHOOL.name][type], `the school has no letter about ${type}`);
 }
 
+// The stories of the regulars: every part comes in order, days apart and one a day at most, can be finished, and leads to the right last mail.
+{
+  assert.deepEqual(Object.keys(TALES), Object.keys(REGULARS)); const names = Object.keys(TALES);
+  const words = names.flatMap((n) => [...TALES[n].visits.map((v) => v.letter), TALES[n].good, TALES[n].cool]).flat(); for (const w of words) assert(!/[<>"&`]/.test(w), w);
+  for (const v of names.flatMap((n) => TALES[n].visits)) assert(R.JOBS[v.type], v.type);
+  for (const slip of [false, true]) {
+    const s = stateAt(TOP, { cash: 1e5 }); s.fit.owned.push('rig'); const heard = Object.fromEntries(names.map((n) => [n, []])); const ends = {}; const read = new Set();
+    for (let d = 0; d < 150 && Object.keys(ends).length < names.length; d++) {
+      const day = s.day; const mine = s.later.map((c) => c.job).filter((j) => j.tale); assert(mine.length <= 1, 'two stories on one day'); R.bringMail(s, true); s.callers = []; s.inbox = s.inbox.filter((j) => j.tale); s.cash = 1e5;
+      for (const job of [...s.inbox]) {
+        assert(!/[{}<>"`]|undefined/.test(job.text), job.text); assert.equal(R.accept(s, job.id), ''); const old = heard[job.name].at(-1); assert.equal(job.tale, heard[job.name].length + 1, 'a part of a story was skipped'); assert(!old || day - old >= 3, 'the next part came too soon');
+        const v = TALES[job.name].visits[job.tale - 1]; assert.equal(job.type, v.type); assert(!v.ok || v.ok(job.goals)); assert(v.letter[1].split(/\{\w+\}/).every((bit) => job.text.includes(bit)), job.text);
+        robot(s, job); if (slip) job.due = s.day - 2; assert(R.finish(s, job), `${job.name}, part ${job.tale} cannot go back`); heard[job.name].push(s.day); s.regulars[job.name].bad = 0; // or nobody would stay to the end
+      }
+      assert(R.fromFile(R.toFile(s)), 'a shop with a story in it does not open'); R.endDay(s, rng);
+      for (const m of s.mails) if (!read.has(m.id)) { read.add(m.id); const how = ['good', 'cool'].find((k) => TALES[m.from]?.[k][1] === m.text); if (how) { assert(!ends[m.from], 'a story ended twice'); assert.equal(heard[m.from].length, 3); ends[m.from] = how; } }
+    }
+    assert.deepEqual(Object.keys(ends).sort(), [...names].sort(), 'a story never ended'); assert(Object.values(ends).every((how) => how === (slip ? 'cool' : 'good')), JSON.stringify(ends));
+  }
+  // A story finds a place in a full mailbox, and waits there for as long as it takes.
+  { const f = stateAt(TOP); const tan = { ...R.makeJob(f, 'dust', rng, false, false, 'Mr Tan'), tale: 1 }; const full = Array.from({ length: 8 }, () => R.makeJob(f, 'dust', rng)); f.inbox = [...full]; f.later = [{ at: R.OPEN, job: tan }, { at: R.OPEN, job: R.makeJob(f, 'virus', rng) }]; assert.deepEqual(R.bringMail(f), [tan]); for (let i = 0; i < 9; i++) R.endDay(f, rng); assert(f.inbox.includes(tan) && !full.some((j) => f.inbox.includes(j)), 'a story did not wait'); }
+  // What never got read comes again, and whoever has been let down twice says no more.
+  const s = stateAt(TOP); s.tales = { 'Mr Tan': { n: 1, day: -9, bad: 0 } }; const next = () => { for (let i = 0; i < 40; i++) { R.endDay(s, rng); s.inbox = []; const c = s.later.find((x) => x.job.name === 'Mr Tan' && x.job.tale); if (c) return c.job.tale; } return 0; };
+  assert.equal(next(), 2); assert.equal(next(), 2); s.regulars['Mr Tan'] = { last: 1, bad: 2 }; s.later = []; assert.equal(next(), 0);
+  const odd = JSON.parse(JSON.stringify(s)); odd.tales = { 'Mr Tan': { n: 'x' }, Nobody: { n: 1, day: 1, bad: 0 } }; assert.deepEqual(R.upgradeSave(odd).tales, {}); const older = JSON.parse(R.toFile(s)); delete older.shop.tales; assert(R.fromFile(JSON.stringify(older)), 'a file from before the stories');
+}
+
 // Old saves carry over.
 {
   const old = { v: 1, day: 9, cash: 812, xp: 430, ratings: [5, 4], inbox: [], jobs: [{}], items: [{ id: 'ember', broken: false, used: true }], orders: ['pika60'], tools: ['quick'], bench: 3, nextId: 20 };
@@ -890,7 +921,7 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
   }
   assert(jobs / days >= 3.3 && morning / (days / 2) < 4, `${jobs / days} jobs came during the day, and ${morning / (days / 2)} in the morning`); assert.equal(R.fromFile(R.toFile(s))?.later.length, s.later.length);
 }
-{ const s = stateAt(TOP); while (R.bringMail(s, true).length || s.inbox.length < 8) R.endDay(s, rng); assert(s.inbox.filter((j) => !j.contract && !j.school).length <= 8); }
+{ const s = stateAt(TOP); while (R.bringMail(s, true).length || s.inbox.length < 8) R.endDay(s, rng); assert(s.inbox.filter((j) => !j.contract && !j.school && !j.tale).length <= 8); { const told = s.inbox.filter((j) => j.tale).map((j) => j.name); assert.equal(new Set(told).size, told.length, 'one regular tells two parts at once'); }; }
 // Expansion cards: a thick graphics card covers a slot, the smallest boards have none, and every cause of trouble looks different.
 {
   const base = { case: 'gust', psu: 'brick1000', board: 'basalt', cpu: 'volt5', cooler: 'tower', ram1: 'flux16', ram2: null, ssd: 'dash500', gpu: 'lynx70', card1: null, card2: null, fan1: null, fan2: null, fan3: null, sleeves: null, hub: null, strip1: null, strip2: null, strip3: null };
@@ -942,7 +973,7 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
   for (let d = 0; d < 150; d++) {
     R.endDay(state, rng);
     assert(state.inbox.some((j) => !j.rush && (j.type === 'virus' || j.type === 'dust')), 'a day with no free job');
-    assert(state.inbox.filter((j) => !j.school).length <= 8 && state.market.length <= 2 && state.time === R.OPEN);
+    assert(state.inbox.filter((j) => !j.school && !j.tale).length <= 8 && state.market.length <= 2 && state.time === R.OPEN);
   }
 }
 // Nothing is worth more in pieces than whole, nobody keeps what belongs to a customer, and nothing breaks that nobody sells.
@@ -983,5 +1014,39 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
     assert.equal(hold(p, p.green[0] - 0.1), 'soft'); assert.equal(hold(p, 2), 'hard'); assert(p.green[1] - p.green[0] > wide, 'it never gets easier'); assert(P.isLined(p), 'a miss knocks it off its slot'); assert.equal(hold(p, middle()), 'in');
   }
   assert(turned > 40 && turned < 95, `${turned} started the wrong way round`); assert(!Array.from({ length: 50 }, () => P.newPress('ram2', true, dice).turned).includes(true), 'the second of a pair starts the wrong way round');
+}
+// Dust: it goes while the PC runs, every kind in its own way, and only a plug that was loose already comes out.
+{
+  const dirty = (grime, box, more = {}) => { const s = { ...stateAt(TOP) }; let pc = null; while (!pc) pc = R.withParts(R.randomPc(3, rng, false), { case: box }); Object.assign(pc, { dust: Array(R.DUST_SPOTS).fill(true), grime, panel: { on: false, screws: [false, false] } }, more); R.plugAll(pc, true); assert(R.pressPower(pc).ok); return { s, pc, blow: (i) => { const t = R.targets(pc, 'clean').find((x) => x.kind === 'dust' && (i === undefined || x.i === i)); assert(t, `nothing to clean at ${i}`); R.act(s, pc, t); } }; };
+  for (const home of Object.keys(D.HOMES)) {
+    const { pc, blow } = dirty(home, 'crate'); let n = 0; while (pc.dust.includes(true)) { blow(); assert(pc.on && pc.verified, `cleaning switched a PC off (${home})`); assert((n += 1) < 13, 'the dust never goes'); }
+    assert.equal(n, 6 + D.HOMES[home].mix.filter((k) => k === 'film').length, `${home} takes ${n} clicks`); assert(!pc.thin); assert(!R.targets(pc, 'clean').length, 'something is left to click');
+  }
+  { const { pc, blow } = dirty('pets', 'crate', { slack: 'cpu' }); blow(0); assert(pc.on && pc.cables.cpu, 'pulling out hair blew a plug out'); blow(1); assert.deepEqual([pc.on, pc.verified, !!pc.cables.cpu, D.slackOf(pc)], [false, false, false, '']); assert(R.targets(pc, 'cable').some((t) => t.kind === 'cable' && t.slot === 'cpu'), 'the plug cannot go back'); }
+  { const { s, pc, blow } = dirty('plain', 'crate', { slack: 'cpu' }); const t = R.targets(pc, 'cable').find((x) => x.slot === 'cpu'); assert.match(t.label, /all the way in/); R.act(s, pc, t); assert(!pc.slack && pc.cables.cpu); while (pc.dust.includes(true)) blow(); assert(pc.cables.cpu, 'a plug that was pushed in came out all the same'); }
+  for (const box of Object.keys(PARTS).filter((id) => PARTS[id].opens)) {
+    const { s, pc, blow } = dirty('pets', box); const front = () => R.act(s, pc, R.targets(pc, 'clean').find((t) => t.kind === 'front')); front(); assert(pc.frontOff && pc.on); blow(1); assert.deepEqual(pc.dust.map((d, i) => d && D.kindAt(pc, i)).filter(Boolean), ['fur', 'fur', 'fur'], `one blast through ${box}`);
+    const job = { type: 'dust', goals: { clean: true }, before: {}, plan: {}, pc }; const open = () => R.checklist(job).some((c) => c.must && !c.ok && /^Front/.test(c.text)); assert(open(), 'a PC may go home without its front'); while (pc.dust.includes(true)) blow(); front(); assert(!pc.frontOff && !open()); assert(!R.targets(pc, 'clean').length);
+  }
+  for (const odd of [{ grime: 'constructor' }, { grime: 7, thin: 3 }, { slack: 'toString', thin: 'x' }]) { const { pc, blow } = dirty('plain', 'gust'); Object.assign(pc, odd); while (pc.dust.includes(true)) blow(); assert(pc.on, 'a strange file breaks the cleaning'); }
+  assert.equal(D.homeFrom('We have three cats and they all sleep behind it.', 5), 'pets'); assert.equal(D.homeFrom("it's sawdust mostly", 5), 'sawdust'); assert.equal(D.homeFrom('mostly flour', 5), 'flour');
+}
+// The card of the guide lies where it hides the least, stays there, and cannot be lost off the edge.
+{
+  const area = { w: 1000, h: 600 }; const sizes = [{ w: 430, h: 150 }, { w: 280, h: 220 }]; const free = bestSpot(area, sizes, []); assert.deepEqual([free.w, free.x, free.y], [430, 285, 12], 'with nothing in the way it hangs at the top');
+  const things = [{ x: 200, y: 0, w: 600, h: 180, weight: 40 }, { x: 0, y: 0, w: 1000, h: 300, weight: 1 }]; const spot = bestSpot(area, sizes, things); assert.equal(costOf(spot, things), 0, 'it hides what it points at'); assert(spot.x >= 0 && spot.y + spot.h <= 600);
+  const again = bestSpot(area, sizes, [...things, { x: spot.x, y: spot.y, w: 30, h: 30, weight: 1 }], spot); assert.deepEqual([again.x, again.y, again.w], [spot.x, spot.y, spot.w], 'it hops about for a trifle'); const moved = bestSpot(area, sizes, [{ x: spot.x, y: spot.y, w: spot.w, h: spot.h, weight: 40 }], spot); assert(moved.x !== spot.x || moved.y !== spot.y, 'it stays in the way');
+  assert.deepEqual(hold(area, { x: 5000, y: -9 }, sizes[0]), { x: 570, y: 0 }); assert(bestSpot({ w: 300, h: 200 }, [{ w: 276, h: 190 }], things).x >= 0);
+}
+// The songs on the radio: always another one, never too long, always an end, and no sour note where the tune leans on the chord.
+{
+  const dice = seeded(31); const songs = Array.from({ length: 400 }, () => newSong(dice)); let sour = 0;
+  for (const { bar, bars } of songs) {
+    const secs = bar * bars.length; assert(secs > 75 && secs < 210, `a song of ${secs} seconds`); assert.equal(bars.at(-1).length, 0, 'a song runs into the next one');
+    const end = Math.max(...bars.flatMap((notes, b) => notes.map((n) => b * bar + n.at + n.long))); assert(end + 0.9 < secs, 'the last chord still rings when the next song starts');
+    for (const n of bars.flat()) assert(VOICES.includes(n.voice) && n.note >= 36 && n.note <= 94 && n.at >= 0 && n.at < bar && n.long > 0 && n.loud > 0 && n.loud <= 1, JSON.stringify(n));
+    for (const notes of bars) { const first = notes.filter((n) => n.at === 0); for (const a of first) for (const b of first) if ((a.note - b.note + 120) % 12 === 1) sour++; }
+  }
+  assert.equal(sour, 0, `${sour} sour notes`); assert.equal(new Set(songs.map((s) => JSON.stringify(s.bars))).size, 400, 'the same song twice');
 }
 console.log(`${Object.keys(PARTS).length} parts, ${R.JOB_TYPES.length + 1} kinds of job. All checks passed`);

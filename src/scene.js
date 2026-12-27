@@ -548,6 +548,12 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       let at = null; scene.traverseVisible((o) => { if (!at && o.userData.go === go) at = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); }); if (!at || view !== 'room') return null;
       const ahead = at.clone().sub(camera.position).dot(facing()) > 0; at.project(camera); return ahead ? { x: Math.max(0.05, Math.min(0.95, (at.x + 1) / 2)), y: Math.max(0.2, Math.min(0.85, (1 - at.y) / 2)) } : { x: at.x < 0 ? 0.97 : 0.03, y: 0.5, away: true };
     },
+    // The part of the view that the PC on the bench covers, or the screen above it, for whatever wants to stay clear of them.
+    frame(what = 'pc') {
+      const g = what === 'pc' && (pcView.part('case') || pcView.part('board')); if (what === 'pc' && !g) return null; const b = new THREE.Box3().setFromObject(g || room.benchtop.glass); const r = canvas.getBoundingClientRect(); const xs = []; const ys = [];
+      for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { const v = new THREE.Vector3(x, y, z).project(camera); xs.push(r.left + ((v.x + 1) / 2) * r.width); ys.push(r.top + ((1 - v.y) / 2) * r.height); }
+      return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    },
     // Screen position of a target, used for keyboard play.
     where(target) {
       const m = pcView.spot(target);

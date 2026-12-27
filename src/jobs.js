@@ -5,6 +5,7 @@ import * as KB from './keyboards.js';
 import { neatness } from './cables.js';
 import { RAD_AT, joinAll, craft } from './loop.js';
 import { DAYS } from './days.js';
+import { homeFrom } from './dust.js';
 import { NAMES, REGULARS, LETTERS, EMAILS, RUSH } from './people.js';
 import { COLOURS, FACES, faceOf, THEMES, WISHES, STRIPS, styleScore, lighting, ledSlots, ledKey, whyNoPlug } from './style.js';
 import { ODD } from './oddjobs.js';
@@ -518,8 +519,10 @@ export const JOB_TYPES = Object.keys(JOBS);
 export const openJobs = (state) => JOB_TYPES.filter((t) => JOBS[t].level <= levelOf(state) && (!JOBS[t].able || JOBS[t].able(levelOf(state))) && (!JOBS[t].gear || hasFitting(state, JOBS[t].gear)));
 const CAN_RUSH = ['virus', 'dust', 'tuneup', 'diagnose', 'replace'];
 
+// Everybody who has a PC here already, or is on the way with one.
+export const namesAround = (state) => [...state.inbox, ...state.jobs, ...state.pickups, ...state.callers.map((c) => c.job), ...(state.later || []).map((c) => c.job)].map((j) => j.name);
 function chooseCustomer(state, type, rng) {
-  const around = [...state.inbox, ...state.jobs, ...state.pickups, ...state.callers.map((c) => c.job), ...(state.later || []).map((c) => c.job)].map((j) => j.name);
+  const around = namesAround(state);
   const regulars = Object.keys(REGULARS).filter((n) => REGULARS[n].likes.includes(type) && !around.includes(n) && (state.regulars[n]?.bad || 0) < 2);
   if (regulars.length && rng() < 0.4) return pick(regulars, rng);
   return pick(NAMES.filter((n) => !around.includes(n)), rng);
@@ -528,7 +531,13 @@ function chooseCustomer(state, type, rng) {
 export const goalsWithoutPc = ({ goals }) => !!(goals.desk || goals.keys || goals.tried);
 export const brokenSlots = (pc) => SLOT_IDS.filter((s) => pc.parts[s]?.broken);
 
-export function makeJob(state, type, rng = Math.random, canRush = false, inPerson = false, from = '') {
+// What kind of dust it is, and now and then a plug that is only halfway in. Nothing here is rolled for: the number of the job decides.
+export function soil(pc, text, id, risky) {
+  if (part(pc, 'case').kit) return;
+  const home = homeFrom(text, id); if (home !== 'plain') pc.grime = home;
+  const plug = ['gpu', 'cpu'].find((c) => pc.cables[c]); if (risky && id % 3 === 1 && plug) pc.slack = plug;
+}
+export function makeJob(state, type, rng = Math.random, canRush = false, inPerson = false, from = '', letter = null) {
   const level = levelOf(state);
   for (;;) {
     const pc = randomPc(level, rng);
@@ -540,7 +549,7 @@ export function makeJob(state, type, rng = Math.random, canRush = false, inPerso
     const name = from || chooseCustomer(state, type, rng);
     const fill = (text) => text.replace(/\{(\w+)\}/g, (_, w) => words[w]);
     const known = REGULARS[name];
-    let [subject, text] = pick(LETTERS[name.replace(/ \d+$/, '')]?.[mail] || EMAILS[mail], rng).map(fill);
+    let [subject, text] = (letter || pick(LETTERS[name.replace(/ \d+$/, '')]?.[mail] || EMAILS[mail], rng)).map(fill);
     const job = { id: state.nextId++, type, name, subject, goals: {}, refund: 0, plan: {}, ...rest, days: JOBS[type].days, xp: JOBS[type].xp, arrived: state.day, pc: work, before, brokenBefore: brokenSlots(work) };
     if (keep) work.parts[keep].keep = job.id;
     job.deposit = planCost(job.plan) + upfront;
@@ -559,6 +568,8 @@ export function makeJob(state, type, rng = Math.random, canRush = false, inPerso
       text = [say(known.hello, job.id), last && say(last >= 4 ? known.warm : known.cold, job.id >> 1), text, !inPerson && known.bye].filter(Boolean).join(inPerson ? ' ' : '\n');
     }
     job.text = text;
+    if (work.parts.case) soil(work, `${subject} ${text}`, job.id, level >= 2 && ['dust', 'tuneup'].includes(type));
+    if (state.tales?.[name]?.n) job.told = state.tales[name].n; // how much of their story shows on their desktop
     job.messy = !goalsWithoutPc(job) && neatness(work) < 1;
     if (inPerson) job.inPerson = true;
     return job;
@@ -645,6 +656,7 @@ export function checklist(job) {
   must('Seen starting up properly', pc.verified);
   if (Object.keys(before).length) must('No part swapped for a weaker one', keptValue(job));
   must('Every screw tight', !looseScrews(pc));
+  if (pc.frontOff) must('Front of the case back on', false);
   must('Side panel on', pc.panel.on);
   if (!goals.clean && !job.cannot && Object.keys(before).length) list.push({ text: 'Extra star: leave it free of dust', ok: !pc.dust.includes(true), must: false });
   return list;

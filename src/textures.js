@@ -180,9 +180,27 @@ const MAKERS = {
     for (let i = 0; i < 4; i++) { g.fillStyle = ['#ffc83d', '#e2683c', '#7ff0d0', '#fff'][i]; g.fillRect(28, 34 + i * 54, 34, 30); }
     g.fillStyle = 'rgba(10,20,30,.7)'; g.fillRect(0, h - 26, w, 26);
   }),
+  // What lies in a dusty PC, on nothing: grey fluff, long hairs, a cobweb in a corner, and a film whose colour comes from the material.
+  lint: () => paint(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const a = rnd() * 7; const d = rnd() * 54; const x = w / 2 + Math.cos(a) * d; const y = h / 2 + Math.sin(a) * d; const r = 18 + rnd() * 34; const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, 'rgba(196,190,180,.3)'); s.addColorStop(1, 'rgba(196,190,180,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); }
+    for (let i = 0; i < 950; i++) { const a = rnd() * 7; const d = (rnd() + rnd()) * 56; const x = w / 2 + Math.cos(a) * d; const y = h / 2 + Math.sin(a) * d; const l = 9 + rnd() * 22; const t = rnd() * 7; const v = 120 + rnd() * 120; g.strokeStyle = `rgba(${v},${v * 0.97},${v * 0.92},${0.2 + rnd() * 0.45})`; g.lineWidth = 0.6 + rnd() * 1.1; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(t) * l, y + Math.sin(t) * l, x + Math.cos(t + 1.3) * l * 1.2, y + Math.sin(t + 1.3) * l * 1.2); g.stroke(); }
+  }),
+  fur: () => paint(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); for (let i = 0; i < 420; i++) { const a = rnd() * 7; const d = rnd() * 46; const x = w / 2 + Math.cos(a) * d; const y = h / 2 + Math.sin(a) * d * 0.6; const t = a + 1.2 + rnd(); const l = 30 + rnd() * 62; g.strokeStyle = [`rgba(236,214,180,${0.5 + rnd() * 0.4})`, `rgba(190,140,86,${0.5 + rnd() * 0.4})`, `rgba(104,72,44,${0.4 + rnd() * 0.4})`][Math.floor(rnd() * 3)]; g.lineWidth = 0.8 + rnd() * 1.2; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + Math.cos(t) * l * 0.5, y + Math.sin(t) * l * 0.4, x + Math.cos(t + 1) * l * 0.8, y + Math.sin(t + 1) * l * 0.7, x + Math.cos(t + 1.7) * l, y + Math.sin(t + 1.7) * l * 0.8); g.stroke(); }
+  }),
+  web: () => paint(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(240,244,246,.85)'; const ways = Array.from({ length: 9 }, (_, i) => (i / 8) * (Math.PI / 2)); const at = (i, r) => [w - Math.cos(ways[i]) * r, Math.sin(ways[i]) * r]; const long = ways.map(() => 190 + rnd() * 60);
+    g.lineWidth = 1.5; ways.forEach((_, i) => { g.beginPath(); g.moveTo(w, 0); g.lineTo(...at(i, long[i])); g.stroke(); });
+    g.lineWidth = 1.1; for (let r = 26; r < 214; r += 15 + rnd() * 7) for (let i = 0; i < 8; i++) { if (rnd() < 0.12) continue; const [a, b] = [at(i, Math.min(r, long[i])), at(i + 1, Math.min(r, long[i + 1]))]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; g.beginPath(); g.moveTo(...a); g.quadraticCurveTo(m[0] + (w - m[0]) * 0.13, m[1] * 0.87, ...b); g.stroke(); }
+    for (let i = 0; i < 46; i++) { const [x, y] = at(Math.floor(rnd() * 9), 20 + rnd() * 180); g.fillStyle = `rgba(190,186,178,${0.3 + rnd() * 0.5})`; g.beginPath(); g.ellipse(x, y, 1.5 + rnd() * 5, 1 + rnd() * 3, rnd() * 3, 0, 7); g.fill(); }
+  }),
+  crust: () => paint(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const a = rnd() * 7; const d = rnd() * 70; const x = w / 2 + Math.cos(a) * d; const y = h / 2 + Math.sin(a) * d; const r = 16 + rnd() * 42; const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, 'rgba(255,255,255,.34)'); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); }
+    for (let i = 0; i < 1500; i++) { const a = rnd() * 7; const d = (rnd() + rnd()) * 60; const v = 170 + rnd() * 85; g.fillStyle = `rgba(${v},${v},${v},${0.35 + rnd() * 0.5})`; const s = 0.8 + rnd() * 2.4; g.fillRect(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, s, s); }
+  }),
   // The screen on the bench. Up close it is a real page: see client.js.
   bench: (what) => paint(640, 400, (g, w, h) => {
-    const [kind, a, b, app] = what.split('|'); const line = (text, x, y, size, color, weight = 400, font = 'system-ui, sans-serif') => { g.fillStyle = color; g.font = `${weight} ${size}px ${font}`; g.fillText(text, x, y); };
+    const [kind, a, b, app, ads] = what.split('|'); const line = (text, x, y, size, color, weight = 400, font = 'system-ui, sans-serif') => { g.fillStyle = color; g.font = `${weight} ${size}px ${font}`; g.fillText(text, x, y); };
     g.fillStyle = '#04070a'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle';
     if (kind === 'nosignal') { g.textAlign = 'center'; g.strokeStyle = '#3f6f8f'; g.lineWidth = 3; g.strokeRect(w / 2 - 120, h / 2 - 44, 240, 88); line('No signal', w / 2, h / 2, 34, '#cfe4f0', 600); }
     if (['post', 'nokeys', 'nodisk'].includes(kind)) { const mono = 'Consolas, monospace'; const say = { post: ['Tealight board check', '', 'Processor . . . . ok', 'Memory  . . . . . ok', '_'], nokeys: ['No keyboard found.', '', 'Press any key to go on.', '_'], nodisk: ['No boot device found.', '', 'Insert something to start from,', 'and press any key.', '_'] }[kind]; say.forEach((t, i) => line(t, 44, 60 + i * 40, 26, '#d8dde0', 400, mono)); }
@@ -191,6 +209,8 @@ const MAKERS = {
       const s = g.createLinearGradient(0, 0, w, h); s.addColorStop(0, a); s.addColorStop(1, b); g.fillStyle = s; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 8; i++) { g.fillStyle = ['#ffc83d', '#e2683c', '#7ff0d0', '#ffffff', '#8fb8ff', '#ffc83d', '#ffffff', '#e79ac8'][i]; g.beginPath(); g.roundRect(28 + Math.floor(i / 4) * 84, 26 + (i % 4) * 82, 44, 38, 8); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(24 + Math.floor(i / 4) * 84, 72 + (i % 4) * 82, 52, 6); }
       if (app) { g.fillStyle = '#f6f8f9'; g.beginPath(); g.roundRect(212, 50, 390, 270, 12); g.fill(); g.fillStyle = '#dfe6ea'; g.fillRect(212, 62, 390, 28); for (let i = 0; i < 5; i++) { g.fillStyle = i ? '#9fb0ba' : '#10696c'; g.fillRect(240, 124 + i * 34, between(150, 320), 12); } }
+      // The adverts of an infected PC, in the places they have on the real page.
+      for (let i = 0; i < Number(ads || 0); i++) { const x = (90 + ((i * 197) % 460)) * 0.667; const y = (50 + ((i * 113) % 250)) * 0.667; const s2 = g.createLinearGradient(x, y, x + 220, y + 116); s2.addColorStop(0, '#fff200'); s2.addColorStop(1, '#ff7a00'); g.fillStyle = '#d6001c'; g.fillRect(x, y, 220, 116); g.fillStyle = s2; g.fillRect(x + 4, y + 4, 212, 108); g.textAlign = 'center'; line(['YOU WON!', 'HATS. HATS.', 'PC is SLOW', 'WARNING'][i % 4], x + 110, y + 34, 27, '#d6001c', 900, 'Impact, sans-serif'); g.textAlign = 'left'; g.fillStyle = '#3a0a00'; g.fillRect(x + 36, y + 56, 148, 6); g.fillStyle = '#0a8428'; g.fillRect(x + 56, y + 74, 108, 26); }
       g.fillStyle = 'rgba(12,18,22,.82)'; g.fillRect(0, h - 38, w, 38); g.fillStyle = '#ffb84d'; g.beginPath(); g.ellipse(24, h - 19, 6, 11, 0, 0, 7); g.fill();
     }
   }),

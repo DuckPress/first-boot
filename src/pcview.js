@@ -11,6 +11,7 @@ import { joinsOf, closed, port, gradeOf, flowOf, airIn } from './loop.js';
 import { COLOURS, faceOf, lighting, ledKey } from './style.js';
 import { texture } from './textures.js';
 import { ROUTED } from './cables.js';
+import { kindAt, filmOf, isThin, slackOf } from './dust.js';
 import { layoutOf } from './layout.js';
 import { GEAR_SLOTS, turnOf, rightTurn } from './desk.js';
 import { BAYS, HENS, HALVES, lampOf } from './special.js';
@@ -19,7 +20,9 @@ import { lampLight, lampMaterial, markLamp, addHalo, halos } from './glow.js';
 import { BOARD_Z, bake, cast, finish, box, disc, mat, model, cablePath, tubePath, joinPath, riser, screwSpots, radiatorBox, drawLead, TANK_AT, LIQUID } from './models.js';
 
 const HIGHLIGHT = 0xffc83d;
-const RANK = { knob: 0, wire: 0, plug: 0, pull: 0, screw: 0, cable: 0, dust: 0, route: 0, pick: 0, end: 0, join: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
+// How each kind of dust is drawn: how large, how many sheets of it, and their colour. The sheets stand at all angles, so a clump looks round.
+const DUST = { lint: [0.74, 5, 0xffffff], fur: [0.86, 4, 0xffffff], web: [1.15, 1, 0xffffff], film: [1.3, 1] }; const SHEET = new THREE.PlaneGeometry(1, 1); SHEET.userData.shared = true;
+const RANK = { front: 3, knob: 0, wire: 0, plug: 0, pull: 0, screw: 0, cable: 0, dust: 0, route: 0, pick: 0, end: 0, join: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
 // Copies of moulded parts share their shapes, so only what belongs to this PC may go. Materials are left to the browser: they hold nothing
 // on the graphics card but a claim on their shader, and when the last claim goes, the next click has to wait for that shader to be built again.
 export const free = (group) => group.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); });
@@ -172,7 +175,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       const place = places[slot] || { at: [L.midX, L.midY, 0], size: [L.wide, L.high, 2.26] };
       const { at, size, mid = [0, 0, 0] } = place;
       if (slot === 'panel' ? pc.panel.on : part) {
-        const g = group(slot, slot === 'panel' ? model('panel', pc.parts.case.id) : model(slot, part.id, part.at, L, part.kb));
+        const g = group(slot, slot === 'panel' ? model('panel', pc.parts.case.id) : model(slot, part.id, slot === 'case' && pc.frontOff ? 'open' : part.at, L, part.kb));
         if (GEAR_SLOTS.includes(slot) || ['beside', ...BAYS, ...HENS, ...HALVES].includes(slot)) state(slot, g, part, p);
         if (part?.crooked) { g.rotation.set(0, -0.16, -0.1); g.position.z += 0.06; } // one end is out of its slot, and sags
         if (slot === 'panel') screws('panel', pc.panel.screws); else if (slot !== 'case') screws(slot, part.screws, part);
@@ -263,7 +266,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       }
       const card = id === 'gpu' && PARTS[pc.parts.gpu.id]; const wide = card?.watts > 225 ? 0.4 : 0.2; // two plugs side by side on a hungry card
       const plug = box(pcGroup, id === 'main' ? 0.14 : card?.shape === 'blower' ? 0.18 : wide, id === 'main' ? 0.55 : 0.14, card?.shape === 'blower' ? wide : 0.18, set ? set.color : cheap ? 0xe9e4d8 : 0x15181b, end.x, end.y, end.z); if (card && places.gpu.rot) plug.rotation.set(...places.gpu.rot);
-      if (t) { glow(plug, t); addHit(t, end.x, end.y, end.z + 0.1, 0.6, 0.6, 0.6); }
+      if (t) { glow(plug, t); addHit(t, end.x, end.y, end.z + 0.1, 0.6, 0.6, 0.6); } else if (slackOf(pc) === id) { plug.position.z += 0.07; plug.rotation.z += 0.32; } // it hangs crooked, for whoever looks
     }
     for (const t of targets) {
       const mark = (x, y, z, w, h, d, big = 0.6) => { const m = box(pcGroup, w, h, d, HIGHLIGHT, x, y, z); glow(m, t); addHit(t, x, y, z, Math.max(w, big), Math.max(h, big), Math.max(d, big)); return m; };
@@ -291,17 +294,19 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       const g = new THREE.Group();
       g.position.set(x, y, z); if (L.mini) g.scale.setScalar(0.6);
       const t = find('dust', null, i);
-      for (const [dx, dy, r] of [[0, 0, 0.17], [0.18, 0.05, 0.12], [-0.16, 0.04, 0.13], [0.04, 0.14, 0.1]]) {
-        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(0x9a9184, { rough: 1, flatShading: true }));
-        m.scale.y = 0.75;
-        m.castShadow = true;
-        m.position.set(dx, dy, 0);
+      const kind = kindAt(pc, i); const [size, sheets, color = filmOf(pc)] = DUST[kind];
+      for (let k = 0; k < sheets; k++) {
+        const m = new THREE.Mesh(SHEET, new THREE.MeshStandardMaterial({ map: texture(kind === 'film' ? 'crust' : kind), color, roughness: 1, transparent: true, opacity: isThin(pc, i) ? 0.45 : 1, depthWrite: false, side: THREE.DoubleSide }));
+        m.scale.setScalar(size * (1 - k * 0.09)); if (kind === 'web') g.position.x -= 0.3; else m.rotation.set(sheets > 1 ? Math.sin(i * 2.3 + k * 1.9) * 0.6 : 0, sheets > 1 ? Math.cos(i * 1.1 + k * 2.4) * 0.6 : 0, i * 1.7 + k * 2.1);
+        m.position.set(sheets > 1 ? Math.sin(k * 2.2 + i) * 0.07 : 0, sheets > 1 ? Math.cos(k * 1.7 + i) * 0.05 : 0, k * 0.03); m.receiveShadow = true;
         g.add(m);
-        if (t) { glow(m, t); m.userData.dim = 0.35; }
+        if (t) { glow(m, t); m.userData.dim = 0.2; }
       }
       pcGroup.add(g);
       if (t) addHit(t, x, y, z, 0.75, 0.6, 0.6);
     });
+    if (pc.frontOff && pc.parts.case) { const lies = new THREE.Group(); const f = model('front', pc.parts.case.id); f.position.set(-L.front, 0, -(L.depth - 1.12) / 2); lies.add(f); lies.position.set(L.front + 0.95, 0, (L.depth - 1.12) / 2 + 0.3); lies.rotation.y = -1; pcGroup.add(lies); }
+    { const t = find('front', 'case'); if (t) ghost(t, 0.42, L.high + 0.06, L.depth + 1.22, L.front + 0.16, L.midY, (L.depth - 1.12) / 2); }
     if (pc.parts.board) {
       ['cpu', 'dram', 'vga', 'boot'].forEach((name, i) => {
         const on = light === name || light === 'all';

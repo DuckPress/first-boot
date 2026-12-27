@@ -1,6 +1,12 @@
 # First Boot: handover for a new Claude
 
-Read this first, then the files it points to. Last updated 27 December 2026, in the evening.
+Read this first, then the files it points to. Last updated 27 December 2026, late in the evening.
+
+## In short
+
+- **The game is built, tested and reviewed.** Everything the user asked for up to 27 December 2026 is done, except the lists further down that say **Open**. No job is half finished
+- **The next aim: the user plays the new version, their notes get fixed, and then it is published.** After that come the stories for the regulars. See "What is next"
+- **The user has begun to play**, and sent a first list of notes on 28 December 2026. All seven points are built: see "The first notes from playing". They got as far as the first two or three jobs
 
 ## Where to begin
 
@@ -8,9 +14,13 @@ Read this first, then the files it points to. Last updated 27 December 2026, in 
 2. Read "What the user wants" and "Traps". Then read "What is next" and "The lists".
 3. Run all the tests once before you change anything. They take about five minutes: see "Run and test".
 
-**Left unfinished on 27 December 2026:**
-- **The Windows program is up to date.** `dist` was built on 27 December 2026 at 20:49 from the same files, and packed as `dist/First Boot for Windows.zip` (158 MB). Neither is in git. Windows may warn about it, because it is not signed
-- **The speed with the new hands was not measured.** The hands have a quarter of the faces they had, so it should not be worse
+**Where the game can be played:**
+
+| Where | Version |
+|---|---|
+| `dist/First Boot for Windows.zip`, or `First Boot.exe` in the folder beside it | Built on 28 December 2026, after the first notes from playing. Not in git, 158 MB, and not signed, so Windows may warn. Build it again after every change that the user should see: `npm run exe`, then pack the folder |
+| This folder, served on a port | The newest: see "Run and test" |
+| https://duckpress.github.io/first-boot/ | The old one from 26 December 2026 |
 
 **What is published:** only `503e4ec`, from 26 December 2026. Everybody else plays that version, and it has none of what follows.
 
@@ -29,30 +39,32 @@ Read this first, then the files it points to. Last updated 27 December 2026, in 
 | `specialty-parts` | `67a6559` | The speedups, and this handover |
 | `specialty-parts` | `d99793d` | No more late pictures in the room, and PCs on the shelves turned to show their fronts |
 | `specialty-parts` | `a76ba94` | A shutter in front of the start screen while the game loads, and parts of mini PCs that stay their owner's |
-| `specialty-parts` | the commit after `a76ba94` | Memory and cards are pressed in by hand, a guide for the first time, and new hands that hold their tools |
-| `specialty-parts` | the same commit | A review of the whole code, with its fixes: see "The review of 27 December 2026" |
+| `specialty-parts` | `137b8b7` | Memory and cards are pressed in by hand, a guide for the first time, and new hands that hold their tools |
+| `specialty-parts` | `137b8b7` | A review of the whole code, with its fixes: see "The review of 27 December 2026" |
 
-All the tests passed on all of it. Nothing of it has been pushed, not even as a branch: it exists on this PC only.
+All the tests passed on all of it. The branch `specialty-parts` was pushed to GitHub on 27 December 2026, as a backup, at the user's request. `main` was left alone on purpose, because a push there publishes the game. The older branches in the table exist on this PC only, and `specialty-parts` holds all of them.
 
 **In numbers:** 418 parts, 71 kinds of job that customers bring, 26 achievements, 93 pages of guides, about 5 hours for an average game. `game.js` is 11 MB, against 2.7 MB in the published version, nearly all of it models from Blender. Whoever plays in a browser waits for that once.
 
 ## What is next
 
-Nothing here has been started. Ask before each. On 27 December 2026 the user picked the stories for the regulars as the next new thing, and then put them on hold for the three things under "Pressing, the guide and the hands".
+**The aim: get the new version played, put right what the user finds, and publish it.** In this order, and ask before each step.
 
-1. **The user plays.** This is the biggest gap. They have not played the bench, the shop front, the Blender models, the 135 items or the guides. They chose to play when everything was done, and now it is. Expect a short list of notes, often with screenshots: find the cause of each in the code first, then propose. Good things to try first:
+1. **The user plays.** This is the biggest gap. They have not played the bench, the shop front, the Blender models, the 135 items, the guides, or anything from the last commit. Expect a short list of notes, often with screenshots: find the cause of each in the code first, then propose. What they were asked to look at is marked with a star:
    - A few repairs in a row without the dock: does plugging in get dull?
    - A job that adds a graphics card: is it clear why the screen stays black?
    - A desk job: plug in a microphone, a screen or a camera, and switch everything on
    - The file box with a red light: pull only the red drive, while the box runs
    - “It cannot be done”, and what to charge when nothing was broken
    - The guides: does somebody who is stuck find them, and do they say too much?
-   - Pressing memory in: is it fun the first time, and still bearable the tenth? How wide the green is stands in `newPress()`
-   - A new shop with the guide on: does it help, and is it out of the way soon enough?
-   - The hands: does any grip look wrong? `aim`, `roll` and `rest` in `src/held.js` turn and move a tool on the screen
-2. **Decide about publishing.** They have not asked for it. "To publish" lists the steps. Say how much larger the game has become.
-3. **Pick from the open points in the lists**, if they want more. **The stories for the regulars come first**: agree on them in a round of questions before writing. After that the largest are traces of the old owner in the shop, recorded sound, and Blender rounds 2 and 3.
-4. **A "Fast" setting** for weak graphics chips, or painting the light of the room in beforehand. Only if normal quality is not good enough for somebody. Neither is agreed.
+   - ★ Pressing memory in: is it fun the first time, and still bearable the tenth? How wide the green is stands in `newPress()`
+   - ★ A new shop with the guide on: does it help, and is it out of the way soon enough?
+   - ★ The hands: does any grip look wrong? `aim`, `roll` and `rest` in `src/held.js` turn and move a tool on the screen
+2. **Publish**, once they have played and say so. "To publish" lists the steps. Two things to tell them again before it: a first visit loads 11 MB and not 2.7, and the `.blend` files hold the path of a folder with their Windows user name. They know about the second, and pushed the branch all the same.
+3. **The user reads or plays the stories of the regulars.** They are built (see "The stories of the regulars"), and nobody has read them but Claude. The songs on the radio and the look for faults, which came after them in the user's order, are done as well: see "The songs" and "Faults found on 27 December 2026, at night". None of the three has been committed.
+4. **Other open points in the lists**, if they want more: Blender rounds 2 and 3.
+5. **Small things nobody has decided:** see the end of "The review of 27 December 2026".
+6. **A "Fast" setting** for weak graphics chips, or painting the light of the room in beforehand. Only if normal quality is not good enough for somebody. Neither is agreed. The speed with the new hands was not measured. They have a quarter of the faces they had, so it should not be worse.
 
 The PCs on the shelves were turned by 20 degrees (`TURNED` in `scene.js`), as the user wanted.
 
@@ -66,11 +78,28 @@ Every list made with the user on 26 and 27 December 2026, and how far each one i
 |---|---|---|
 | 1 | The customers' voices: regulars first, then everybody | Done |
 | 2 | Title, menus and top bar | Done. The paper notebook that was part of it has since been removed |
-| 3 | A shop somebody has lived in: a calendar, a mug ring, a faded photo, a patch of old paint | **Open.** Only R.'s mug, radio, telephone and coat are there |
-| 4 | Stories for the eight regulars, three or four linked visits each | **Open** |
-| 5 | Sound: one recorded track, and a few real screw and click sounds | **Open** |
+| 3 | A shop somebody has lived in: a calendar, a mug ring, a faded photo, a patch of old paint | Dropped by the user on 27 December 2026. R.'s mug, radio, telephone and coat stay |
+| 4 | Stories for the eight regulars, three linked visits each and a last mail | Done, on 27 December 2026. Not played |
+| 5 | Sound: one recorded track, and a few real screw and click sounds | Done another way. The user chose calm songs made up at random, so nothing is recorded or downloaded. Screws and clicks are still made in code |
 
 They were also told what only they can add: five or ten true things, such as a PC they mended or something a relative said about computers.
+
+### The songs
+
+A fourth station on the radio, "Quiet songs". `newSong()` in `src/songs.js` writes a new song each time, and `sing()` in `sound.js` plays it a bar at a time: a key, a slow pace, four or three beats, one of four instruments for the tune, a tune that comes back (AABA and the like), and an end with a few seconds of quiet. Most last between a minute and a half and three minutes. A new player hears this station first. Whoever has opened the game before keeps the station they had, because the settings were saved with it.
+
+Four songs were played into files and measured: no clicks, an end every time, and about as loud as the other stations. The user was sent two of them and has not said yet what they think. What makes them calmer or livelier: the pace (`beat`), `RHYTHMS` and `HANDS`, and the 0.35 of echo in `start()`.
+
+### The stories of the regulars
+
+Built on 27 December 2026. The user gave one true thing: they learned repair by opening an old office PC their dad had bought for the house, and from videos. It became the story of Coach Bruno and his daughter. They did not answer the other questions, so the rest is what Claude recommended, and may change.
+
+- `src/tales.js` holds every word: three visits for each, and a last mail that is `good`, or `cool` when a visit got three stars or fewer. `tellTale()` in `rules.js` puts at most one a day in place of an ordinary mail, with at least three days between the parts of one story. Two bad visits still lose a customer, and the story with them
+- `state.tales` says how far each story is. `job.tale` is the part a job tells, and `job.told` how many files of the story show on that desktop
+- They only use kinds of job that were there. Marisol needs the rescue rig, so her story starts once the shop has one
+- Ordinary letters come before, between and after the parts, so **no letter in `people.js` may contradict a story**: eight letters moved into the stories, one of Mrs Okafor's was dropped, and three of Mr Tan's were changed
+- Story mails get into a full mailbox and wait there until they are answered. Before that, half of them were lost. A simulated player who answers regulars first hears about 5 of the 8 to the end before the ending (quick 3, slow 7), and one who only takes what pays best hardly any. They go on after the ending
+- Nobody ever says what Vesper hears
 
 ### The bench and the shop front (32 questions, all settled, all built)
 
@@ -171,7 +200,7 @@ Asked for on 27 December 2026, and settled in two rounds of questions. All three
 - A new file on the shop computer, “First week”, has the basics to read again
 
 **The hands.** The research is in `reports/Hands holding repair tools.md`. The tools used to lie along the fingers, which went through them.
-- `src/handbones.js` has the bones and sizes, `tools/hand.py` models the skin in Blender (`node tools/hand.mjs <blender>`, 16 seconds), and `src/handskin.js` is the result: 4,200 faces instead of 17,378. The wrist bends now
+- `src/handbones.js` has the bones and sizes, `tools/hand.py` models the skin in Blender (`node tools/hand.mjs <blender>`, 16 seconds), and `src/handskin.js` is the result: 4,960 faces (`test-view.js` allows 5,000). The wrist bends now. On 28 December 2026 it was shaped again, because the user still saw webs: no sheet of skin between thumb and first finger any more, but a muscle with a hollow edge; the skin between the fingers ends near the knuckles; knuckles and cords on the back; nails that follow the fingertips
 - `src/held.js` says how large each tool is, how it lies in the palm, and where it points on the screen (`aim`, `roll`, `rest`). `node tools/grips.mjs` closes the fingers until they touch and writes `src/grips.js`. **Run it after every change to the bones or to a tool**: a test fails otherwise
 - The tools are modelled in `tools/parts/held.py`, as the group `held` of `tools/parts.mjs`. Never call `finish()` in such a file: the pipeline does, and twice turns everything by 90 degrees
 - PC parts are held by their edge, nearly as large as they are. The parcel knife and the hammer are in the hand now, the hammer in both
@@ -194,7 +223,36 @@ Asked for by the user: look through everything, fix what is wrong or not needed.
 
 **Left as it was, on purpose:** a dead drive counts at full value inside a used PC. With reduced motion the hammer still swings in full. The stand-in page is written twice, in `test-main.js` and `tools/monkey.mjs`. In the Hen House a full row of small computers hides the drive behind it: take one out first. These are for the user to decide, or not worth it.
 
-**Suspected, and never checked:** Enter may not open the next day until the button has faded in. Double clicking the title bar of a window on the shop computer may not enlarge it. In windows 900 to 1,077 wide the card of the guide covers part of the ticket.
+### Faults found on 27 December 2026, at night
+
+All of these were tried in a real browser window before and after, except where it says so.
+
+| Found | Fixed |
+|---|---|
+| Enter never opened the next day. The button was given the focus while the night screen was still hidden, and browsers refuse that | `#night.on` is visible at once, and only fades in |
+| A double click on a title bar did nothing on the shop computer. The window took hold of the mouse, so the click never reached the bar | `handleDrags()` lets the bar hold the mouse |
+| The card of the guide covered the ticket and the tools in windows 600 to 1,077 wide | Replaced a day later: it now finds a place by itself, see "The first notes from playing" |
+| "Switch everything on": the result of one desk job was still there on the next one. Found by reading, and tested in `test-main.js` only | `quiet()` clears it, and so does the dock |
+
+With the focus put right, a key held down would have skipped the summary of the day. `skipper()` stops that.
+
+All of `main.js` and `computer.js` was read, and in `rules.js` the money, saves, mail, jobs and the end of the day. Not read: the 3D files, `apps.js`, `jobs.js` and the odd jobs.
+
+### The first notes from playing, 28 December 2026
+
+| The user said | What was done |
+|---|---|
+| The guide covers the mail | `placeCoach()` in `main.js` lists what is on the screen and how much it matters (`inTheWay()`), and `bestSpot()` in `src/card.js` picks the place that hides least. It looks again when the camera or a window has moved. The card can be dragged, and made wider or narrower at its corner, within the page. `prefs.card` keeps that, and a button gives it back to the game |
+| Cleaning should not switch the PC off, unless something is loose | It stays on. `pc.slack` is a plug that is only halfway in: now and then in a dust job, a full service or a used PC, from level 2. A blast of air blows it out, and a PC that runs goes dark. It hangs crooked, the text says so, and under Cables it can be pushed in first |
+| Say what has to go in the virus scan | “What should go?” in Sieve, with the lines of the page in the guides. It stands open until somebody has cleaned one PC (`prefs.sieved`) |
+| Adverts should show when there is a virus | They are on the small screen of the bench as well, and new ones come 8 seconds after they are closed, but not while Sieve is open |
+| More kinds of dust | `src/dust.js`: fluff, hair and cobwebs that come out by hand, and a film that takes two blasts. Where a PC comes from (`pc.grime`) follows from its letter: cats, flour, sawdust, a shed |
+| Cases with parts that come off | Eleven cases have `opens`. With the front off, one blast takes everything that is loose. The front has to go back on before the PC leaves. The case of the first days, Crate, does not open |
+| The hand looks webbed | See “The hands” |
+
+New fields on a PC: `grime`, `thin`, `slack` and `frontOff`. All may be missing, and strange values out of a file are ignored. The number of the job decides them and no dice, so the results of seeded tests did not move.
+
+To look at the real game without touching a shop: open it in an Electron window at `x: -4000`, on port 5197, with a save of its own. A window that is hidden draws only two pictures a second, and then the camera has not arrived yet.
 
 ### Speed
 
@@ -321,7 +379,7 @@ Run both shakers after a change to `rules.js`, `jobs.js`, `loop.js` or `main.js`
 
 Serve the folder with `python -m http.server 5190 --bind 127.0.0.1`. If another program sits on 5190, use another port. Every address keeps its own shops.
 
-**Protect the user's shop.** They play at `http://127.0.0.1:5190`, and sometimes at `http://localhost:5190`. Never write to storage on either. Serve the folder a second time on another port, such as 5197, and test there: every address has its own storage. A page saves its shop as you leave it, so put a test shop in place from a page that is not the game, then open the game.
+**Protect the user's shop.** They played at `http://127.0.0.1:5190`, and sometimes at `http://localhost:5190`. On 27 December 2026 another program was on that port, so a shop kept there cannot be opened until the game is served on 5190 again. Do not stop that program without asking. Never write to storage on either. Serve the folder a second time on another port, such as 5197, and test there: every address has its own storage. A page saves its shop as you leave it, so put a test shop in place from a page that is not the game, then open the game.
 
 Browser testing tips:
 - The browser pane must be visible and the tab in front. Hidden tabs pause animation, delay pop-ups and give false speed readings.
@@ -340,6 +398,7 @@ Browser testing tips:
 |---|---|
 | `src/rules.js` | All game rules, as pure functions on a plain `state` object. No page or 3D code. Start here |
 | `src/jobs.js` | Random PCs, their faults, every kind of job, and the checklist. Part of the rules, so it is still reached as `R.makeJob` and so on |
+| `src/tales.js` | The stories of the eight regulars |
 | `src/contracts.js` | Projects for system integrators, and what popularity is called |
 | `src/parts.js`, `style.js`, `tree.js`, `fittings.js`, `goals.js`, `days.js`, `people.js` | Data: parts, themes and lights, upgrades, shop fittings, ranks and the ending, special days, and every word the game says |
 | `src/main.js` | Ties it together: saves, clock, buttons (`ACTIONS`), the bench panels, dialogs, the end of the day |
@@ -373,6 +432,8 @@ Browser testing tips:
 | `src/depth.js` | Draws what is large and solid first, without colour, so that nothing hidden is coloured |
 | `src/desk.js`, `special.js`, `specialty.js`, `oddjobs.js`, `gearmat.js` | The strange parts: desk things and power; settings, paste, drive teams and tools; the data of 60 of them; their 32 kinds of job; the windows of the tools |
 | `src/sound.js` | Every sound and the music |
+| `src/dust.js`, `card.js` | Kinds of dust and how each goes; where the card of the guide lies |
+| `src/songs.js` | Writes the songs for the station "Quiet songs", without playing them |
 | `index.html`, `desktop.css` | The page and its styles. The colours are variables at the top of `index.html`: a dark set for everything over the 3D world, and a light set for the screens inside it (`.os` and `.pcs`). Each site in the shop's browser only changes `--accent`. The adverts are ugly on purpose |
 | `robot.js`, `pacing.js` | A robot that can finish any job; whole-game pacing |
 
@@ -476,6 +537,7 @@ Browser testing tips:
 
 ## Traps that have already caught me
 
+- **Several reviewers at once can use up the user's limit.** Five of them hit the five-hour limit together on 27 December 2026. Their work was not lost: send each a message after the reset, and it goes on where it stopped. Have them write down every finding as soon as it is proved.
 - **Nothing can be drawn before the shadows have been, once.** A picture made earlier is empty and fast, and the console fills with `GL_INVALID_OPERATION`. Look at the console of the real game now and then: no test sees it.
 - **`ui.busy` locks the bench.** Whatever sets it has to clear it on every way out. Buttons that work meanwhile are listed by name in the click handler of `main.js`.
 - **Keys go to every listener.** Something that uses E or Esc for itself must call `stopImmediatePropagation()`, or the player steps back from the bench as well.
@@ -562,14 +624,15 @@ The details of 4 to 7 in the first list were Claude's own choice: the user said 
 
 **After stage 1 of the bench, 26 December 2026:** the ending comes after about 3.0, 5.2 and 8.4 hours for the same three players, 5% later, because every PC has to be plugged in. Drawing the bench takes about 9% longer on the slow test chip, and the room the same. Never checked: the new bench by a real person, on a phone, in Firefox or in compatibility mode, and nobody has listened to the sounds of the plugs.
 
-**Pacing, from simulated players:** the ending comes after about 2.9 hours for a quick player, 4.9 for an average one and 8.0 for a new one, measured on the published version. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
+**Pacing, from simulated players:** the ending comes after about 3.4 hours for a quick player, 5.4 for an average one and 8.2 for a new one, measured on 27 December 2026 with the stories (3.2, 5.1 and 8.2 just before them). The published version takes 2.9, 4.9 and 8.0. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
 
 **Looked into on 27 December 2026:** `tools/wreck.mjs` listed 76 kinds of trouble. Nobody could get stuck in any of them: the tool did not know that the board of a mini PC leaves with its case, and that a drive team really loses its files when a second drive comes out. It knows both now. One fault was real: the cooler and the brick that went out with the case came back as nobody's, so they could be sold. Now the case keeps the parts themselves (`holds` in `rules.js`), as a twin power supply does with its halves. `tools/monkey.mjs` was behind the times as well: it could not make pictures for the guides, and it pressed the key of the notebook that is gone. Both end with an error now when they find something. Errors about `kb` in `monkey.mjs` are the false alarm explained at its top.
 
 **Never checked:**
 - Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts
 - The hammer, the bubbles, the flow and the prices of the rooms, by a real person. The new sounds: nobody has listened to them
-- The guides: nobody has followed all 87 pages step by step, or looked for them while stuck. The 135 items: about ten of their jobs were looked at in the real game, and the rest only played by the robot. Phones and Firefox since the Blender models, the guides and the speedups
+- Everything in `137b8b7`, by a real person: pressing parts in, the guide for the first time, and the hands at work. Each was seen in pictures and tried with simulated input
+- The guides: nobody has followed all 93 pages step by step, or looked for them while stuck. The 135 items: about ten of their jobs were looked at in the real game, and the rest only played by the robot. Phones and Firefox since the Blender models, the guides and the speedups
 - A real person playing from day 1 to the ending. This is the biggest gap. The user has played the early days twice, but as far as we know not the later jobs, prices or minigames
 - Smoothness on the user's own screen since the last fixes, and opening a box by holding the mouse button. The second passes an automated test
 - Whether the sounds and music are pleasant, the keyboards above all. They were only measured

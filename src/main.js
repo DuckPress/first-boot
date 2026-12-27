@@ -20,6 +20,8 @@ import * as G from './gearmat.js';
 import * as B from './bending.js';
 import * as P from './pressing.js';
 import { nextMove, say as coachSays, pageAbout, pageFor } from './coach.js';
+import { bestSpot, hold, LEAST, MOST } from './card.js';
+import { byHand as pulledOut, kindAt, slackOf } from './dust.js';
 import { tubeLine } from './loop.js';
 import * as KB from './keyboards.js';
 import { keymatHtml } from './keymat.js';
@@ -42,7 +44,7 @@ const mouse = matchMedia('(pointer: fine)').matches;
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 // Says whether it worked. A private window or a full disk can refuse.
 const write = (key, value) => { try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); return true; } catch { return false; } };
-const prefs = { sound: true, music: true, volume: 0.7, mouse: 1, high: true, skin: 2, station: 0, lamp: true, text: 1, ...read(PREFS) };
+const prefs = { sound: true, music: true, volume: 0.7, mouse: 1, high: true, skin: 2, station: 3, lamp: true, text: 1, ...read(PREFS) };
 prefs.tunes ??= prefs.volume; // the music had no volume of its own once
 applyText();
 saving.on = !!prefs.compat; // before anything is drawn
@@ -186,14 +188,15 @@ function swing(id) {
 }
 function doTarget(t) {
   const { pc } = job();
-  const { held } = ui;
+  const { held } = ui; const slack = slackOf(pc); const ran = pc.on; const pulled = t.kind === 'dust' && pulledOut(pc, t.i);
   if (t.kind === 'join' && PARTS[pc.parts.tube.id].hard && held.grade === undefined) return bend(t);
   const byHand = t.kind === 'slot' && P.wantsPress(t.slot) && !state.free && !R.owns(state, 'sure'); if (byHand && !t.pressed) return startPress(t);
   const at = scene.where(t);
-  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', wire: 'grab', plug: 'push', pull: 'grab', tie: 'grab', pick: 'grab', route: 'push', knob: 'push', end: 'grab', join: 'push', untie: 'twist', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
+  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', wire: 'grab', plug: 'push', pull: 'grab', tie: 'grab', pick: 'grab', route: 'push', knob: 'push', end: 'grab', join: 'push', untie: 'twist', dust: pulled ? 'grab' : 'spray', front: 'grab', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
   if (t.kind === 'part') scene.slide(t.slot, true);
   const out = R.act(state, pc, t, held);
-  SOUNDS[t.kind === 'knob' ? 'click' : t.kind](); ui.trial = null;
+  SOUNDS[t.kind === 'knob' ? 'click' : pulled ? 'pick' : t.kind](); ui.trial = null;
+  if (t.kind === 'dust' && slack && !slackOf(pc)) { SOUNDS[ran ? 'bad' : 'pull'](); toast(ran ? 'Everything goes dark. A plug was only halfway in, and the air has blown it out.' : 'Something rattles. A plug was only halfway in, and the air has blown it out.'); }
   if (!pc.on) quiet(); else if (['plug', 'pull'].includes(t.kind)) ui.screen = '';
   if (['wire', 'pull'].includes(t.kind)) ui.held = { wire: t.slot };
   if (t.kind === 'plug') ui.held = null;
@@ -295,7 +298,7 @@ function draw() {
   scene.setPc(ui.press?.pc || pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus || ui.coach?.target || null, back); pressPose();
   const mini = PARTS[pc?.parts.case?.id]?.mini; scene.stand(ui.press ? 'press' : mat ? 'mat' : back ? (mini ? 'smallback' : 'back') : pc && (pc.on || ui.busy) ? 'screen' : mini ? 'small' : 'bench');
   const { wall } = pc ? deskOf(j) : {}; const { shows } = ui.cl;
-  scene.setBenchtop({ shows: shows === 'desk' ? `desk|${wall.join('|')}|${ui.cl.app ? 'app' : ''}` : shows, tray: pc ? R.inTray(pc) : 0, back, keys: !mat && !(pc && !back && R.DESK_SLOTS.some((s) => s !== 'headset' && pc.parts[s])), docked: docked() && R.hasFitting(state, 'dock'), lit: !!prefs.lamp && !R.powerOut(state), music: prefs.music && prefs.sound });
+  scene.setBenchtop({ shows: shows === 'desk' ? `desk|${wall.join('|')}|${ui.cl.app ? 'app' : ''}|${Math.min(4, ui.cl.ads.length) || ''}` : shows, tray: pc ? R.inTray(pc) : 0, back, keys: !mat && !(pc && !back && R.DESK_SLOTS.some((s) => s !== 'headset' && pc.parts[s])), docked: docked() && R.hasFitting(state, 'dock'), lit: !!prefs.lamp && !R.powerOut(state), music: prefs.music && prefs.sound });
   applyHands(); scene.setDeskKeys(state.desk || KB.OFFICE);
   scene.setHoldTime(R.owns(state, 'quick') ? 0.2 : 0.55);
   const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id, name: x.name });
@@ -480,10 +483,16 @@ function cablesText(pc) {
   if (ui.held?.cable) return `You have the ${R.CABLES[ui.held.cable].name}. Which way should it run?`;
   const [first] = targets(); if (!first) return R.twoSided(pc) && !R.allPlugged(pc) ? 'Everything on this side is plugged in.' : R.neatness(pc) === 1 ? 'Not a wire in sight. The air goes straight through.' : 'There are no cables yet.';
   if (first.kind === 'end') return `${many(R.looseEnds(pc).length, 'open port')}. Water has to come back to where it started, and the tank has to feed the pump.`;
+  if (first.slot && first.slot === slackOf(pc)) return 'One plug hangs a little crooked. It is only halfway in.';
   if (first.kind === 'cable') return pc.parts.pump && pc.parts.tank && !pc.parts.tube ? 'Something is unplugged. There is no tube for the water yet.' : 'Something is unplugged.';
   if (R.twoSided(pc) && !R.allPlugged(pc)) return 'Everything on this side is plugged in.';
   const all = ROUTED.filter((c) => pc.cables[c]).length; const seen = R.hidden(pc);
   return `${seen} of ${many(all, 'cable')} out of sight. ${first.kind === 'untie' ? 'Tied down as it is.' : seen === all ? 'Now to keep them there.' : 'What hangs in front stands in the wind.'}`;
+}
+function cleanText(pc) {
+  if (!pc.dust.includes(true)) return pc.frontOff ? 'No dust left. The front still has to go back on.' : 'No dust left. Lovely.';
+  const kinds = new Set(pc.dust.map((d, i) => d && kindAt(pc, i)));
+  return ['Click what does not belong in there.', kinds.has('fur') && 'The hair has wound itself round everything, and has to come out by hand.', kinds.has('web') && 'Cobwebs come down by hand.', kinds.has('film') && 'Some of it sticks, and takes a second blast.', slackOf(pc) && 'One plug hangs a little crooked.'].filter(Boolean).join(' ');
 }
 function wiresText(pc) {
   if (!pc.parts.case) return 'There is no back yet, only a mat.';
@@ -496,7 +505,7 @@ function renderPanel() {
   if ($('panel').hidden) return;
   const { pc } = j;
   const n = targets().length;
-  const about = ui.mode === 'back' ? wiresText(pc) : pc.panel.on && ui.mode !== 'remove' ? (n && ui.mode === 'cable' ? 'The side panel is on. Something beside it can be set.' : 'The side panel is on.') : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
+  const about = ui.mode === 'back' ? wiresText(pc) : pc.panel.on && ui.mode !== 'remove' ? (n && ui.mode === 'cable' ? 'The side panel is on. Something beside it can be set.' : 'The side panel is on.') : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: cleanText(pc) }[ui.mode];
   $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${pc.parts.case ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
     <div class="tray">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
     <div class="test">${leftToPlug(pc).length ? `<div class="row"><button data-act="dock" data-key="dock" ${ui.busy ? 'disabled' : ''}>${mouse ? 'Plug in the dock' : 'Plug everything in'}</button></div>` : ''}
@@ -536,7 +545,7 @@ function lightsHtml(pc) {
     <small>${l.leds} of ${l.budget} lights on the 5 V plugs${l.over ? '. That is too many: the last one flickers' : ''}${l.dark ? `. ${many(l.dark, 'light')} not plugged in` : ''}</small>
     <div class="row"><button data-act="sync" data-key="sync">Sync all</button><button data-act="count" data-key="count">Count lights</button></div></fieldset>`;
 }
-const client = () => ({ state, job: job(), cl: ui.cl, busy: !!ui.busy, seconds: appSeconds() });
+const client = () => ({ state, job: job(), cl: ui.cl, busy: !!ui.busy, seconds: appSeconds(), tips: !prefs.sieved });
 // The same screen up close, where it can be used.
 function renderClient() {
   const el = $('client'); el.hidden = ui.view !== 'bench' || !ui.cl.open || !job();
@@ -706,13 +715,46 @@ function showCoach() {
   const s = ui.coach; $('coach').hidden = !s; for (const x of document.querySelectorAll('.coached')) x.classList.remove('coached'); $('coachmark').hidden = !s?.place; if (!s) return;
   const j = s.job; const fresh = j && !state.coach.seen.includes(problemOf(j)); const page = s.kind === 'read' ? pageAbout(j, ui.screen) : pageFor(s, j, ui.screen); const about = fresh && !APPROACH.includes(s.kind) && pageAbout(j, ui.screen);
   $('coach').innerHTML = `<small>${about ? about.title : 'For the first time'}</small><p>${s.text}</p>${s.kind === 'read' && page ? `<ul>${page.steps.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
-    ${page ? `<p class="soft">More in “${page.title}”, under Guides on the shop computer.</p>` : ''}<div class="row"><button data-act="coachskip" data-key="coachskip">Skip this</button><button data-act="coachoff" data-key="coachoff">Turn the guide off</button></div>`;
+    ${page ? `<p class="soft">More in “${page.title}”, under Guides on the shop computer.</p>` : ''}<div class="row"><button data-act="coachskip" data-key="coachskip">Skip this</button><button data-act="coachoff" data-key="coachoff">Turn the guide off</button>${prefs.card ? '<button data-act="coachauto" data-key="coachauto">Let it find its own place</button>' : ''}</div><i class="grip" aria-hidden="true"></i>`;
   if (s.act) document.querySelector(`[data-act="${s.act[0]}"]${s.act[1] === '' ? '' : `[data-id="${s.act[1]}"]`}`)?.classList.add('coached');
+  placeCoach();
 }
+// What the card should not hide, and how much each thing matters. All of it is measured from the corner of the page under the bar.
+function inTheWay() {
+  const page = $('work').getBoundingClientRect(); const list = []; const put = (r, weight, more = 0) => { const [x, y, w, h] = [r.x - page.x - more, r.y - page.y - more, (r.width ?? r.w) + more * 2, (r.height ?? r.h) + more * 2]; if (w > 0 && h > 0) list.push({ x, y, w, h, weight }); };
+  const all = (what, weight) => { for (const e of document.querySelectorAll(what)) put(e.getBoundingClientRect(), weight); };
+  all('.coached', 40); all('#away:not([hidden])', 8);
+  if (ui.view === 'computer') { all('#computer .win.front > header', 2); all('#computer .task', 2); all('#computer .win.front .inner :is(button, input, select, label, h1, h2, h3, p, td, li, img)', 1); all('#computer .icons button', 0.3); }
+  if (ui.view === 'room') put({ x: page.x + page.width / 2, y: page.y + page.height / 2, w: 0.1, h: 0.1 }, 5, 130);
+  if (ui.view === 'bench') { all('#job:not([hidden])', 2); all('#panel:not([hidden])', 2.5); all('#press:not([hidden])', 5); const pc = scene.frame(); if (pc) put(pc, 0.7); const glass = scene.frame('screen'); if (glass) put(glass, ui.cl.ads.length ? 0.9 : 0.25); const at = ui.coach?.target && scene.where(ui.coach.target); if (at) put({ ...at, w: 0.1, h: 0.1 }, 40, 70); }
+  return list;
+}
+let dragging = null; let cardAt = null; let placedFor = '';
+// Changes when the camera or a window has moved, and it is time to look for a place again.
+const outlook = () => { const r = ui.view === 'bench' ? scene.frame() : ui.view === 'computer' && $('computer').getBoundingClientRect?.(); return `${ui.view} ${r ? [r.x, r.y, r.width ?? r.w].map((n) => Math.round(n / 16)) : ''}`; };
+const cardRoom = () => ({ w: $('work').clientWidth, h: $('work').clientHeight });
+function putCard({ x, y }) { const { style } = $('coach'); style.left = `${Math.round(x)}px`; style.top = `${Math.round(y)}px`; }
+// It looks for a place of its own, until somebody drags it. Then it stays where they put it, as a share of the page, so that it also fits another window.
+function placeCoach() {
+  const el = $('coach'); if (el.hidden || dragging || !el.getBoundingClientRect) return; placedFor = outlook(); const area = cardRoom(); const as = (w) => { el.style.width = `${w}px`; return { w, h: el.offsetHeight }; }; const most = area.w - 24;
+  if (prefs.card) { const size = as(Math.min(prefs.card.w, most)); cardAt = null; return putCard(hold(area, { x: prefs.card.x * (area.w - size.w), y: prefs.card.y * (area.h - size.h) }, size)); }
+  const sizes = [430, 340, 280].map((w) => Math.min(w, most)).filter((w, i, all) => all.indexOf(w) === i).map(as); cardAt = bestSpot(area, sizes, inTheWay(), cardAt); as(cardAt.w); putCard(cardAt);
+}
+$('coach').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) return; const el = $('coach'); const wide = !!e.target.closest('.grip'); dragging = { wide, dx: e.clientX - (wide ? el.offsetWidth : el.offsetLeft), dy: e.clientY - el.offsetTop }; el.setPointerCapture(e.pointerId); el.classList.add('held'); e.preventDefault();
+});
+$('coach').addEventListener('pointermove', (e) => {
+  if (!dragging) return; const el = $('coach'); const area = cardRoom();
+  if (dragging.wide) { el.style.width = `${Math.max(LEAST, Math.min(e.clientX - dragging.dx, MOST, area.w - el.offsetLeft))}px`; if (el.offsetTop + el.offsetHeight > area.h) putCard(hold(area, { x: el.offsetLeft, y: el.offsetTop }, { w: el.offsetWidth, h: el.offsetHeight })); } else putCard(hold(area, { x: e.clientX - dragging.dx, y: e.clientY - dragging.dy }, { w: el.offsetWidth, h: el.offsetHeight }));
+});
+for (const end of ['pointerup', 'pointercancel']) $('coach').addEventListener(end, () => {
+  if (!dragging) return; dragging = null; const el = $('coach'); const area = cardRoom(); el.classList.remove('held'); const share = (at, room) => (room > 0 ? at / room : 0);
+  prefs.card = { x: share(el.offsetLeft, area.w - el.offsetWidth), y: share(el.offsetTop, area.h - el.offsetHeight), w: el.offsetWidth }; write(PREFS, prefs); showCoach();
+});
 function pointCoach() { const at = ui.coach?.place && scene.find(ui.coach.place); const m = $('coachmark'); m.hidden = !at; if (at) { m.style.setProperty('--x', at.x); m.style.setProperty('--y', at.y); m.className = at.away ? (at.x > 0.5 ? 'right' : 'left') : ''; } }
 
 // ---------- The clock ----------
-let sinceBled = 0; let sinceSave = 0; let sinceHeard = 0; let shownMinute = -1;
+let sinceBled = 0; let sinceAd = 0; let sinceSave = 0; let sinceHeard = 0; let shownMinute = -1;
 const running = () => inShop() && !$('dialog').open && !document.hidden;
 // Says so once when this device cannot keep up, because nobody goes looking for a setting they have not heard of.
 let watched = 0; let pictures = 0;
@@ -725,9 +767,11 @@ function watchSpeed(dt) {
 function tick(dt) {
   if (!state || !inShop()) return;
   watchSpeed(dt);
-  if ((sinceHeard += dt) > 0.25) { sinceHeard = 0; hear(); if (coachOn()) { showCoach(); draw(); } } if (ui.coach?.place) pointCoach(); // the PC gets quieter as you walk away
+  if ((sinceHeard += dt) > 0.25) { sinceHeard = 0; hear(); if (coachOn()) { showCoach(); draw(); } else if (ui.coach && outlook() !== placedFor) placeCoach(); } if (ui.coach?.place) pointCoach(); // the PC gets quieter as you walk away
   if (!running()) return;
   if ((sinceBled += dt) > 1) { const pc = job()?.pc; if (pc?.on && !ui.busy && R.airIn(pc)) { const was = Math.ceil(R.airIn(pc) * 10); R.bleed(pc, sinceBled); if (Math.ceil(R.airIn(pc) * 10) !== was) { if (R.airIn(pc) > 0.3) SOUNDS.gurgle(); if (ui.view === 'bench') render(); } } sinceBled = 0; }
+  // Whoever closes the adverts of an infected PC gets new ones, but not while they are looking through the files.
+  if ((sinceAd += dt) > 8) { sinceAd = 0; const pc = job()?.pc; const { cl } = ui; if (ui.view === 'bench' && pc?.on && pc.virus && !ui.busy && cl.shows === 'desk' && cl.app !== 'sieve' && cl.ads.length < 3) { cl.ads.push(((cl.ads.at(-1) ?? state.bench) + 1) % ADVERTS.length); render(); } }
   if (ui.cheers.length && $('toast').hidden) { SOUNDS.good(); toast(ui.cheers.shift()); }
   state.time += dt * R.MINUTES_PER_SECOND;
   sinceSave += dt;
@@ -762,7 +806,7 @@ function electricity() {
   render();
 }
 let skip = false;
-const skipper = (e) => { if (ui.view === 'night' && !$('morning')?.onclick) { e.preventDefault(); skip = true; } }; // once the button is there, keys belong to it
+const skipper = (e) => { if (ui.view !== 'night') return; if (!$('morning')?.onclick) { e.preventDefault(); skip = true; } else if (e.repeat) e.preventDefault(); }; // once the button is there, keys belong to it, but not one that is still held down
 addEventListener('keydown', skipper); addEventListener('pointerdown', skipper);
 // Runs `step` from 0 to 1. A key press or click jumps to the end.
 async function play(seconds, step = () => {}) {
@@ -930,7 +974,7 @@ function go(view) {
   render();
 }
 // The PC on the bench is off, or not what it was a moment ago.
-function quiet() { Object.assign(ui, { light: '', screen: '', cl: freshClient() }); }
+function quiet() { Object.assign(ui, { light: '', screen: '', trial: null, cl: freshClient() }); }
 const adverts = () => [0, 1, 2].map((n) => (state.bench + n * 2) % ADVERTS.length);
 function toBench(id) { R.setBench(state, id); quiet(); Object.assign(ui, { mode: state.free && !job()?.pc.panel.on ? 'install' : 'remove', dept: '', held: null, focus: null }); }
 
@@ -980,6 +1024,7 @@ function sweep() {
   const { cl } = ui; const { gone, lost, left } = R.cleanUp(job(), cl.picks);
   const oops = lost.length ? ` ${lost.join(' and ')} went too. That was not junk.` : '';
   cl.picks = [];
+  if (!left && !prefs.sieved) { prefs.sieved = true; write(PREFS, prefs); } // they know now what junk looks like
   if (left) cl.note = `Removed ${gone}.${oops} Something is still busy in here.`; else Object.assign(cl, { stage: 'done', ads: [], note: `Removed ${gone}. This PC is clean.${oops}` });
   SOUNDS[lost.length ? 'bad' : left ? 'cable' : 'good'](); render();
 }
@@ -1056,7 +1101,7 @@ const ACTIONS = {
   ad(i) { ui.cl.ads.splice(i, 1); render(); }, bait() { if (ui.cl.ads.length < 7) ui.cl.ads.push(Math.floor(Math.random() * ADVERTS.length)); SOUNDS.bad(); render(); },
   link(id) { R.flipLink(job().pc, id); ui.cl.stage = 'idle'; SOUNDS.click(); render(); }, notes() { SOUNDS.notes(R.linkOf(job().pc, 'sound')); ui.cl.stage = 'rung'; render(); },
   snoop: () => toast('Best not. It is not your folder.'),
-  sweep, skip() { ui.cl.skip = true; }, restore, keymat, listen: (id) => listen(PARTS[id].kb),
+  sweep, tips() { ui.cl.tips = !(ui.cl.tips ?? !prefs.sieved); SOUNDS.tap(); render(); }, skip() { ui.cl.skip = true; }, restore, keymat, listen: (id) => listen(PARTS[id].kb),
   kbtab(id) { ui.mat.tab = id; drawMat(); },
   kbpick(id) { const { mat } = ui; const { kb, tab } = mat; mat.kb = tab === 'mods' ? { ...kb, mods: kb.mods.includes(id) ? kb.mods.filter((m) => m !== id) : [...kb.mods, id] } : KB.choose(kb, tab, id); mat.note = ''; drawMat(); if (tab !== 'colour') { strike(mat.kb, 'KeyA'); setTimeout(() => ui.mat && strike(ui.mat.kb, 'KeyA', true), 90); } },
   kbbuild() {
@@ -1090,7 +1135,7 @@ const ACTIONS = {
     if (ui.mode === 'back') { ui.mode = ui.front || 'remove'; ui.held = null; pc.turned = false; } else if (R.twoSided(pc) && !pc.turned) pc.turned = true; else { ui.front = ui.mode; ui.mode = 'back'; ui.held = null; }
     render();
   },
-  dock() { const { pc } = job(); R.plugAll(pc, !mouse); ui.held = null; if (pc.on) ui.screen = ''; SOUNDS.plug(); render(); },
+  dock() { const { pc } = job(); R.plugAll(pc, !mouse); ui.held = ui.trial = null; if (pc.on) ui.screen = ''; SOUNDS.plug(); render(); },
   mode(id) { if (ui.mode === 'back') job().pc.turned = false; ui.mode = id; ui.held = null; ui.focus = null; render(); },
   hold(id) {
     if (id.startsWith('coolant-')) { const coolant = id.slice(8); ui.held = ui.held?.coolant === coolant ? null : { coolant }; ui.focus = null; return render(); }
@@ -1103,6 +1148,7 @@ const ACTIONS = {
     otherSide(); render();
   },
   coachskip() { const { coach: s } = ui; const { seen } = state.coach; if (s) for (const x of [s.kind, s.job && problemOf(s.job)]) if (x && !seen.includes(x)) seen.push(x); render(); }, coachoff() { state.coach.on = false; toast('The guide is off. You can turn it on again in Settings.'); render(); },
+  coachauto() { delete prefs.card; write(PREFS, prefs); showCoach(); },
   pressturn() { onPress('turn'); }, pressdrop() { endPress(false); },
   bench: (id) => { toBench(Number(id)); render(); },
   colour(name) { job().pc.glow.color = name; SOUNDS.cable(); render(); },
@@ -1164,7 +1210,7 @@ const ACTIONS = {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b && !ui.busy && ui.cl.shows === 'desk' && e.target.closest('#client .frame') && job() && !R.usable(job().pc)) toast("The pointer doesn't move.");
-  if (!b || (ui.busy && !(ui.press && b.dataset.act === 'pause') && !['skip', 'sit', 'leave', 'pressturn', 'pressdrop', 'coachskip', 'coachoff'].includes(b.dataset.act))) return;
+  if (!b || (ui.busy && !(ui.press && b.dataset.act === 'pause') && !['skip', 'sit', 'leave', 'pressturn', 'pressdrop', 'coachskip', 'coachoff', 'coachauto'].includes(b.dataset.act))) return;
   if (b.closest('#computer, #client')) SOUNDS.tap();
   ACTIONS[b.dataset.act](b.dataset.id);
 });

@@ -12,7 +12,9 @@ import { CONTRACTS, OFFER_DAYS, CLIENT_WORDS } from './contracts.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
 import { FAULTS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS, FOUND_OUT, FOR_NOTHING, HONEST } from './people.js';
 import { THEMES, ledSlots, ledKey, whyNoPlug } from './style.js';
-import { openKit, assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
+import { openKit, assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, soil, namesAround, clockText, checklist } from './jobs.js';
+import { TALES } from './tales.js';
+import { clean, doWhat, opens, slackOf } from './dust.js';
 import { GEAR_SLOTS, knobOf, turnOf, turnKnob, setRight, tryOut, shielded } from './desk.js';
 import { shareOf, pasteDegrees, isAluminium, BAYS, HENS, HALVES, teamChanged, teamWorks, REFUSED, CHARGES, nowOf } from './special.js';
 export * from './jobs.js'; export * from './desk.js'; export * from './special.js';
@@ -447,6 +449,8 @@ function everything(pc, mode, held) {
   const screws = (slot, have, want) => have.forEach((tight, i) => tight !== want && add('screw', slot, i, `${want ? 'Tighten' : 'Loosen'} ${slot === 'panel' ? 'side panel' : SLOTS[slot].name} screw`));
   // A box beside the PC, and whatever has a button, can be reached at any time.
   const knobs = () => { for (const s of [...GEAR_SLOTS, 'beside']) { const k = knobOf(pc, s); if (k) add('knob', s, 0, k.of[turnOf(pc, s)]); } };
+  // The front only matters while somebody cleans, but it can go back on at any time.
+  const front = () => { if (pc.frontOff) add('front', 'case', 0, 'Put the front back on'); else if (mode === 'clean' && opens(pc) && pc.dust.includes(true)) add('front', 'case', 0, 'Take off the front of the case'); };
   const outside = ['beside', ...(part(pc, 'case')?.bays ? BAYS : [])]; // drawers open at the front
   if (pc.panel.on) {
     for (const s of outside) if (mode === 'remove' && pc.parts[s]) add('part', s, 0, `Take away ${part(pc, s).name}`); else if (mode === 'install' && held?.id && !whyNotFit(pc, held.id, s)) add('slot', s, 0, s === 'beside' ? `Put ${PARTS[held.id].name} beside it` : `Slide ${PARTS[held.id].name} into ${SLOTS[s].name.slice(9)}`);
@@ -493,6 +497,7 @@ function everything(pc, mode, held) {
       return list;
     }
     for (const s of looseEnds(pc)) add('end', s, 0, `Start a tube at the ${SLOTS[s].name}`);
+    if (slackOf(pc)) add('cable', pc.slack, 0, `Push the ${cableName(pc, pc.slack)} all the way in`);
     for (const c of neededCables(pc)) if (!pc.cables[c] && !CABLES[c].lead) add('cable', c, 0, `${CABLES[c].tube ? 'Push in' : 'Plug in'} the ${cableName(pc, c)}`);
     for (const s of looseLights(pc)) add('cable', ledKey(s), 0, `Plug in the ${SLOTS[s].name}`);
     if (!list.length && pc.parts.case && neededCables(pc).length && !kitOf(pc) && !pc.tidy && !part(pc, 'board')?.behind) {
@@ -502,7 +507,8 @@ function everything(pc, mode, held) {
     knobs();
   }
   if (mode === 'clean' && hasLoop(pc) && pc.coolant.murky) add('drain', 'cooler', 0, 'Drain the loop');
-  if (mode === 'clean') pc.dust.forEach((d, i) => d && add('dust', null, i, 'Blow away dust'));
+  if (mode === 'clean') pc.dust.forEach((d, i) => d && add('dust', null, i, doWhat(pc, i)));
+  if (['clean', 'install'].includes(mode) && !held) front();
   return list;
 }
 
@@ -537,7 +543,7 @@ export function act(state, pc, target, held) {
   if (kind === 'pull') pullOut(pc, slot);
   if (['wire', 'plug', 'pull'].includes(kind)) return null; // a PC may run while its wires come and go
   if (HOT.test(slot || '') || GEAR_SLOTS.includes(slot)) return actHot(state, pc, target, held);
-  if (slot !== 'panel') pc.on = false; // nobody works inside a PC with the power on, but the side panel comes and goes as it likes
+  if (slot !== 'panel' && !['dust', 'front'].includes(kind)) pc.on = false; // nobody works inside a PC with the power on, but the side panel comes and goes as it likes, and dust can be blown out of one that runs
   // Screws, dust and the side panel cannot change how it runs, so earlier results still count.
   if (slot !== 'panel' && ['part', 'slot', 'paste', 'cable', 'join', 'fill', 'drain'].includes(kind) && !isDecor(slot)) Object.assign(pc, { verified: false, score: 0 });
   if (kind === 'screw') {
@@ -552,7 +558,7 @@ export function act(state, pc, target, held) {
     if (slot === 'case' && kitOf(pc)) { item.holds = Object.fromEntries(Object.keys(kitOf(pc)).filter((s) => pc.parts[s]).map((s) => [s, pc.parts[s]])); for (const s in item.holds) delete pc.parts[s]; pc.cables = {}; pc.paste = false; } // it goes as one
     if (slot === 'psu' && PARTS[id].twin) { item.halves = Object.fromEntries(HALVES.filter((h) => pc.parts[h]).map((h) => [h, pc.parts[h]])); for (const h of HALVES) delete pc.parts[h]; }
     if (pc.parts[slot].screws.length) pc.out = { ...pc.out, [slot]: pc.parts[slot].screws.length };
-    delete pc.parts[slot];
+    delete pc.parts[slot]; if (slot === 'case') delete pc.frontOff;
     for (const c of Object.keys(CABLES)) if (CABLES[c].from === slot || CABLES[c].to === slot) delete pc.cables[c];
     for (const c of Object.keys(pc.cables)) if (c === ledKey(slot) || (c.startsWith('led-') && (slot === 'board' || slot === 'hub'))) delete pc.cables[c];
     if (isWet(id, slot)) { dryLoop(pc); openRing(pc, slot, true); }
@@ -575,6 +581,7 @@ export function act(state, pc, target, held) {
   }
   if (kind === 'paste') { const p = PARTS[held?.id]; pc.paste = p ? p.kind : true; pc.warmed = false; if (p) state.items.splice(state.items.indexOf(held), 1); }
   if (kind === 'cable') {
+    if (slot === pc.slack || owns(state, 'cables')) delete pc.slack;
     for (const c of owns(state, 'cables') ? [...neededCables(pc), ...looseLights(pc).map(ledKey)] : [slot]) pc.cables[c] = true;
     if (owns(state, 'neat') && allPlugged(pc)) runNeatly(pc);
   }
@@ -587,7 +594,8 @@ export function act(state, pc, target, held) {
   if (kind === 'route') pc.routes = { ...pc.routes, [slot]: Object.keys(HOLES)[i] || 'loose' };
   if (kind === 'fill') Object.assign(pc.coolant, { color: held.coolant, level: pc.coolant.level + 1, tested: false, air: 1 });
   if (kind === 'drain') dryLoop(pc);
-  if (kind === 'dust') { if (owns(state, 'blower')) pc.dust.fill(false); else pc.dust[i] = false; }
+  if (kind === 'dust') clean(pc, i, owns(state, 'blower'));
+  if (kind === 'front') { if (pc.frontOff) delete pc.frontOff; else pc.frontOff = true; }
   return null;
 }
 
@@ -766,6 +774,7 @@ export function upgradeSave(old, rng = Math.random) {
     // Shops saved before people came in have earned their name already.
     for (const [key, value] of Object.entries(newName(old.ratings))) old[key] ??= value;
     if (old.coach && !Array.isArray(old.coach.seen)) delete old.coach; // nothing the guide can work with
+    for (const [name, t] of Object.entries(old.tales)) if (!TALES[name] || ![t?.n, t?.day, t?.bad].every(Number.isInteger) || t.n < 0) delete old.tales[name]; // out of somebody's file
     old.tally = { ...newName().tally, ...old.tally }; // newer counts start from nothing
     // Shops saved before lights and water loops existed have PCs without those fields.
     for (const j of [...old.inbox, ...old.jobs, ...old.market]) {
@@ -840,7 +849,7 @@ export function fromFile(text, rng = Math.random) {
     if (text.length > 3e6) return null;
     const { firstBoot, shop } = JSON.parse(text);
     if (firstBoot !== 1 || shop?.v !== 2 || !plain(shop)) return null;
-    const model = newGame(rng); shop.front ??= {}; shop.boxes ??= []; shop.later ??= []; shop.recent ??= []; shop.brews ??= false; // files from before parts came in boxes, mail at any time, and jobs that take turns
+    const model = newGame(rng); shop.front ??= {}; shop.boxes ??= []; shop.later ??= []; shop.recent ??= []; shop.brews ??= false; shop.tales ??= {}; // files from before parts came in boxes, mail at any time, and jobs that take turns
     for (const key of Object.keys(model)) if (!['bench', 'event', 'school', 'contract'].includes(key) && kind(shop[key]) !== kind(model[key])) return null;
     const state = upgradeSave(shop, rng);
     const shaped = (list, shape) => list.every((x) => Object.entries(shape).every(([key, type]) => typeof x?.[key] === type));
@@ -888,6 +897,30 @@ function nightMail(state, rng) {
   if (cross) post(state, 'person', cross.name, 'About my PC', REGULARS[cross.name] ? cross.text : `${cross.text} I've left a review, and I'm afraid it isn't a good one.`);
   else if (glad && rng() < 0.5) { const [subject, text] = pick(REGULARS[glad.name]?.thanks || THANKS, rng); post(state, 'person', glad.name, subject, text); }
   if (rng() < 0.35) { const [from, subject, text] = pick(SPAM, rng); post(state, 'junk', from, subject, text); }
+}
+
+// ---------- The stories of the regulars ----------
+
+const TALE_GAP = 3; // days between one part of a story and the next
+const taleOf = (state, name) => state.tales[name] || { n: 0, day: -TALE_GAP, bad: 0 };
+// Once a day at most, the next part of a story comes in place of an ordinary mail, so there is no more work than before.
+// Its mail finds a place in a full mailbox and waits there until it is answered. A part counts once the PC has gone home; until then it comes again. Whoever is furthest along goes first, so that stories end.
+function tellTale(state, rng) {
+  const ready = (name) => state.day - taleOf(state, name).day >= TALE_GAP && (state.regulars[name]?.bad || 0) < 2;
+  const over = Object.keys(TALES).find((name) => ready(name) && taleOf(state, name).n === TALES[name].visits.length);
+  if (over) { const t = state.tales[over]; post(state, 'person', over, ...TALES[over][t.bad ? 'cool' : 'good']); t.n += 1; }
+  if (!state.later.length) return;
+  const [slot] = state.later.splice(Math.floor(rng() * state.later.length), 1); const open = openJobs(state); const around = namesAround(state); const soon = tooSoon(state, slot.at, APART);
+  const could = Object.keys(TALES).map((name) => ({ name, visit: TALES[name].visits[taleOf(state, name).n], n: taleOf(state, name).n, dice: rng() }))
+    .filter(({ name, visit }) => visit && ready(name) && !around.includes(name) && open.includes(visit.type) && !soon.includes(visit.type)).sort((a, b) => b.n - a.n || a.dice - b.dice);
+  if (could.length) {
+    const [{ name, visit, n }] = could; const shop = visit.old ? { ...state, xp: 0 } : state;
+    for (let i = 0; i < 40; i++) {
+      const job = makeJob(shop, visit.type, rng, false, false, name, visit.letter); state.nextId = shop.nextId;
+      if (job.type === visit.type && (!visit.ok || visit.ok(job.goals))) { slot.job = Object.assign(job, { tale: n + 1, told: n + 1 }); state.tales[name] = { ...taleOf(state, name), day: state.day }; break; }
+    }
+  }
+  state.later.push(slot); state.later.sort((a, b) => a.at - b.at);
 }
 
 // ---------- Days that are not like the others ----------
@@ -960,7 +993,7 @@ export function cleanUp(job, chosen) {
 
 // Everything a shop is known for. An older shop starts from the stars it already has.
 const newName = (ratings = []) => ({
-  event: null, brews: false, pastDays: [], school: null, contract: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
+  event: null, brews: false, pastDays: [], school: null, contract: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], tales: {}, finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
   tally: { served: ratings.length, streak: 0, best: 0, counter: 0, rush: 0, flips: 0, style: 0, loops: 0, mend: 0, rescue: 0, tune: 0, keys: 0, plumb: 0, neat: 0, contracts: 0 },
 });
 export const rankOf = (state) => RANKS.filter((r) => state.rep >= r.at).length - 1;
@@ -1015,7 +1048,7 @@ function finaleJob(state, n, rng) {
 // `came`, `left`, `wrote` and `gone` (too much of a hurry to write) say what has just changed.
 // Mail that comes in while the shop is open: when, and which job. They are thought up in the morning, so nobody waits for them later.
 const FULL_BOX = 8;
-const waitingMail = (state) => state.inbox.filter((j) => !j.contract && !j.school).length;
+const waitingMail = (state) => state.inbox.filter((j) => !j.contract && !j.school && !j.tale).length;
 function planMail(state, rng, first = []) {
   const level = levelOf(state); const open = openJobs(state); const count = 3 + (rng() < 0.5 ? 1 : 0) + (level >= 4 ? 1 : 0); const from = OPEN + 40; const span = CLOSE - 150 - from; state.later = [];
   for (let i = 0; i < count; i++) { const at = Math.round(from + ((i + rng()) * span) / count); const rush = !state.relaxed && at < OPEN + 60; state.later.push({ at, job: first[i] ? makeJob(state, first[i], rng, rush) : nextJob(state, open, rng, at, rush) }); }
@@ -1023,7 +1056,7 @@ function planMail(state, rng, first = []) {
 // Brings whatever is due, and says what it was. A full mailbox takes no more, and overnight one place is kept for a job that needs no parts.
 export function bringMail(state, all = false) {
   const come = [];
-  while (state.later.length && (all || state.later[0].at <= state.time)) { const { job } = state.later.shift(); if (waitingMail(state) < FULL_BOX - (all ? 1 : 0)) { state.inbox.push(job); come.push(job); cameIn(state, job); } }
+  while (state.later.length && (all || state.later[0].at <= state.time)) { const { job } = state.later.shift(); if (job.tale || waitingMail(state) < FULL_BOX - (all ? 1 : 0)) { state.inbox.push(job); come.push(job); cameIn(state, job); } }
   return come;
 }
 export function atCounter(state) {
@@ -1229,7 +1262,8 @@ export function makeListing(state, rng = Math.random) {
   addFaults(pc, luck < 0.15 ? 0 : luck < 0.55 ? 1 : luck < 0.85 ? 2 : 3, level, rng);
   pc.virus = rng() < 0.3;
   pc.dust = pc.dust.map(() => rng() < 0.6);
-  return { id: state.nextId++, seller: pick(NAMES, rng), note: pick(SELLER_NOTES, rng), price: round5(worth * (0.5 + rng() * 0.35)), arrived: state.day, pc };
+  const id = state.nextId++; const seller = pick(NAMES, rng); const note = pick(SELLER_NOTES, rng); soil(pc, note, id, true);
+  return { id, seller, note, price: round5(worth * (0.5 + rng() * 0.35)), arrived: state.day, pc };
 }
 
 export function buyUsed(state, id) {
@@ -1280,7 +1314,7 @@ export function finish(state, job, charge = 'all') {
   const neat = job.messy && neatness(job.pc) === 1 ? Math.round((job.pay - job.deposit) * 0.1) : 0; // only for cables you have put right yourself
   const bent = job.goals.hard ? craft(job.pc) : 0; const glass = bent >= FINE ? Math.round((job.pay - job.deposit) * (bent >= 90 ? 0.3 : 0.15)) : 0;
   dropJob(state, job);
-  const done = { ...(job.nothing ? { charge, found } : {}), type: job.type, name: job.name, stars: found ? Math.max(1, stars - 2) : stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise + neat + glass, neat, glass, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0, school: job.school };
+  const done = { ...(job.nothing ? { charge, found } : {}), type: job.type, name: job.name, stars: found ? Math.max(1, stars - 2) : stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise + neat + glass, neat, glass, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0, tale: job.tale || 0, school: job.school };
   if (!job.inPerson) return settle(state, done);
   state.pickups.push({ ...done, at: state.time + COLLECT_IN, came: false, inPerson: true, box: job.pc.parts.case.id });
   return { waiting: true, name: job.name };
@@ -1305,6 +1339,7 @@ function settle(state, done) {
     done.bonus = state.school.bonus; pay(state, done.bonus, `Bonus from ${SCHOOL.name}`, 'jobs'); state.school = null;
   }
   if (done.finale) state.finale = Math.max(state.finale, done.finale);
+  if (done.tale) { const t = taleOf(state, done.name); state.tales[done.name] = { n: Math.max(t.n, done.tale), day: state.day, bad: t.bad + (done.stars <= 3 ? 1 : 0) }; }
   if (done.finale === FINALE.length) state.keepsake = done.box;
   return { ...done, level: levelOf(state) > levelBefore ? levelOf(state) : 0 };
 }
@@ -1430,7 +1465,7 @@ export function endDay(state, rng = Math.random) {
   if (state.school && state.day > state.school.by) state.school = null;
   if (state.contract && state.day > state.contract.by) { const { client } = CONTRACTS[state.contract.kind]; news.contract = client; callOff(state); rate(state, { name: client }, 1, CLIENT_WORDS.late); }
   bringMail(state, true); // what would still have come today is there in the morning
-  state.inbox = state.inbox.filter((j) => !j.rush && (j.contract ? !!state.contract : j.school ? !!state.school : state.day - j.arrived < 3));
+  state.inbox = state.inbox.filter((j) => !j.rush && (j.tale ? (state.regulars[j.name]?.bad || 0) < 2 : j.contract ? !!state.contract : j.school ? !!state.school : state.day - j.arrived < 3));
   const level = levelOf(state);
   planDay(state, rng); if (state.event?.id === 'storm') news.struck = strike(state);
   const open = openJobs(state);
@@ -1441,13 +1476,14 @@ export function endDay(state, rng = Math.random) {
   if (!state.inbox.some((j) => j.type === 'virus' || j.type === 'dust')) add(makeJob(state, pick(['virus', 'dust'].filter((t) => t !== state.recent.at(-1)), rng), rng));
   const more = owns(state, 'word') ? 1 : 0;
   const wanted = Math.floor(rng() * 2) + (level >= 4 ? 1 : 0) + more;
-  for (let n = 0; n < wanted && state.inbox.filter((j) => !j.contract).length < 7 + more; n++) add(nextJob(state, pool, rng, 0, !state.relaxed));
+  for (let n = 0; n < wanted && state.inbox.filter((j) => !j.contract && !j.tale).length < 7 + more; n++) add(nextJob(state, pool, rng, 0, !state.relaxed));
   if (state.event?.id === 'school') schoolJobs(state, rng);
   state.market = state.market.filter((l) => state.day - l.arrived < 2);
   if (level >= 2 && state.market.length < 2) state.market.push(makeListing(state, rng));
   if (level >= 4 && state.market.length < 2 && rng() < 0.5) state.market.push(makeListing(state, rng));
   planCallers(state, rng);
   planMail(state, rng);
+  tellTale(state, rng);
   nightMail(state, rng);
   offerProject(state, rng);
   state.today = { cash: state.cash, done: 0 };

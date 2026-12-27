@@ -72,6 +72,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
     assert.equal(R.buy(state, Object.values(ids), 'fast'), ''); unpack();
     for (const s of wanted) if (pc.parts[s]) for (const u of take(s)) out[u.slot] = u.item;
     for (const s of R.SLOT_IDS) {
+      if (R.HALVES.includes(s) && pc.parts[s] && !pc.parts[s].broken) continue; // a new power supply came with both of its halves
       if (ids[s]) fit(s, state.items.find((i) => i.id === ids[s] && !i.used && !i.broken && !i.keep));
       else if (out[s]) fit(s, out[s]);
     }

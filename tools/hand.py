@@ -30,6 +30,11 @@ def ball(at, size, turn=None):
 
 at = lambda m, z: m @ Matrix.Translation((0, 0, -z))
 lerp = lambda a, b, t: a + (b - a) * t
+def slim(f):  # how deep a fingertip still is, `f` of the way along it: the nail follows it
+    table = ((0, 1.0), (0.56, 1.0), (0.72, 0.95), (0.86, 0.82), (1, 0.62))
+    for (a, x), (b, y) in zip(table, table[1:]):
+        if f <= b: return lerp(x, y, (f - a) / (b - a))
+    return table[-1][1]
 solid = []; nails = []
 for i, d in enumerate(D['digits']):
     B = bones[2 + i * 3: 5 + i * 3]; L = d['long']; w, h = d['wide'], d['deep']; thumb = i == 4; rows = []
@@ -41,32 +46,38 @@ for i, d in enumerate(D['digits']):
     rows += [ring(at(B[1], L[1] * 0.52), w[3], h[3], flat=1.08), ring(at(B[1], L[1] - 4), w[4] + 0.2, h[4] + 0.3), ring(joint(B[1], B[2]), w[4], h[4], up=0.4), ring(at(B[2], 4), w[4], h[4], flat=1.04)]
     for f, k, t in ((0.38, 1.0, 1.0), (0.56, 1.01, 1.0), (0.72, 0.96, 0.93), (0.86, 0.8, 0.74), (0.95, 0.52, 0.46), (0.995, 0.2, 0.16)): rows.append(ring(at(B[2], L[2] * f), w[5] * k, h[5] * t, up=-0.6 * f, flat=1.1, square=2.3))
     solid.append(loft(rows))
-    if not thumb: solid.append(ball(B[0].to_translation() + Vector((0, h[0] * 0.2, 0)), (w[0] * 0.5, h[0] * 0.36, 9.5)))  # the knuckle
+    if not thumb: solid.append(ball(B[0].to_translation() + Vector((0, h[0] * 0.2, 0)), (w[0] * 0.44, h[0] * 0.41, 9)))  # the knuckle
     # The nail: a curved tile that starts halfway along the last piece.
-    nw, start, end = w[5] * (0.40 if thumb else 0.385), L[2] * 0.47, L[2] * 0.955; grid = []
+    nw, start, end = w[5] * (0.37 if thumb else 0.35), L[2] * 0.5, L[2] * 0.9; grid = []
     for a in range(7):
         f = a / 6; z = lerp(start, end, f); row = []
         for b in range(9):
             u = b / 4 - 1; edge = 0.86 + 0.14 * math.sin(math.pi * min(1, f * 1.7) / 2); x = nw * u * edge
-            z2 = z + (1 - abs(u) ** 2.4) * (2.0 if a == 6 else 0) - (1 - abs(u) ** 2.0) * (1.6 if a == 0 else 0); row.append(at(B[2], z2) @ Vector((x, h[5] * 0.5 * (1.0 - 0.34 * u * u) + 0.55 - 1.3 * max(0, f - 0.55), 0)))
+            z2 = z + (1 - abs(u) ** 2.4) * (2.0 if a == 6 else 0) - (1 - abs(u) ** 2.0) * (1.6 if a == 0 else 0); row.append(at(B[2], z2) @ Vector((x, h[5] * 0.5 * slim(z2 / L[2]) * (1.0 - 0.38 * u * u) + 0.75 - 0.6 * z2 / L[2], 0)))
         grid.append(row)
     nails.append((4 + i * 3, grid, B[2].to_3x3() @ Vector((0, 1, 0))))
 P = Matrix.Translation((0, 0, WR))
 # The palm: thick at the heel, wide at the knuckles, a little arched, and hollow in the middle.
 def slab(z, x, w, d, y=0.0, sq=2.8, tilt=0.0, flat=1.0): return ring(P @ Matrix.Translation((x, y, -z)) @ Matrix.Rotation(math.radians(tilt), 4, 'Z'), w, d, sides=28, square=sq, flat=flat)
-solid.append(loft([slab(-4, 0, 59, 42, sq=2.3), slab(8, 1, 63, 39), slab(24, 2, 70, 35, -1), slab(42, 3, 77, 31, -1), slab(60, 4, 80, 28.5), slab(74, 4.5, 80, 26.5, 0.5, tilt=-3), slab(84, 3, 70, 23, 0.5, tilt=-4), slab(91, 1, 50, 18, 0.5)]))
+solid.append(loft([slab(-4, 0, 59, 42, sq=2.3), slab(8, 1, 63, 39), slab(24, 2, 70, 35, -1), slab(42, 3, 77, 31, -1), slab(60, 4, 79, 27.5, -0.5), slab(72, 4.5, 77, 24, -1, tilt=-3), slab(79, 3.5, 68, 20, -2, tilt=-4), slab(84, 2, 48, 13, -3)]))
 base, knuckle = bones[14].to_translation(), bones[15].to_translation()
 turn = (bones[14].to_3x3()).to_4x4()
 solid += [ball(base.lerp(knuckle, 0.42) + Vector((5, -3, 0)), (15, 15.5, 29), turn), ball(Vector((-14, -9, WR - 24)), (17, 12, 22)), ball(Vector((26, -8, WR - 26)), (13, 12.5, 29)), ball(Vector((30, -7, WR - 55)), (10, 11, 20))]  # the pads of the thumb and of the little finger
-# The web between the thumb and the first finger: a skin stretched over a few points.
-bm = bmesh.new(); first = bones[2]
-for c, k in ((base.lerp(knuckle, 0.2), 8), (base.lerp(knuckle, 0.82), 7.5), (at(first, 8).to_translation() + Vector((0, -2, 0)), 6.5), (at(first, -22).to_translation() + Vector((4, -4, 0)), 9), (base.lerp(knuckle, 0.8).lerp(at(first, 2).to_translation(), 0.5) + Vector((4, 0, 6)), 5.5)): bmesh.ops.create_icosphere(bm, subdivisions=2, radius=k, matrix=Matrix.Translation(c))
-hull = bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=list({g for g in hull['geom_interior'] + hull['geom_unused'] if isinstance(g, bmesh.types.BMVert)}), context='VERTS')
-me = bpy.data.meshes.new('web'); bm.to_mesh(me); bm.free(); web = bpy.data.objects.new('web', me); scene.collection.objects.link(web); solid.append(web)
-for a, b in ((2, 5), (5, 8), (8, 11)): solid.append(ball(at(bones[a], 13).to_translation().lerp(at(bones[b], 13).to_translation(), 0.5) + Vector((0, -1.5, 3)), (7.5, 6.5, 9)))
+# The muscle between the thumb and the first finger. It ends in a hollow curve, deep in the hand: stretched straight across, it looks like the foot of a duck.
+for u in (0.0, 0.16, 0.33, 0.5, 0.67, 0.84, 1.0):
+    far = 0.34 + 0.34 * abs(2 * u - 1) ** 2
+    for k in range(6):
+        t = far * k / 5; edge = base.lerp(knuckle, t).lerp(Vector((-18, -3, WR - 17 - 64 * t)), u); solid.append(ball(edge, (8 - 3.4 * (k / 5) ** 2,) * 3))
+# Between the fingers the skin slopes down from the knuckles to a narrow saddle on the side of the palm.
+for a, b in ((2, 5), (5, 8), (8, 11)):
+    for z, y, size in ((-7, 0.5, 6), (-2, -2, 5), (2.5, -4.5, 4), (5.5, -6.5, 3)): solid.append(ball(at(bones[a], z).to_translation().lerp(at(bones[b], z).to_translation(), 0.5) + Vector((0, y, 0)), (size, size * 0.85, size)))
+# The cords over the back of the hand, from the wrist to each knuckle.
+for i in range(4):
+    k = bones[2 + i * 3].to_translation(); a = Vector((k.x * 0.28 + 1, 14.2, WR - 14)); b = k + Vector((0, 8.6, 3))
+    for t in range(13): f = t / 12; c = a.lerp(b, f); c.y += 1.6 * math.sin(math.pi * f); solid.append(ball(c, (2.7, 2.2, 4.6)))
 # The forearm: narrow just behind the wrist, nearly round halfway up. And the bump of the bone on the little finger's side.
 arm = [(-3, 60, 43), (12, 57.5, 43.5), (26, 56, 45), (51, 57, 49), (77, 60, 55), (103, 66, 62), (128, 73, 69), (154, 81, 74), (196, 92, 79)]
-solid.append(loft([ring(Matrix.Translation((0, 0, WR + z)), w, d, sides=28, square=2.15) for z, w, d in arm])); solid.append(ball(Vector((19, 12.5, WR + 17)), (8, 8.5, 13)))
+solid.append(loft([ring(Matrix.Translation((0, 0, WR + z)), w, d, sides=28, square=2.15) for z, w, d in arm])); solid.append(ball(Vector((17, 9.5, WR + 18)), (9, 9.5, 15))); solid.append(ball(Vector((22, 0, WR - 2)), (9.5, 11, 19)))  # and flesh where it meets the pad, or the skin folds there
 
 # One skin over all of it.
 bpy.ops.object.select_all(action='DESELECT')
@@ -107,7 +118,7 @@ for v in me.vertices:
     w[1] += hand_part * (1 - a); w[k] += hand_part * (a - b); w[k + 1] += hand_part * (b - c); w[k + 2] += hand_part * c; weights.append(w)
 ties = [[] for _ in me.vertices]
 for e in me.edges: ties[e.vertices[0]].append(e.vertices[1]); ties[e.vertices[1]].append(e.vertices[0])
-for _ in range(2): weights = [[w[k] * 0.6 + 0.4 * sum(weights[j][k] for j in ties[i]) / len(ties[i]) for k in range(17)] for i, w in enumerate(weights)]
+for _ in range(5): weights = [[w[k] * 0.6 + 0.4 * sum(weights[j][k] for j in ties[i]) / len(ties[i]) for k in range(17)] for i, w in enumerate(weights)]
 
 # Shade in the hollows, and pink at the knuckles and fingertips.
 tree = BVHTree.FromObject(hand, bpy.context.evaluated_depsgraph_get()); rays = []

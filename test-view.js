@@ -42,6 +42,7 @@ if (!only || only === 'shapes') {
   const [g, nails] = handGeometry(); const index = g.index.array; const edges = new Map(); assert(index.length / 3 < 5000, 'the hand has grown heavy');
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const [a, b] = [index[i + k], index[i + ((k + 1) % 3)]]; const key = `${Math.min(a, b)} ${Math.max(a, b)}`; edges.set(key, (edges.get(key) || 0) + 1); }
   assert.equal([...edges.values()].filter((n) => n !== 2).length, 0, 'there is a hole in the hand');
+  { const at = (list, i) => new THREE.Vector3().fromBufferAttribute(list, i); const { position, normal } = g.attributes; let over = 0; for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => at(position, index[i + k])); const out = [0, 1, 2].map((k) => at(normal, index[i + k])).reduce((x, y) => x.add(y)); if (b.sub(a).cross(c.sub(a)).dot(out) < 0) over++; } assert.equal(over, 0, 'a face of the hand is inside out, and shows as a dark crack: try another number of faces in tools/hand.mjs'); }
   for (const { attributes: { position, normal, skinWeight, skinIndex } } of [g, nails]) for (let i = 0; i < position.count; i++) { assert(Number.isFinite(position.getX(i) + normal.getX(i))); assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1) < 1e-4); assert(skinIndex.getX(i) < 17); }
 }
 { // Every finger that belongs on a tool touches it, and none goes through. The poses have to be made again after a change of the hand or a tool: node tools/grips.mjs
@@ -330,6 +331,8 @@ if (!only || only === 'parts') {
 if (!only || only === 'parts') {
 const missed = Object.keys(PARTS).filter((id) => !fitted.has(id) && !(PARTS[id].made && PARTS[id].type !== 'keyboard'));
 assert.deepEqual(missed, [], 'parts never fitted in the 3D view');
-assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'end', 'fill', 'join', 'knob', 'part', 'paste', 'pick', 'plug', 'pull', 'route', 'screw', 'slot', 'tie', 'untie', 'wire'].sort());
+// Cases whose front comes off: it can be clicked, on and off, and so can everything behind it.
+for (const id of Object.keys(PARTS).filter((x) => PARTS[x].opens)) { let pc = null; while (!pc) pc = R.withParts(R.randomPc(3, Math.random, false), { case: id }); Object.assign(pc, { dust: Array(R.DUST_SPOTS).fill(true), grime: 'attic', panel: { on: false, screws: [false, false] } }); for (const off of [false, true]) { pc.frontOff = off; check(pc, 'clean', null, `${id}, front ${off ? 'off' : 'on'}`); } }
+assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'end', 'fill', 'front', 'join', 'knob', 'part', 'paste', 'pick', 'plug', 'pull', 'route', 'screw', 'slot', 'tie', 'untie', 'wire'].sort());
 }
 if (only === 'shapes') console.log('every shape is whole, and faces the right way'); else console.log(`${seen.size} click spots checked in the 3D view, over ${fitted.size} parts. All can be reached`);

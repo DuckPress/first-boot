@@ -1,15 +1,18 @@
 // The screen of the PC on the bench: starting up, the owner's own desktop, and the three programs you use on it.
 import { PARTS, GIVES } from './parts.js';
 import { DESKTOP, DESKTOPS, ADVERTS, dice } from './people.js';
+import { TALES } from './tales.js';
 import { ICONS } from './icons.js';
 import { esc } from './apps.js';
+import { pageOf } from './guides.js';
 import * as R from './rules.js';
 
 const WALLS = [['#2f6fb0', '#8fd3f4'], ['#33683a', '#bfe3a0'], ['#4a3aa8', '#e79ac8'], ['#23708a', '#ffe0a3'], ['#7a5236', '#f1d9b5'], ['#3b4a57', '#9fb4c0'], ['#a83f56', '#ffc9a3'], ['#1d2b4a', '#6f7fd0']];
 // The same person always has the same wallpaper and the same mess.
 export function deskOf(job) {
   if (!job.before || !Object.keys(job.before).length) return { wall: ['#1f5f63', '#ffc83d'], files: job.type === 'flip' ? ['backup', 'backup of backup', 'stuff'] : [] };
-  if (DESKTOPS[job.name]) return DESKTOPS[job.name];
+  const visits = TALES[job.name]?.visits; if (visits?.[job.tale - 1]?.desk) return visits[job.tale - 1].desk;
+  if (DESKTOPS[job.name]) { const { wall, files } = DESKTOPS[job.name]; return { wall, files: [...files, ...(visits || []).slice(0, job.told || 0).flatMap((v) => v.file || [])] }; }
   const roll = dice(job.name); const files = [...DESKTOP].map((f) => [roll(), f]).sort((a, b) => a[0] - b[0]).slice(0, 3 + Math.floor(roll() * 7)).map(([, f]) => f);
   return { wall: WALLS[Math.floor(roll() * WALLS.length)], files };
 }
@@ -19,7 +22,7 @@ const programsFor = (state, job) => Object.entries(PROGRAMS).filter(([id]) => (i
 export const freshClient = () => ({ open: false, shows: 'dark', app: '', ads: [], picks: [], stage: 'idle', note: '' });
 
 // `cl` is what is happening on the screen: see freshClient. `score` is what this kind of job wants, when it wants one.
-export function clientHtml({ state, job, cl, seconds, busy }) {
+export function clientHtml({ state, job, cl, seconds, busy, tips = false }) {
   const { pc } = job; const name = (slot) => PARTS[pc.parts[slot]?.id]?.name;
   if (cl.shows === 'dark') return '';
   if (cl.shows === 'nosignal') return '<div class="nosignal"><b>No signal</b><span>Check the cable. It is never the cable.</span></div>';
@@ -27,17 +30,19 @@ export function clientHtml({ state, job, cl, seconds, busy }) {
   if (cl.shows === 'nokeys') return '<div class="post"><b>No keyboard found.</b><p>Press any key to go on.</p><p class="blink">_</p></div>';
   if (cl.shows === 'nodisk') return '<div class="post"><b>No boot device found.</b><p>Insert something to start from, and press any key.</p><p class="blink">_</p></div>';
   if (cl.shows === 'logo') return `<div class="splash">${ICONS.flame}<b>Tealight</b><i></i></div>`;
-  const { wall, files } = deskOf(job);
+  const { wall, files, who = job.name } = deskOf(job);
   return `<div class="cdesk" style="--a:${wall[0]};--b:${wall[1]}"><div class="cicons">${programsFor(state, job).map(([id, n]) => `<button data-act="run" data-id="${id}" data-key="run-${id}" ${busy ? 'disabled' : ''}>${ICONS[id]}<span>${n}</span></button>`).join('')}${files.map((f, i) => `<button class="file" data-act="snoop" data-id="${i}" data-key="file-${i}">${ICONS.folder}<span>${esc(f)}</span></button>`).join('')}</div>
-    ${cl.app ? `<section class="cwin ${cl.app}"><header><span>${ICONS[cl.app]}${PROGRAMS[cl.app]}</span><button data-act="run" data-id="" data-key="run-close" aria-label="Close ${PROGRAMS[cl.app]}" ${busy ? 'disabled' : ''}>✕</button></header>${{ sieve, mark, links, system, rescue, tuner }[cl.app]({ state, job, cl, seconds })}</section>` : ''}
+    ${cl.app ? `<section class="cwin ${cl.app}"><header><span>${ICONS[cl.app]}${PROGRAMS[cl.app]}</span><button data-act="run" data-id="" data-key="run-close" aria-label="Close ${PROGRAMS[cl.app]}" ${busy ? 'disabled' : ''}>✕</button></header>${{ sieve, mark, links, system, rescue, tuner }[cl.app]({ state, job, cl, seconds, tips })}</section>` : ''}
     ${cl.ads.map((a, i) => `<section class="ad${a % ADVERTS.length} advert" style="left:${90 + ((i * 197) % 460)}px;top:${50 + ((i * 113) % 250)}px"><button class="shut" data-act="ad" data-id="${i}" data-key="ad-${i}" aria-label="Close this advert">✕</button><b>${ADVERTS[a % ADVERTS.length][0]}</b><p>${ADVERTS[a % ADVERTS.length][1]}</p><button data-act="bait" data-key="bait-${i}">${ADVERTS[a % ADVERTS.length][2]}</button></section>`).join('')}
-    <footer class="cbar"><span>${ICONS.flame}Tealight</span><span>${job.type === 'flip' ? 'Somebody' : esc(job.name)}</span></footer></div>`;
+    <footer class="cbar"><span>${ICONS.flame}Tealight</span><span>${job.type === 'flip' ? 'Somebody' : esc(who)}</span></footer></div>`;
 }
 
-function sieve({ job, cl, seconds }) {
+// What to look for, in the words of the page in the guides. It stands open until somebody has cleaned a PC once.
+const tipsHtml = (open) => `<div class="tips"><button data-act="tips" data-key="tips" aria-expanded="${open}">What should go? ${open ? '▴' : '▾'}</button>${open ? `<ul>${pageOf('virus').steps.slice(1, 4).map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`;
+function sieve({ job, cl, seconds, tips }) {
   const { pc } = job;
   if (cl.stage === 'run') return `<div class="cbody mid"><p>Shaking out every folder…</p><div class="load" style="--t:${seconds}s"></div></div>`;
-  if (cl.stage === 'found' && pc.found) return `<div class="cbody"><p><b>${pc.found.length} things look odd.</b> Sieve cannot tell what is junk and what is somebody's homework. Tick what should go.</p>
+  if (cl.stage === 'found' && pc.found) return `<div class="cbody"><p><b>${pc.found.length} things look odd.</b> Sieve cannot tell what is junk and what is somebody's homework. Tick what should go.</p>${tipsHtml(cl.tips ?? tips)}
     <table><thead><tr><th></th><th>Name</th><th>Where</th><th>Last opened</th></tr></thead><tbody>${pc.found.map((f, i) => `<tr class="${cl.picks.includes(i) ? 'on' : ''}"><td><input type="checkbox" data-act="pick" data-id="${i}" data-key="pick-${i}" aria-label="Remove ${esc(f.name)}" ${cl.picks.includes(i) ? 'checked' : ''}></td><td>${esc(f.name)}</td><td>${f.where}</td><td>${f.opened}</td></tr>`).join('')}</tbody></table>
     <div class="cfoot"><span>${cl.note}</span><button class="main" data-act="sweep" data-key="sweep" ${cl.picks.length ? '' : 'disabled'}>Remove ${cl.picks.length || ''}</button></div></div>`;
   return `<div class="cbody mid">${ICONS.sieve}<p>${cl.note || 'Looks for anything that should not be here.'}</p><button class="main" data-act="scan" data-key="scan">${cl.stage === 'done' ? 'Scan again' : 'Scan this PC'}</button></div>`;

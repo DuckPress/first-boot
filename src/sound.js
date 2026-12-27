@@ -1,8 +1,10 @@
 // Every sound is made here from noise and simple waves, so the game needs no sound files.
+import { newSong } from './songs.js';
+
 const SECONDS = 2; // of noise, played round and round
 
 export function createSound(prefs) {
-  let ctx = null; let main; let fx; let air; let music; let hiss; let fanTone; let fanAir; let hum; let rainAir;
+  let ctx = null; let main; let fx; let air; let music; let room; let hiss; let fanTone; let fanAir; let hum; let rainAir;
   const now = () => ctx.currentTime;
   const ease = (param, value, time = 0.4) => param.setTargetAtTime(value, now(), time);
   const gain = (to, value = 0) => { const g = ctx.createGain(); g.gain.value = value; g.connect(to); return g; };
@@ -18,6 +20,10 @@ export function createSound(prefs) {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = 0.002; limit.connect(ctx.destination); // nothing distorts, however much happens at once
     main = gain(limit); fx = gain(main, 1); air = gain(main, 1); music = gain(main);
+    // The songs ring in a warm room: noise that dies away, with the sharp edge taken off.
+    const echo = ctx.createBuffer(2, ctx.sampleRate * 2.4, ctx.sampleRate);
+    for (const side of [0, 1]) { const d = echo.getChannelData(side); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; }
+    room = gain(music, 0.6); const wet = ctx.createConvolver(); wet.buffer = echo; wet.connect(gain(music, 0.35)); room.connect(filter(wet, 'lowpass', 1800));
     // A running PC: rushing air, and the hum of the blades under it.
     fanAir = gain(air); fanTone = filter(fanAir, 'bandpass', 500, 0.6); source(fanTone, true).start();
     const low = filter(gain(fanAir, 0.22), 'lowpass', 420);
@@ -71,6 +77,7 @@ export function createSound(prefs) {
     dust() { puff(3600, 420, { type: 'highpass', loud: 0.07, rise: 0.05 }); },
     tie() { for (let i = 0; i < 8; i++) puff(1900 + i * 190, 13, { at: i * 0.026, loud: 0.15, q: 5 }); },
     pick() { puff(900, 60, { loud: 0.14, to: 1500 }); }, route() { puff(700, 200, { type: 'lowpass', loud: 0.3, rise: 0.05, to: 1400 }); puff(1500, 22, { at: 0.17, loud: 0.2, q: 3 }); }, untie() { puff(3000, 26, { loud: 0.3, q: 3 }); },
+    front() { puff(900, 60, { loud: 0.24, q: 2 }); puff(300, 120, { type: 'lowpass', at: 0.05, loud: 0.5 }); puff(2100, 24, { at: 0.09, loud: 0.2, q: 3 }); },
     end() { puff(1200, 40, { loud: 0.18, q: 3 }); }, join() { puff(600, 90, { type: 'lowpass', loud: 0.4 }); puff(2200, 26, { at: 0.08, loud: 0.3, q: 4 }); },
     fill() { bubbles(6, 170, 330); }, drain() { bubbles(9, 110, 240); puff(700, 700, { loud: 0.05, rise: 0.1, to: 350 }); },
     gurgle() { bubbles(14, 90, 210); },
@@ -120,19 +127,36 @@ export function createSound(prefs) {
   function rain(on) { if (ctx) ease(rainAir.gain, on ? 0.045 : 0, 1.2); }
 
   // ---------- Music ----------
-  // Each station is four slow chords, with a few loose notes picked at random over the top. Planned a little ahead, so a busy moment cannot trip it.
+  // Three stations are four slow chords each, with a few loose notes picked at random over the top. The fourth makes up whole songs. Planned a little ahead, so a busy moment cannot trip it.
   const STATIONS = [
     { name: 'Slow afternoon', about: 'For tightening screws to.', art: ['#e2683c', '#ffc83d'], bar: 4.2, often: 0.3, chords: [[50, 57, 60, 64, 65], [43, 55, 59, 62, 64], [48, 55, 59, 62, 64], [45, 55, 60, 64, 67]], scale: [72, 74, 76, 79, 81, 84] },
     { name: 'Night shift', about: 'One lamp on. Everyone else asleep.', art: ['#1d2b4a', '#7a6be0'], bar: 5.6, often: 0.2, chords: [[45, 52, 57, 60, 64], [41, 53, 57, 60, 64], [48, 55, 60, 64, 67], [43, 50, 55, 59, 62]], scale: [69, 72, 74, 76, 79] },
     { name: 'Saturday rush', about: 'Three jobs due and the kettle on.', art: ['#1f5f63', '#7ff0d0'], bar: 2.6, often: 0.45, chords: [[48, 55, 60, 64], [45, 52, 60, 64], [41, 53, 57, 60], [43, 55, 59, 62]], scale: [72, 74, 76, 79, 81, 84, 86] },
+    { name: 'Quiet songs', about: 'Never the same one twice.', art: ['#c98a5b', '#8fb8a0'], songs: true },
   ];
+  // What a note is made of: how high above it, how loud, and how much of its length. `rise` is how softly it starts.
+  const VOICES = {
+    piano: { rise: 0.006, loud: 0.075, made: [[1, 1, 1], [2, 0.3, 0.7], [3, 0.1, 0.4], [4, 0.04, 0.25]] },
+    guitar: { rise: 0.004, loud: 0.07, made: [[1, 1, 0.9], [2, 0.42, 0.5], [3, 0.2, 0.3], [5, 0.05, 0.15]] },
+    chime: { rise: 0.004, loud: 0.06, made: [[1, 1, 1.3], [4, 0.14, 0.35], [6.3, 0.03, 0.1]] },
+    flute: { rise: 0.09, loud: 0.05, made: [[1, 1, 1.1], [2, 0.12, 1], [3, 0.04, 0.8]] },
+  };
+  let song = null; let played = 0;
+  // Plays the next bar of the song, and says how long it takes. A finished song makes way for a new one.
+  function sing(at) {
+    if (!song || played >= song.bars.length) { song = newSong(); played = 0; }
+    for (const n of song.bars[played++]) { const v = VOICES[n.voice]; for (const [up, loud, part] of v.made) tone(pitch(n.note) * up, (n.long * part + 0.9 * part) * 1000, { at: at + n.at, loud: v.loud * n.loud * loud, rise: v.rise, out: room }); }
+    return song.bar;
+  }
   let next = 0; let bar = 0;
   const pitch = (n) => 440 * 2 ** ((n - 69) / 12);
   function tune() {
     if (!ready() || !prefs.music || ctx.state !== 'running') { next = 0; return; }
     if (next < now()) next = now() + 0.2;
     if (next > now() + 1) return;
-    const at = next - now(); const { chords: CHORDS, scale: SCALE, bar: BAR, often } = STATIONS[prefs.station % STATIONS.length];
+    const at = next - now(); const station = STATIONS[prefs.station % STATIONS.length];
+    if (station.songs) { next += sing(at); return; }
+    const { chords: CHORDS, scale: SCALE, bar: BAR, often } = station;
     CHORDS[bar % 4].forEach((n, i) => { for (const off of [0.998, 1.002]) tone(pitch(n) * off, BAR * 1150, { type: i ? 'triangle' : 'sine', at: at + i * 0.05, loud: i ? 0.017 : 0.05, rise: 0.5, out: music }); });
     if (bar % 8 > 1) for (let beat = 0; beat < 8; beat++) if (Math.random() < often) tone(pitch(SCALE[Math.floor(Math.random() * SCALE.length)]), 1300, { at: at + (beat * BAR) / 8, loud: 0.028, rise: 0.012, out: music });
     next += BAR; bar++;
