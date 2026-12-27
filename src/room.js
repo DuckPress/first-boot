@@ -179,14 +179,6 @@ export function createRoom(scene) {
   const hand = (l, w, c, z) => { const p = new THREE.Group(); p.name = 'keep'; p.position.z = z; box(p, w, l, 0.02, c, 0, l / 2 - 0.1, 0); clock.add(p); return p; };
   const hour = hand(0.68, 0.09, 0x20262b, 0.15); const minute = hand(0.98, 0.06, 0x20262b, 0.18); disc(clock, 0.07, 0.05, 0xe2683c, 0, 0, 0.2, 14);
 
-  // Sticky notes left by the old owner
-  const note = (id, parent, x, y, z, rx = 0, ry = 0, rz = 0.06) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshStandardMaterial({ map: texture('note'), roughness: 0.9, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.userData.go = `note:${id}`; m.receiveShadow = true; parent.add(m); return m; };
-  const loose = [
-    note('toolwall', room, 2.85, 6.2, -4.8), note('window', room, -16.9, 0.5, 11.2, 0, Math.PI / 2), note('poster', poster, -2.05, -1.7, -0.09, 0, Math.PI, -0.1), note('door', room, 16.96, FLOOR + 6.5, 11, 0, -Math.PI / 2),
-  ];
-  note('monitor', desk, 2.19, -0.4, -0.47); note('desk', desk, 3.1, -4.3, 0.6, 0, Math.PI / 2, -0.08);
-  note('bench', bench, -4.2, -2.33, 1.4, -Math.PI / 2, 0, 0.3); note('back', bench, -4.25, -2.33, -2.95, -Math.PI / 2, 0, -0.2); note('shelf', shelf, -2.3, 0.72, 1.32);
-
   // Bought later: a second bench by the back wall, and what stands in the windows.
   const bench2 = group('bench2', -1.2, 0, 12.8, Math.PI);
   put('sidebench', bench2, 0, FLOOR, 0);
@@ -297,7 +289,7 @@ export function createRoom(scene) {
     for (const [id, g] of Object.entries(gear)) g.visible = fit.owned.includes(id);
     gearShelf.visible = Object.values(gear).some((g) => g.visible);
     const open = (id) => fit.owned.includes(id) && !fit.standing?.includes(id); annex.visible = open('annex'); store.visible = open('backroom'); sink.visible = fit.owned.includes('wetbench'); all = open('bigfloor'); arch.visible = arch2.visible = !all;
-    // The poster has a note on it, so it always finds a place: on the end of the wall that never goes.
+    // The poster always finds a place: on the end of the wall that never goes.
     poster.position.x = fit.owned.some((id) => ['annex', 'backroom'].includes(id)) ? -14 : -6.5; poster2.visible = !fit.owned.includes('bigfloor'); heater.visible = !fit.owned.includes('backroom');
     relight();
     return true;
@@ -306,7 +298,7 @@ export function createRoom(scene) {
 
   return {
     bench, benchtop, desk, shelf, shelf2, store, door, bench2, plinth, front, annex, stands, dress, looks, marks, get whole() { return all; }, get wet() { return sink.visible; },
-    get targets() { return [desk, bench, shelf, door, counter, ...loose, ...front.targets, ...[bench2, annex, gear.keymat].filter((g) => g.visible), ...(store.visible ? [shelf2, ...(sink.visible ? [sink] : [])] : [])]; },
+    get targets() { return [desk, bench, shelf, door, counter, ...front.targets, ...[bench2, annex, gear.keymat].filter((g) => g.visible), ...(store.visible ? [shelf2, ...(sink.visible ? [sink] : [])] : [])]; },
     setDeskKeys(kb) { const key = JSON.stringify(kb); if (deskKeys.userData.key === key) return; deskKeys.userData.key = key; deskKeys.clear(); deskKeys.add(keyboardModel(kb)); },
     breathe(now) { cat.scale.y = 1 + 0.016 * Math.sin(now / 1100); },
     counter, monitor, sun, windowAt: -17,

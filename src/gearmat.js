@@ -28,7 +28,7 @@ export const spotOf = (x, y) => [((x + 0.5) * 100) / GRID[0], ((y + 0.5) * 100) 
 const warmth = (t) => { const k = Math.max(0, Math.min(1, (t - 32) / 62)); return `hsl(${Math.round(250 - k * 215)} ${Math.round(70 + k * 25)}% ${Math.round(22 + k * 46)}%)`; };
 export function heatHtml(pc, { x, y, note }) {
   const cells = []; for (let r = 0; r < GRID[1]; r++) for (let c = 0; c < GRID[0]; c++) { const far = Math.max(Math.abs(c - x), Math.abs(r - y)); const t = heatAt(pc, ...spotOf(c, r)); cells.push(`<button data-act="heatat" data-id="${c},${r}" data-key="heatat-${c},${r}" style="${far <= 1 ? `background:${warmth(t)}` : ''}" aria-label="Column ${c + 1}, row ${r + 1}${far <= 1 ? `, ${t} degrees` : ''}" ${far ? '' : 'aria-current="true"'}></button>`); }
-  return `<h2>Cat's Eyes</h2><p class="soft">Hold the camera somewhere over the open PC. It only sees what is right under it.</p><div class="heat" style="--n:${GRID[0]}">${cells.join('')}</div>
+  return `<h2>Cat's Eyes</h2><p class="soft">Hold the camera somewhere over the open PC. It only sees what is right under it.</p><div class="warmth" style="--n:${GRID[0]}">${cells.join('')}</div>
     <p role="status"><b>${heatAt(pc, ...spotOf(x, y))} °C</b> ${note || ''}</p><div class="row">${act('heatpad', '', 'Stick a cooling pad here')}</div>`;
 }
 

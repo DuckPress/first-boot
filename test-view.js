@@ -45,6 +45,15 @@ if (!only || only === 'shapes') {
   for (let i = 0; i < position.count; i++) { assert(Number.isFinite(position.getX(i) + g.attributes.normal.getX(i))); assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1) < 1e-4); }
 }
 
+{ // The pictures in the guides: only PCs that somebody could build, and a place for every ring.
+  const { PLATES, targetOf, placeOf } = await import('./src/plates.js'); let rings = 0;
+  for (const [id, make] of Object.entries(PLATES)) {
+    const { pc, at, light, back } = make(); if (!pc) continue; const targets = at.map(([spot]) => targetOf(spot)).filter(Boolean); view.set(pc, targets, light, null, false, back);
+    for (const [spot] of at) { rings++; const t = targetOf(spot); if (t) assert(view.spot(t), `${id}: nothing at ${spot}`); else assert(placeOf(pc, spot)?.every(Number.isFinite), `${id}: no place for ${spot}`); }
+    if (id !== 'crust') for (const [slot, part] of Object.entries(pc.parts)) if (slot !== 'case') { const rest = { ...pc, parts: { ...pc.parts } }; delete rest.parts[slot]; assert.equal(R.whyNotFit(rest, part.id, slot), '', `${id}: ${slot}`); } // that one is about metals that do not go together
+  }
+  view.set(null); console.log(`${rings} rings in the pictures of the guides`);
+}
 { // A PC on display is melted down to a few shapes. It has to look the same, so not one corner may go missing.
   const count = (whole) => { const v = createPcView(new THREE.Scene(), { desk: false, whole }); v.set({ ...R.withParts(R.randomPc(10, seeded(5), false), {}), on: true, heat: 50 }); const n = { shapes: 0, corners: 0 }; const extra = []; v.group.traverse((o) => { if (o.name === 'halo') extra.push(o); }); assert.equal(extra.length > 0, !whole, 'halos belong to the PC on the bench'); for (const o of extra) o.removeFromParent(); v.group.updateMatrixWorld(true); v.group.traverse((o) => { if (o.isMesh) { n.shapes++; n.corners += o.geometry.index?.count ?? o.geometry.attributes.position.count; } }); return { ...n, size: new THREE.Box3().setFromObject(v.group).getSize(new THREE.Vector3()).toArray().map((x) => x.toFixed(2)) }; };
   const [parts, whole] = [false, true].map(count); assert.deepEqual([whole.corners, whole.size], [parts.corners, parts.size]); assert(whole.shapes < parts.shapes / 2, `${whole.shapes} of ${parts.shapes} shapes are left`);

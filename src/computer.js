@@ -2,7 +2,7 @@
 import { APPS, DESK, SITES, appHtml, unread } from './apps.js';
 import { ICONS } from './icons.js';
 
-export const freshDesk = () => ({ win: [], top: 0, folder: 'inbox', mailAt: null, site: 'home', past: [], shop: { find: '', sort: 'low', at: '', page: '' }, node: '', planAt: '', shelfAt: '', kind: '' });
+export const freshDesk = () => ({ win: [], top: 0, folder: 'inbox', mailAt: null, site: 'home', past: [], shop: { find: '', sort: 'low', at: '', page: '' }, node: '', planAt: '', shelfAt: '', kind: '', guide: { find: '', at: '' } });
 
 const appOf = (id) => (SITES[id] ? 'web' : id);
 // The size of the desktop, without the taskbar. `small` is the layout for a phone, and `fill` means that it covers the monitor round it.
@@ -34,7 +34,7 @@ export const putAllAway = (ui) => { const any = ui.win.some((w) => !w.min); for 
 export function desktopHtml(k) {
   const { ui, state } = k; const first = front(ui); const mail = unread(state);
   const now = `${Math.round(room.w)} ${Math.round(room.h)}`; if (ui.fits !== now) { ui.fits = now; ui.win.forEach(pullIn); } // no window is left with its buttons off the screen
-  const only = (id) => !state.free || ['plan', 'hum'].includes(id); // nobody writes, sells or pays in free build
+  const only = (id) => !state.free || ['guides', 'plan', 'hum'].includes(id); // nobody writes, sells or pays in free build
   const title = (w) => (w.app === 'web' ? `${SITES[ui.site].name} - Lookabout` : APPS[w.app].name);
   return `<div class="os ${room.small ? 'small' : ''}"><div class="icons">${DESK.filter(only).map((id) => `<button data-act="app" data-id="${id}" data-key="app-${id}">${ICONS[id]}<span>${SITES[id]?.short || (APPS[id] || SITES[id]).name}</span>${id === 'mail' && mail ? `<em>${mail}</em>` : ''}</button>`).join('')}</div>
     ${ui.win.filter((w) => !w.min).map((w) => { const a = APPS[w.app]; const { width, height } = sizeOf(w.app); return `<section class="win ${w === first ? 'front' : ''}" data-win="${w.app}" aria-label="${title(w)}" style="z-index:${w.z};${room.small ? '' : w.max ? `left:0;top:0;width:${room.w}px;height:${room.h}px;border-radius:0` : `left:${Math.min(w.x, room.w - 80)}px;top:${Math.min(w.y, room.h - 40)}px;width:${width}px;height:${height}px`}">

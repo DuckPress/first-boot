@@ -226,6 +226,7 @@ for (let i = 0, low = 0; i < 6000; i++) {
   assert.deepEqual([sold.pay, state.cash, state.xp, state.display.length], [worth, cash + worth, xp + 60, PLACES - 1]);
   const virus = R.makeJob(state, 'virus', rng); state.inbox.push(virus); state.jobs = []; R.accept(state, virus.id); robot(state, virus); assert.equal(R.putInWindow(state, virus), false, "a customer's PC went on show");
   // Shops from before this could be bought, and shops with something that has since gone, still open.
+  const noted = JSON.parse(JSON.stringify(stateAt(100))); noted.notes = ['monitor', 'fault:cpu', 'odd:desk']; noted.goals = ['first', 'notes']; const clean = R.upgradeSave(noted); assert.deepEqual([clean.notes, clean.goals], [['fault:cpu'], ['first']]); // from when there were notes on the walls
   const old = JSON.parse(JSON.stringify(stateAt(100))); delete old.fit; delete old.display; assert.equal(R.upgradeSave(old).fit.paint, 'teal');
   const gone = JSON.parse(JSON.stringify(stateAt(100))); gone.fit = { owned: ['gone', 'cream'], paint: 'gone', floor: 'boards', lamps: 'shades' }; assert.deepEqual(R.upgradeSave(gone).fit, { owned: ['cream'], paint: 'teal', floor: 'boards', lamps: 'shades', sleeves: 'rolled' });
 }

@@ -219,11 +219,6 @@ const MAKERS = {
     for (let i = 0; i < 60; i++) { const a = (i * Math.PI) / 30; g.save(); g.rotate(a); g.fillRect(-(i % 5 ? 1.5 : 5), -232, i % 5 ? 3 : 10, i % 5 ? 12 : 26); g.restore(); if (i % 5 === 0) g.fillText(String(i / 5 || 12), Math.sin(a) * 172, -Math.cos(a) * 172); }
   }),
   sign: () => paint(1024, 200, (g, w, h) => { g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 148px system-ui, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.strokeText('First Boot.', w / 2, h / 2 + 6); }),
-  note: () => paint(256, 256, (g, w, h) => {
-    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#f5dc6a'); s.addColorStop(1, '#ffeb8c'); g.fillStyle = s; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#3a4660'; g.lineWidth = 5; g.lineCap = 'round';
-    for (let y = 60; y < 220; y += 36) { g.beginPath(); g.moveTo(26, y); for (let x = 26; x < between(150, 228); x += 9) g.lineTo(x, y + between(-6, 6)); g.stroke(); }
-  }),
   // A paper tag with somebody's name on it, as large as the name allows.
   tag: (name) => paint(256, 112, (g, w, h) => {
     g.fillStyle = '#f7efdc'; g.fillRect(0, 0, w, h); g.fillStyle = '#c2543a'; g.fillRect(0, 0, w, 14); g.fillStyle = '#26343a'; g.textAlign = 'center'; g.textBaseline = 'middle';

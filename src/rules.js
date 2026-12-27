@@ -10,7 +10,7 @@ import { newFront, saneFront, cleanSign, SHOWABLE } from './frontage.js';
 import { LOOP_SLOTS, RAD_AT, FINE, stops, joinsOf, looseEnds, closed, canJoin, joinAll, clash, crusty, rise, afterCard, craft, flowOf, airIn, speedOf } from './loop.js';
 import { CONTRACTS, OFFER_DAYS, CLIENT_WORDS } from './contracts.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
-import { NOTES, SYMPTOMS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS, LESSONS, FOUND_OUT, FOR_NOTHING, HONEST } from './people.js';
+import { FAULTS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS, FOUND_OUT, FOR_NOTHING, HONEST } from './people.js';
 import { THEMES, ledSlots, ledKey, whyNoPlug } from './style.js';
 import { openKit, assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
 import { GEAR_SLOTS, knobOf, turnOf, turnKnob, setRight, allWell, tryOut, shielded } from './desk.js';
@@ -776,6 +776,7 @@ export function upgradeSave(old, rng = Math.random) {
     }
     for (const { pc } of old.jobs) if (!pc.wires) leaveBench(pc); else { dropWires(pc); for (const [slot, n] of Object.entries(pc.out || {})) if (!SLOTS[slot] || !(n > 0 && n < 9)) delete pc.out[slot]; } // from before there was anything to plug in, or out of somebody's file
     for (const j of old.jobs) if (j.goals.files && j.pc.parts.ssd?.files === true) j.pc.parts.ssd.files = j.id; // from before drives knew whose files they hold
+    old.notes = old.notes.filter((n) => FAULTS.includes(n.slice(6))); old.goals = old.goals.filter((id) => GOALS[id]); // there used to be notes on the walls, and an achievement for them
     return dropUnknown(old);
   }
   if (old?.v !== 1) return null;
@@ -793,7 +794,7 @@ export function upgradeSave(old, rng = Math.random) {
 export const FREE_PCS = 8; // one on each bench and six on the shelf
 // A workshop with everything in it and nobody waiting. It is a shop like any other, so the bench, the room and the files all work the same.
 export function newFree(rng = Math.random) {
-  const state = { ...newGame(rng, true), free: true, xp: LEVELS.at(-1), cash: 0, inbox: [], callers: [], later: [], tools: Object.keys(TREE), notes: [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((s) => `fault:${s}`), ...Object.keys(LESSONS).map((s) => `odd:${s}`)] };
+  const state = { ...newGame(rng, true), free: true, xp: LEVELS.at(-1), cash: 0, inbox: [], callers: [], later: [], tools: Object.keys(TREE), notes: FAULTS.map((s) => `fault:${s}`) };
   state.fit = { ...newFit(), owned: Object.keys(FITTINGS).filter((id) => FITTINGS[id].price) };
   addFree(state);
   return state;
@@ -1069,7 +1070,6 @@ export function accept(state, id) {
   const [job] = state.inbox.splice(i, 1);
   job.due = job.contract || state.day + jobDays(state, job);
   nameParts(job);
-  const lesson = Object.keys(LESSONS).find((k) => LESSONS[k].job.includes(job.type) && (k !== 'desk' || job.goals.tried)); if (lesson && !state.notes.includes(`odd:${lesson}`)) state.notes.push(`odd:${lesson}`);
   if (job.pc.parts.beside?.until) job.pc.parts.beside.until = tapeReady(state);
   if (job.goals.kit) state.boxes.push({ id: state.nextId++, shop: job.name, parts: Object.values(job.goals.kit), keep: job.id }); // their parts come with it
   pay(state, job.deposit, `Deposit from ${job.name}`, 'jobs'); // customers pay for parts up front, so big builds are always affordable

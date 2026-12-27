@@ -22,8 +22,9 @@ Then open http://127.0.0.1:5190. It is made for a keyboard and mouse. Your shop 
 | Shift | Walk faster |
 | Mouse | Look |
 | E or click | Use something, and step away again |
-| N | Notebook |
 | Esc | Pause |
+
+Stuck on a repair? Sit down at the shop computer and open Guides. Type what you see or hear, such as “black screen”, “beeps” or “VGA light”, and it finds the page that helps, with a picture of what to look at.
 
 If it runs slowly, turn on compatibility mode in Settings.
 

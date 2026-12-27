@@ -7,17 +7,19 @@ import { DAYS } from './days.js';
 import { CONTRACTS, OFFER_DAYS, POPULAR } from './contracts.js';
 import { RANKS, GOALS, FINALE, FINALE_LEVEL } from './goals.js';
 import { ICONS, SIGNS, GOAL_SIGNS } from './icons.js';
+import { GUIDES, pageOf, seek, marked } from './guides.js';
+import { plateHtml } from './plates.js';
 import * as R from './rules.js';
 
 export const APPS = {
-  mail: { name: 'Mail', w: 860, h: 500 }, web: { name: 'Lookabout', w: 930, h: 545 }, stock: { name: 'Storeroom', w: 720, h: 450 },
+  mail: { name: 'Mail', w: 860, h: 500 }, web: { name: 'Lookabout', w: 930, h: 545 }, stock: { name: 'Storeroom', w: 720, h: 450 }, guides: { name: 'Guides', w: 900, h: 530 },
   plan: { name: 'Room planner', w: 830, h: 505 }, bank: { name: 'Piggybank', w: 560, h: 490 }, hum: { name: 'Hum', w: 330, h: 390 },
 };
 export const SITES = {
   home: { name: 'New tab', url: 'lookabout://start' }, parts: { name: 'Parts & Parcel', url: 'parts-and-parcel.shop' }, loft: { name: 'Loft Finds', url: 'loft-finds.town' },
   school: { name: 'Elbow Grease Academy', short: 'Academy', url: 'elbowgrease.academy' }, news: { name: 'The Corner Lamp', short: 'Corner Lamp', url: 'cornerlamp.news' },
 };
-export const DESK = ['mail', 'web', 'parts', 'loft', 'stock', 'plan', 'bank', 'hum', 'school', 'news'];
+export const DESK = ['mail', 'web', 'parts', 'loft', 'stock', 'guides', 'plan', 'bank', 'hum', 'school', 'news'];
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hue = (name) => [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 const face = (name) => `<i class="face" style="--h:${hue(name)}">${esc(name.replace(/^(Mrs?|Big|Aunt|Coach|Professor|Royal|The) /, '')[0])}</i>`;
@@ -194,4 +196,19 @@ function hum(k) {
     <label>Volume <input type="range" data-act="tunes" data-key="tunes" min="0" max="1" step="0.05" value="${prefs.tunes}"></label></div>`;
 }
 
-export const appHtml = { mail, web, stock, plan, bank, hum };
+// PDF files with help, one page for each kind of trouble. The search looks through all of them at once.
+function guides({ ui, many, plate }) {
+  const { find, at } = ui.guide; const word = find.trim(); const found = word ? seek(word) : []; const open = pageOf(at);
+  const show = (text) => marked(text, word).map(([s, hit]) => (hit ? `<mark>${esc(s)}</mark>` : esc(s))).join('');
+  const hitLine = (p) => [...p.see, ...p.steps].find((x) => marked(x, word).some(([, hit]) => hit)) || p.see[0];
+  const link = (p, more) => `<button data-act="guide" data-id="${p.id}" data-key="guide-${p.id}" aria-pressed="${p === open}">${more}</button>`;
+  const list = word ? `<h3 role="status">${found.length ? `${many(found.length, 'page')} found` : 'Nothing found'}</h3>${found.map((p) => link(p, `<b>${show(p.title)}</b><small>${show(hitLine(p))}</small><i>${p.guide.file}</i>`)).join('') || '<p class="soft">Try the words on the screen, the name of the light, or one word from the letter.</p>'}`
+    : open ? `<h3>${open.guide.title}</h3>${open.guide.pages.map((p) => pageOf(p.id)).map((p) => link(p, p.title)).join('')}` : '<p class="soft">Type what you see, hear or read. “black screen”, “beeps”, “VGA light”.</p>';
+  const step = (by, text, sign) => { const next = open.guide.pages[open.i + by]; return `<button data-act="guide" data-id="${next?.id || ''}" data-key="guideturn${by}" aria-label="${text}" ${next ? '' : 'disabled'}>${sign}</button>`; };
+  const sheet = open && `<div class="pdfbar"><button data-act="guide" data-id="" data-key="guide-all">‹ All files</button><b>${open.guide.file}</b>${step(-1, 'Page before', '‹')}<span>${open.i + 1} / ${open.guide.pages.length}</span>${step(1, 'Next page', '›')}</div>
+    <div class="pdf" data-scroll="pdf-${open.id}"><section class="sheet" style="--c:${open.guide.ink}"><header>${open.guide.title}</header><h2>${show(open.title)}</h2><h4>What you see</h4><ul>${open.see.map((x) => `<li>${show(x)}</li>`).join('')}</ul>${plateHtml(open.id, plate)}<h4>What to do</h4><ol>${open.steps.map((x) => `<li>${show(x)}</li>`).join('')}</ol>${open.note ? `<p class="note">${show(open.note)}</p>` : ''}<footer><span>${open.guide.by}</span><span>${open.i + 1}</span></footer></section></div>`;
+  return `<div class="guides ${open ? 'reading' : ''}"><nav data-scroll="guides" aria-label="Pages"><input type="search" data-act="seek" data-key="seek" placeholder="Search all guides" aria-label="Search all guides" value="${esc(find)}">${list}</nav>
+    <article>${sheet || `<div class="covers" data-scroll="covers">${GUIDES.map((g) => `<button data-act="guide" data-id="${g.pages[0].id}" data-key="cover-${g.id}"><i style="--c:${g.ink}"><b>${g.title}</b></i><span><b>${g.file}</b><small>${many(g.pages.length, 'page')}. ${g.about}</small></span></button>`).join('')}</div>`}</article></div>`;
+}
+
+export const appHtml = { mail, web, stock, guides, plan, bank, hum };

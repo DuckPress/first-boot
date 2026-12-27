@@ -605,47 +605,8 @@ export const SELLER_NOTES = [
   'Son says it is broken. Son says a lot of things.', 'Found in the office when we moved in.',
 ];
 
-// Sticky notes hidden around the workshop by the old owner. They hint, and never instruct.
-export const NOTES = {
-  monitor: { title: 'On the monitor', text: "They'll tell you what it does. They'll never tell you what's wrong. That's the job." },
-  toolwall: { title: 'By the tools', text: 'Everything in there is held by something. Nothing worth taking comes out in one go.' },
-  bench: { title: 'Under the lamp', text: 'If it won\'t come out, something is sitting on it. If it won\'t go in, read the label again.' },
-  shelf: { title: 'On the shelf', text: 'Dust is a blanket. Computers do not want a blanket.' },
-  door: { title: 'By the door', text: 'Parts come in the night. Patience is cheaper than a courier.' },
-  window: { title: 'On the window frame', text: 'Metal on metal never quite touches. There is a grey paste for that. I once forgot it. Once.' },
-  poster: { title: 'Behind the poster', text: 'Two sticks beat one. But when one goes bad, they look like twins. Send them in alone and see who lies.' },
-  back: { title: 'On the power strip', text: "They all have a back, and that's where the wall comes in. Mind where the picture leaves. It isn't always the first hole that fits." },
-  desk: { title: 'Under the desk', text: 'Quiet, cool, cheap. I could always find them two of the three.' },
-};
-
-// Added to the notebook the first time each fault is seen.
-// One about each of the stranger things, in his notebook once somebody has met it. `job` says with which kinds of job.
-export const LESSONS = {
-  desk: { title: 'Things on a desk', job: ['deskfix', 'desk'], text: 'Buttons, sliders and springs. Half of what is broken in this town is switched off.' },
-  wall: { title: 'Before the PC', job: ['shield', 'steady', 'wrongrow'], text: "The river comes from the wall, and the wall isn't always kind. Look which row the plug is in. And a light that's out is saying something." },
-  cards: { title: 'Cards with ideas', job: ['fastnet', 'faraway', 'deadbutton', 'clever', 'sockets', 'upstairs'], text: 'A chain of fast things is as fast as the slow one. And count the wires before you count the money.' },
-  label: { title: 'Read the label', job: ['twosticks', 'cuckoo', 'usedchip', 'blindcard', 'stranger'], text: "It fits, it's healthy, and it still won't. Take it out, hold it up to the lamp and turn it over. Somebody has usually written down why." },
-  harmless: { title: 'Nothing wrong', job: ['whine', 'stutter', 'letterc', 'caravan'], text: "Some days the cure is to move a plug, or to wait, or to do things in the right order. Decide for yourself what that costs. I always knew what I'd be asked about in heaven." },
-  board: { title: 'What the board believes', job: ['sharing'], text: "A board only finds what it has been told to look for. There's a page for that. You get in while it starts." },
-  paste: { title: 'Pads and mirrors', job: ['butter', 'coldest'], text: 'The butter has to melt once. The mirror eats the cheap metal. Look at the bottom of the cooler first. I still have the biscuit crumbs.' },
-  behind: { title: 'Wires behind the wall', job: ['nowires'], text: 'If you see no plugs, walk round.' },
-  breeze: { title: 'Some need a breeze', job: ['gasping'], text: 'A thing with fins and no fan is asking for company. Any wind will do, as long as it comes from the front.' },
-  no: { title: 'Saying no', job: ['soldered'], text: "If there's no slot, there's no slot. Say so. They come back to the shop that said so." },
-  team: { title: 'Four drives, one set of files', job: ['redlight', 'slowteam'], text: 'One may die. Two may not. Pull the red one, only the red one, and leave the rest alone until they are all green. Tiles are for roofs.' },
-  halves: { title: 'Things you change while it runs', job: ['beeping', 'henhouse'], text: 'Some boxes are built so that you never have to switch them off. It still feels wrong. Do it anyway.' },
-  tools: { title: 'On copying, warming and waking', job: ['copy', 'hotspot', 'sleeper'], text: 'Old on the left, new on the right. Say it out loud before you press. Red to the dot. Say that as well.' },
-};
-export const SYMPTOMS = {
-  none: { title: 'No life at all', text: 'Power is a river. Follow it from the wall. It has to arrive somewhere before anything wakes.' },
-  all: { title: 'One flash, then nothing', text: 'The river ran and the town did not wake. Do not blame the river.' },
-  cpu: { title: 'First light stays on', text: 'The thinker is silent. Perhaps it is dead. Perhaps nobody fed it: it has a cable of its own, up in the corner.' },
-  dram: { title: 'Second light stays on', text: 'It woke up and could not remember. There may be two of them. Only one may be guilty.' },
-  vga: { title: 'Third light stays on', text: 'It thinks, it remembers, it cannot draw. Big artists need their own supply.' },
-  boot: { title: 'Fourth light stays on', text: 'All of it works, and it has nowhere to go. Look for the smallest thing on the board.' },
-  heat: { title: 'Runs, then stops', text: 'It is protecting itself. Heat has to climb: chip, paste, metal, fan, out. Find the missing rung.' },
-  leak: { title: 'Drops where there should be none', text: 'Water always tells you where it has been. It never tells you before. Look for the ring that turns under your finger.' },
-  trip: { title: 'Dies when it works hard', text: 'It idles happily and faints when asked to run. Add up what it eats. Then look at who is cooking.' },
-};
+// The ways in which a PC can fail to start: see `light` in boot(). There is an achievement for meeting all of them.
+export const FAULTS = ['none', 'all', 'cpu', 'dram', 'vga', 'boot', 'heat', 'leak', 'trip'];
 
 // What the scanner turns up on an infected PC: [name, where it was, when it was last opened]. How a name ends says most.
 export const JUNK = [

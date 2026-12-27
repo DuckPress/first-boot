@@ -78,7 +78,7 @@ while (real() - start < budget) {
       else if (view === 'bench' && what < 0.1) click('finish'); else if (view === 'room' && what < 0.8) { const s = disk.has('pc-workshop-free') && Math.random() < 0.5 ? JSON.parse(disk.get('pc-workshop-free')) : saved(); const places = ['computer', 'computer', 'door', 'counter', 'counter', 'keys', 'bench', 'bench', 'bench', 'shelf', 'bench2', 'window', 'annex', ...s.boxes.map((b) => 'box:' + b.id), ...s.jobs.map((j) => 'job:' + j.id), 'note:desk', ...(s.fit.standing || []).flatMap((id) => ['wall:' + id, 'wall:' + id]), 'shelf2', 'wetbench']; const p = pick(places); if (p.startsWith('job:') && !d.shop) continue; last.push('go ' + p); if (p.startsWith('note') ) continue; g.go(p); }
       else if (view === 'bench' && targets.length && what < 0.55) { const t = pick(targets); last.push('work ' + t.kind + ' ' + t.slot); g.work(t); }
       else if (what > 0.97) { const c = pick([['KeyE', 'e'], ['Escape', 'Escape'], ['KeyR', 'r'], ['Digit2', '2'], ['Digit3', '3']]); last.push('key ' + c[0]); g.win.fire('keydown', { code: c[0], key: c[1], target: {} }); }
-      else { const list = buttons().filter((b) => !['pause', 'book'].includes(b.act) || Math.random() < 0.1); if (list.length) { const b = pick(list); click(b.act, b.id); } }
+      else { const list = buttons().filter((b) => b.act !== 'pause' || Math.random() < 0.1); if (list.length) { const b = pick(list); click(b.act, b.id); } }
     } catch (e) { note(e, 'step'); }
   }
   try { const s = saved(); done += s.tally.served; if (s.day) assert(R.fromFile(R.toFile(s)), 'its own file will not open'); } catch (e) { note(e, 'save'); }

@@ -1,6 +1,6 @@
 // What there is to work towards: a name for yourself, things worth doing once, and one last big order.
 // Pure data. `now` counts how far a shop has come and `of` is where it ends.
-import { NOTES, REGULARS, SYMPTOMS } from './people.js';
+import { REGULARS, FAULTS } from './people.js';
 import { TREE } from './tree.js';
 import { FITTINGS } from './fittings.js';
 
@@ -17,12 +17,11 @@ export const GOALS = {
   first: { name: 'First of many', text: 'Send back your first PC.', cash: 50, of: 1, now: (s) => s.tally.served },
   streak: { name: 'Five in a row', text: 'Five customers running give you five stars.', cash: 150, of: 5, now: (s) => s.tally.best },
   counter: { name: 'Face to face', text: 'Serve ten people at the counter.', cash: 200, of: 10, now: (s) => s.tally.counter },
-  notes: { name: 'His handwriting', text: 'Find every note the old owner left.', cash: 150, of: Object.keys(NOTES).length, now: (s) => Object.keys(NOTES).filter((n) => s.notes.includes(n)).length },
   rush: { name: 'Against the clock', text: 'Finish five rush jobs in time.', cash: 200, of: 5, now: (s) => s.tally.rush },
   flip: { name: 'Second life', text: 'Repair and sell three used PCs.', cash: 200, of: 3, now: (s) => s.tally.flips },
   friends: { name: 'The usual crowd', text: 'Leave four regulars delighted on their latest visit.', cash: 300, of: 4, now: (s) => Object.keys(REGULARS).filter((n) => s.regulars[n]?.last === 5).length },
   show: { name: 'Show-off', text: 'Send back a PC with a style score of 90.', cash: 250, of: 90, now: (s) => s.tally.style },
-  faults: { name: 'Seen it all', text: 'Fill the fault pages of your notebook.', cash: 300, of: Object.keys(SYMPTOMS).length, now: (s) => Object.keys(SYMPTOMS).filter((f) => s.notes.includes(`fault:${f}`)).length },
+  faults: { name: 'Seen it all', text: 'Meet every way there is for a PC not to start.', cash: 300, of: FAULTS.length, now: (s) => FAULTS.filter((f) => s.notes.includes(`fault:${f}`)).length },
   loop: { name: 'Plumber', text: 'Finish a water loop job.', cash: 300, of: 1, now: (s) => s.tally.loops },
   dressed: { name: 'Window shopping', text: 'Fill all six places on the shelf in the window.', cash: 100, of: 6, now: (s) => s.front.spots.filter(Boolean).length },
   proper: { name: 'A proper shop', text: 'Own the second bench and the display window.', cash: 300, of: 2, now: (s) => ['bench2', 'window'].filter((id) => s.fit.owned.includes(id)).length },
@@ -43,7 +42,7 @@ export const GOALS = {
   hundred: { name: 'One hundred PCs', text: 'Send back a hundred PCs.', cash: 1000, of: 100, now: (s) => s.tally.served },
 };
 
-// The last order, in three parts. R. is the old owner, who left the shop and the notes.
+// The last order, in three parts. R. is the old owner, who left the shop.
 export const FINALE_LEVEL = 8;
 export const FINALE = [
   { type: 'build', wants: 'noise', bonus: 400, xp: 250, days: 6, subject: 'R.: a quiet one', text: 'So it is true. They say the best shop in the city is mine. Was mine. I need three PCs, for a room where children will learn to do what you do. The first must be quiet, so they can hear the teacher.',

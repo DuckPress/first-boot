@@ -7,8 +7,9 @@ import { TREE } from './src/tree.js';
 import { FITTINGS } from './src/fittings.js';
 import * as R from './src/rules.js';
 import { appHtml, DESK, treeMap, achievements, unread } from './src/apps.js';
-import { bookHtml, leafOf, turnTo } from './src/notebook.js';
-import { NOTES, SYMPTOMS } from './src/people.js';
+import { EMAILS } from './src/people.js';
+import { GUIDES, pageOf, seek } from './src/guides.js';
+import { PLATES } from './src/plates.js';
 import { GOALS } from './src/goals.js';
 import { GOAL_SIGNS } from './src/icons.js';
 import { solderHtml } from './src/solder.js';
@@ -41,7 +42,7 @@ function look(html, where) {
 const kit = (state, ui, pc, station) => ({
   state, ui, pc, prefs: { music: true, sound: true, volume: 0.5, tunes: 0.5, station }, money: (n) => `$${n}`, many: (n, w) => `${n} ${w}`,
   payText: () => 'Pays', condition: (x) => (x.used ? 'Used, faulty' : 'New'), whose: () => 'Mei', whoseTag: () => '<span>Mei</span>', wrongText: () => 'Two things', showText: () => 'Nice',
-  photo: () => 'x', photoPc: () => 'x', photoRoom: () => 'x', stations: [{ name: 'a', about: 'b', art: ['#000', '#fff'] }],
+  photo: () => 'x', photoPc: () => 'x', plate: (_, p) => ({ src: 'x', rings: (p.at || []).map(() => ({ x: 50, y: 50, r: 9 })) }), photoRoom: () => 'x', stations: [{ name: 'a', about: 'b', art: ['#000', '#fff'] }],
 });
 
 for (let i = 0; i < 24; i++) {
@@ -150,12 +151,6 @@ for (const [w, h] of [[918, 538], [1350, 624], [1000, 560]]) {
 { // A window can fill the desktop, and goes back to where it was.
   const ui = D.freshDesk(); D.setRoom(1280, 760, false); D.openApp(ui, 'mail'); const s = R.newGame(rng); const draw = () => { const html = D.desktopHtml(kit(s, ui, undefined, 0)); look(html, 'a large window'); return html; }; const before = draw(); D.stretchApp(ui, 'mail'); assert(draw().includes('left:0;top:0;width:1280px;height:716px')); D.stretchApp(ui, 'mail'); assert.equal(draw().replace(/z-index:\d+/, ''), before.replace(/z-index:\d+/, ''));
 }
-{ // Every page of the notebook can be turned to, and everything that was found is on exactly one of them.
-  const all = [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((x) => `fault:${x}`)]; const seen = [];
-  for (let at = 0; ; at = turnTo(all, at, 1)) { seen.push(bookHtml(all, at)); look(seen.at(-1), 'notebook'); if (turnTo(all, at, 1) === at) break; } const text = seen.join('');
-  for (const { title } of [...Object.values(NOTES), ...Object.values(SYMPTOMS)]) assert.equal(text.split(`<h3>${title}</h3>`).length, 2, `${title} is not in the notebook once`);
-  for (const key of all) assert(bookHtml(all, leafOf(all, key)).includes((key.startsWith('fault:') ? SYMPTOMS[key.slice(6)] : NOTES[key]).title)); assert.equal(turnTo(all, 0, -1), 0); assert(bookHtml([], 0).includes('Empty')); look(bookHtml([], 0), 'empty notebook');
-}
 
 // Lines joined by a script can end up behind a comment, where they do nothing and nobody notices. It has happened three times.
 for (const file of readdirSync('src')) readFileSync(`src/${file}`, 'utf8').split('\n').forEach((line, i) => assert(!/\/\/ [^'"`]*\b(return;|return \w+;|else \w+\(|\w+\(\);)/.test(line), `src/${file}:${i + 1}: there is code in this comment`));
@@ -164,6 +159,24 @@ for (const file of readdirSync('src')) readFileSync(`src/${file}`, 'utf8').split
 {
   const says = (xp, stars) => { const s = { ...R.newGame(rng), xp, ratings: Array(30).fill(stars) }; return appHtml.web(kit(s, { ...D.freshDesk(), site: 'news' }, undefined, 0)); };
   assert.match(says(300, 5), /once your shop reaches level 5/); assert.match(says(R.LEVELS.at(-1), 3), /only works with shops above 50/); assert.match(says(R.LEVELS.at(-1), 5), /have your number/);
+}
+
+// The guides. Every kind of job has a page, and whoever types what the game says or shows finds the right one.
+{
+  const pages = GUIDES.flatMap((g) => g.pages); const ids = pages.map((p) => p.id); assert.equal(new Set(ids).size, ids.length, 'two pages of the guides share a name');
+  const helps = new Set(pages.flatMap((p) => p.jobs)); assert.deepEqual(R.JOB_TYPES.filter((t) => !helps.has(t)), [], 'no guide helps with these jobs'); assert.deepEqual([...helps].filter((t) => !R.JOB_TYPES.includes(t)), [], 'a guide helps with jobs that do not exist');
+  for (const p of pages) for (const line of p.see) assert(seek(line).slice(0, 3).some((x) => x.id === p.id), `"${line}" does not lead to "${p.title}"`);
+  // Whatever keeps a PC from starting, in the very words of the ticket.
+  const rules = readFileSync('src/rules.js', 'utf8'); const start = rules.slice(rules.indexOf('export function boot(')); const said = [...start.slice(0, start.indexOf('\n}')).matchAll(/stop\('\w+', '([^']+)'\)/g)].map((m) => m[1]); assert(said.length > 20);
+  const cures = /^(nolight|flash|asleep|cpu|dram|vga|boot|leak|norpm|gurgle|murky|air|crust|stillhot|loop|hotstop|still|cutsout)$/; for (const text of said) assert(cures.test(seek(text)[0]?.id), `"${text}" leads to ${seek(text)[0]?.id}`);
+  for (const [text, id] of Object.entries({ 'black screen': 'wronghole', 'VGA': 'vga', beeps: 'beep', 'mouse lag': 'hiccups', 'pop ups': 'virus', 'no wifi': 'wifi', leaking: 'leak', 'lost photos': 'rescue', 'red light': 'redlight', 'press any key': 'nokeys', 'letter c': 'tapec', lightning: 'surge', dust: 'dust', overclock: 'tune' })) assert.equal(seek(text)[0]?.id, id, `"${text}" leads to ${seek(text)[0]?.id}`);
+  assert.deepEqual(seek('xyzzy'), []); assert.deepEqual(seek('  '), []); seek('the'); seek('.*(<b>');
+  // The letters of customers are full of other things, so the right page only has to be on the list.
+  let hit = 0; let all = 0; for (const [type, mails] of Object.entries(EMAILS)) { const want = pages.filter((p) => p.jobs.includes(type)); if (!want.length || type === 'diagnose') continue; for (const [subject, text] of mails) { all++; if (seek(`${subject} ${text}`).some((p) => want.includes(pageOf(p.id)) || want.some((w) => w.id === p.id))) hit++; else if (process.env.SHOW) console.log(type, '|', subject, '|', seek(`${subject} ${text}`).map((p) => p.id).join(' ')); } } if (process.env.SHOW) console.log(hit, 'of', all); assert(hit / all > 0.85, `only ${hit} of ${all} letters lead to a page that helps`);
+  // Every page has a picture, and what it points at is really on it.
+  assert.deepEqual(Object.keys(PLATES).sort(), [...ids].sort()); for (const [id, make] of Object.entries(PLATES)) for (const x of make().look || []) assert(make().html.includes(x), `the picture of ${id} has no ${x}`);
+  const ui = D.freshDesk(); const k = kit(R.newGame(rng), ui, undefined, 0); look(appHtml.guides(k), 'the covers'); for (const p of pages) { ui.guide = { find: '', at: p.id }; const html = appHtml.guides(k); look(html, p.title); assert(html.includes('<figure') && !/<figure.*data-(act|key)=.*<\/figure>/s.test(html), `${p.title}: a button in the picture`); }
+  ui.guide = { find: '"black <b> screen', at: 'vga' }; const html = appHtml.guides(k); look(html, 'a search'); assert(html.includes('<mark>') && !html.includes('black <b> screen')); ui.guide.find = 'xyzzy'; assert(appHtml.guides(k).includes('Nothing found'));
 }
 
 // Every button and field has something behind it.

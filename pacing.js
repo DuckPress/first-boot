@@ -84,7 +84,7 @@ function game(kind, seed) {
 
   while (s.day <= 150 && s.finale < FINALE.length) {
     improve(); const served = s.tally.served + s.tally.flips; let gone = 0;
-    if (s.day % 2 && s.notes.length < 17) s.notes.push(...['monitor', 'toolwall', 'bench', 'shelf', 'door', 'window', 'poster', 'desk', 'fault:cpu', 'fault:dram', 'fault:vga', 'fault:boot', 'fault:none', 'fault:heat', 'fault:all', 'fault:trip', 'fault:leak'].filter((x) => !s.notes.includes(x)).slice(0, 2));
+    if (s.day % 2 && s.notes.length < 9) s.notes.push(...['fault:cpu', 'fault:dram', 'fault:vga', 'fault:boot', 'fault:none', 'fault:heat', 'fault:all', 'fault:trip', 'fault:leak'].filter((x) => !s.notes.includes(x)).slice(0, 2));
     while (s.time < R.CLOSE) {
       counter(); takeMail(); mark();
       const now = s.jobs.filter((j) => (ready.get(j.id) ?? 0) <= s.day).sort((a, b) => !!b.rush - !!a.rush || (a.due ?? 999) - (b.due ?? 999));
