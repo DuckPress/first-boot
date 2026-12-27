@@ -52,6 +52,9 @@ const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
   const { scene, done, run } = start(); scene.setView('bench', true); scene.setPc(pc, same(), '', null); run(1); const t = same().find((x) => x.kind === 'screw'); const { x, y } = scene.where(t);
   scene.startHold(t, x, y); run(1); assert.deepEqual(done, [t]); scene.startHold(t, x, y); run(0.1); scene.setView('door'); run(2); assert.equal(done.length, 1, 'a screw was turned after closing time');
 }
+{ // The first picture after walking in shows the graphics card all four sides of the shop. The ones after it do not.
+  const { scene, run } = start(); scene.setView('title', true); run(1); scene.setView('room', true); assert.equal(run(0.01), 4, 'nobody looked round'); assert.equal(run(0.01), 1); scene.setView('bench', true); run(0.1); scene.setView('room', true); assert.equal(run(0.01), 1, 'they look round every time');
+}
 { // The door opens for whoever walks up to it, and leads out to the pavement and back in. Nobody walks through the glass next to it.
   const { scene, run } = start(); scene.setView('door', true); scene.setView('room', true); run(0.5); const hold = (code, time) => { globalThis.fire('keydown', { code, key: code, preventDefault() {} }); run(time); globalThis.fire('keyup', { code, key: code, preventDefault() {} }); run(0.05); };
   hold('ArrowRight', 1.31); hold('KeyD', 0.12); assert.equal(scene.outdoors, false); hold('KeyW', 1.4); assert.equal(scene.outdoors, true, 'the door leads nowhere'); hold('KeyA', 0.7); hold('KeyS', 1.5); assert.equal(scene.outdoors, true, 'somebody walked through the window'); hold('KeyW', 3); hold('KeyD', 0.7); hold('KeyS', 1.7); assert.equal(scene.outdoors, false, 'no way back in');

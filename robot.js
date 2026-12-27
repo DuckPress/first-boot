@@ -116,7 +116,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   assert(R.measure(pc), 'the benchmark crashed');
   go('install', 'panel', (t) => t.slot === 'panel');
   all('install', 'screw');
-  if (job.goals.loop) overnight();
+  if (job.goals.loop) { R.setBench(state, null); overnight(); } // on the shelf no lightning gets at it
   const undone = R.checklist(job).filter((c) => !c.ok);
   assert(!undone.length, `${job.type}: ${undone.map((c) => c.text)} ${JSON.stringify([job.goals, plan, job.before])} ${R.temperature(pc)}`);
 }

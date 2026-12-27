@@ -22,7 +22,8 @@ Read this first, then the files it points to. Last updated 27 December 2026, in 
 | `blender-cases` | `23fdbac` | All cases and all parts from Blender, and seven mini PC kits |
 | `specialty-parts` | `a5850d4`, `53519d6`, `887207d`, `0f4587e` | 135 speciality items and 14 rules |
 | `specialty-parts` | `01c1a00` | The guides: eight PDF files with 87 pages, a search, and a picture on every page. The notebook and the sticky notes are gone |
-| `specialty-parts` | the commit after it | The speedups, and this handover |
+| `specialty-parts` | `67a6559` | The speedups, and this handover |
+| `specialty-parts` | the commit after it | No more late pictures in the room, and PCs on the shelves turned to show their fronts |
 
 Everything is committed, and all the tests passed on it. Nothing of it has been pushed, not even as a branch: it exists on this PC only. `dist/First Boot-win32-x64/First Boot.exe` was built from the same files.
 
@@ -30,7 +31,7 @@ Everything is committed, and all the tests passed on it. Nothing of it has been 
 
 ## What is next
 
-Nothing here has been started, and only the first is certain. Ask before each.
+Nothing here has been started. Ask before each. On 27 December 2026 the user picked the stories for the regulars as the next new thing.
 
 1. **The user plays.** This is the biggest gap. They have not played the bench, the shop front, the Blender models, the 135 items or the guides. They chose to play when everything was done, and now it is. Expect a short list of notes, often with screenshots: find the cause of each in the code first, then propose. Good things to try first:
    - A few repairs in a row without the dock: does plugging in get dull?
@@ -40,11 +41,10 @@ Nothing here has been started, and only the first is certain. Ask before each.
    - “It cannot be done”, and what to charge when nothing was broken
    - The guides: does somebody who is stuck find them, and do they say too much?
 2. **Decide about publishing.** They have not asked for it. "To publish" lists the steps. Say how much larger the game has become.
-3. **Pick from the open points in the lists**, if they want more. The largest are the stories for the regulars, traces of the old owner in the shop, recorded sound, and Blender rounds 2 and 3.
+3. **Pick from the open points in the lists**, if they want more. **The stories for the regulars come first**: agree on them in a round of questions before writing. After that the largest are traces of the old owner in the shop, recorded sound, and Blender rounds 2 and 3.
 4. **A "Fast" setting** for weak graphics chips, or painting the light of the room in beforehand. Only if normal quality is not good enough for somebody. Neither is agreed.
-5. **The uneven frames in the room**, about 1 in 20, if the user notices them. See "Speed".
 
-One small offer is still open: turning the PCs on the shelf a little, so that their new fronts can be seen. The user never answered it.
+The PCs on the shelves were turned by 20 degrees (`TURNED` in `scene.js`), as the user wanted. Seen on the way and not fixed: on a very small case, such as Sanjay's white cube, the name tag hangs in the air above it, because `waitingPc()` puts every tag at the same height.
 
 ## The lists
 
@@ -166,10 +166,11 @@ Milliseconds for one picture, room / bench. 16.7 is 60 frames a second:
 | High, Intel, 1366 x 768 | 73 / 87 | 33 / 39 |
 | High, NVIDIA, 1920 x 1080 | 18 / 21 | 11 / 13 |
 
-And in the running game, after it has settled: **normal quality on the Intel chip 60**, high quality on the Intel chip 41 to 49, high quality on the NVIDIA chip at 1920 x 1080 60. **The exe, 1366 x 705: 60**, in the room and at the bench. In its first four seconds it shows about 51, with one stop of half a second while it gets the room ready. After that, about 1 picture in 20 in the room still comes late (28 ms and not 17), and none at the bench. Nobody has looked into why. The exe asks for the NVIDIA chip. A browser usually gets the Intel one, unless Windows is told otherwise in its graphics settings.
+And in the running game, after it has settled: **normal quality on the Intel chip 60**, high quality on the Intel chip 41 to 49, high quality on the NVIDIA chip at 1920 x 1080 60. **The exe, 1366 x 705: 60**, in the room and at the bench. Walking into the shop takes about a second and a half while it gets the room ready. After that no picture in the room came late in a walk of 18 seconds, on the NVIDIA chip in high quality and on the Intel chip in normal quality. The exe asks for the NVIDIA chip. A browser usually gets the Intel one, unless Windows is told otherwise in its graphics settings.
 
 - `drawWorld()` draws twice. Whatever is see-through, has holes, or does not write depth must stay out of the first round: `hides()` decides
 - Without MSAA a small lamp that is drawn too bright turns white. The start-up lights use `lampLight()` for that reason. Never put a high `emissiveIntensity` on something small whose colour matters
+- **Late pictures in the room,** fixed on 27 December 2026. Finding out what the player looks at took 15 ms at every fifth picture. Now `placeAt()` stops at arm's reach, and only one of its four looks is done for each picture. And the game stopped for up to 0.7 seconds, several times, when a player first turned round. Now whoever walks in draws all four sides of the shop first (`arrived` in `scene.js`). Drawing things that are out of view does not help: the driver only gets a surface ready once some of it is seen
 - To measure, let the graphics card finish after each picture (`gl.finish()` and one pixel read back), wait a second after changing the quality, and look at a photo: a picture that is not ready yet looks very fast
 
 ## Fixes to the 3D models
@@ -431,6 +432,7 @@ Browser testing tips:
 - **Shadow map size matters more than sample count.** Going from 4096 to 2048 took full HD from 45 to 61 frames a second.
 - **`REACH` in `effects.js` must cover both shops**, or sunlight leaks on to walls.
 - **Tests use seeded dice.** Adding a random call shifts every later result, so an unrelated test may fail. Check whether the test or the game is wrong before changing either. It can also fail only now and then: run that part 18 times, and count how often the thing really happens, in the old version too. That is how a test that wanted all ten causes of a `complaint` in 150 draws was found to be at fault, and not the game.
+- **Lightning struck a test.** On a rare stormy night the PC on the bench loses its power supply if it is plugged in, and the robot used to leave it there for the night. `loopfix: Seen starting up properly` then failed now and then. Now the robot puts it on the shelf first.
 - **Long shell commands with inline code** can be blocked by the safety check. Write a script file and run that.
 - **Small cases need testing by shape.** Run `node test-view.js sizes` after touching any part's size, a case or `layout.js`.
 - **`makeJob()` may return another type** when nothing suits. A test that needs one type must ask again until it gets it.
@@ -505,6 +507,8 @@ The details of 4 to 7 in the first list were Claude's own choice: the user said 
 **After stage 1 of the bench, 26 December 2026:** the ending comes after about 3.0, 5.2 and 8.4 hours for the same three players, 5% later, because every PC has to be plugged in. Drawing the bench takes about 9% longer on the slow test chip, and the room the same. Never checked: the new bench by a real person, on a phone, in Firefox or in compatibility mode, and nobody has listened to the sounds of the plugs.
 
 **Pacing, from simulated players:** the ending comes after about 2.9 hours for a quick player, 4.9 for an average one and 8.0 for a new one, measured on the published version. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
+
+**Not looked into:** `node tools/wreck.mjs 1` lists 76 kinds of trouble, although it ends without an error: `lost: board`, `lost: psu`, and drive teams that never turn green (`redlight`, `slowteam` and others). `67a6559` gives the same list. Nobody knows yet whether a player can really get stuck there, or whether the tool does not know the newer rules, under which a part can really be lost.
 
 **Never checked:**
 - Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts

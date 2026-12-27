@@ -50,6 +50,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   scene.add(parcels);
   const second = new THREE.Group(); // the PC on the second bench
   room.bench2.add(second);
+  const TURNED = -0.35; // on a shelf they show some of their front
   const SMALL = 0.5; const FEET = 2.87 * SMALL; // PCs around the room are half the size of the one on the bench, and this is how far their feet are below the middle
   // The player's own PCs, running in the window.
   const windows = [...[-2.25, 2.25].map((z) => [room.plinth, 0, z, Math.PI / 2 - Math.sign(z) * 0.2, 1.56]), ...room.stands.map((x) => [room.annex, x, 23, Math.PI - (x + 6) * 0.045, 3.16])].map(([home, x, z, turn, high], i) => {
@@ -141,7 +142,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     pcs.forEach(({ id, box: caseId, name }, i) => {
       const g = waitingPc(caseId, name);
       g.userData.go = `job:${id}`;
-      g.scale.setScalar(SMALL);
+      g.scale.setScalar(SMALL); g.rotation.y = TURNED;
       const n = i % 6; g.position.set(n % 2 ? 1.6 : -1.6, [-0.64, -4.04, 2.76][Math.floor(n / 2)], 0);
       (i < 6 ? waiting : more).add(g);
     });
@@ -149,7 +150,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (keepsake) {
       // It has the top of the shelf to itself, until there is a showroom to put it in.
       const next = room.annex.visible; const g = waitingPc(keepsake); g.scale.setScalar(SMALL); (next ? honour : waiting).add(g);
-      if (next) { g.position.set(1.4, FLOOR + 4.42, 17.3); g.rotation.y = -2.2; box(honour, 1.9, 3, 1.9, 0xffffff, 1.4, FLOOR + 1.5, 17.3, { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 }); } else g.position.set(0, 2.76, 0);
+      if (next) { g.position.set(1.4, FLOOR + 4.42, 17.3); g.rotation.y = -2.2; box(honour, 1.9, 3, 1.9, 0xffffff, 1.4, FLOOR + 1.5, 17.3, { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 }); } else { g.position.set(0, 2.76, 0); g.rotation.y = TURNED; }
     }
     if (hold?.target.kind === 'box') stopHold();
     free(parcels); parcels.clear(); lids.clear();
@@ -231,10 +232,11 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const GLASS = { w: 3.5, h: 2.05 }; const HALF_DESK = Math.tan((42 * Math.PI) / 360);
   const deskDistance = () => Math.max(GLASS.h / 0.8, GLASS.w / 0.94 / camera.aspect) / (2 * HALF_DESK);
   let view = 'room'; let stance = 'bench'; // where you stand at the bench: it can be a PC, its back, the screen above it, or something lying on the mat
-  let glide = null;
+  let glide = null; let arrived = false; // whether the next picture is the first one in the shop today
   function setView(name, now) {
     if (view === name && !now) return;
     if (hold) stopHold(); // nobody finishes a screw from across the room
+    if (name === 'room' && ['title', 'door'].includes(view)) arrived = true;
     view = name;
     let p; let t;
     if (name === 'room') { stride = 0; walking = 0; p = eye(); t = p.clone().add(facing().multiplyScalar(8)); } else {
@@ -279,9 +281,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   function slotAt(e) { aim(e); return up(ray.intersectObject(pcGroup, true).find((h) => h.object.visible)?.object, 'slot'); }
   // What the player is looking at in the room, if it is close enough to use.
   function placeAt(at, reach = REACH) {
-    ray.setFromCamera(new THREE.Vector2(at.x, at.y), camera);
-    const hit = ray.intersectObjects([...room.targets, room.looks, visitors.group, pcGroup, parcels], true).find((h) => h.object.visible);
-    return hit && hit.distance < reach ? up(hit.object, 'go') : null;
+    ray.setFromCamera(new THREE.Vector2(at.x, at.y), camera); ray.far = reach; // what is too far away need not be looked through
+    const hit = ray.intersectObjects([...room.targets, room.looks, visitors.group, pcGroup, parcels], true).find((h) => h.object.visible); ray.far = Infinity;
+    return hit ? up(hit.object, 'go') : null;
   }
   let looking = null;
   function use() {
@@ -391,7 +393,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     for (let from = start; from - start < 1000;) { const now = draw(); if (now - from <= (timer ? 34 : 20)) return false; from = now; }
     return true;
   }
-  let lookTimer = 0;
+  let lookTimer = 0; let low = 0;
   let holdTime = 0.6;
   let last = performance.now();
   let drawn = 0; // when the last picture was made, or 0 when a new one is needed at once
@@ -454,10 +456,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       camera.lookAt(controls.target);
       lookTimer -= dt;
       if (lookTimer <= 0) {
-        lookTimer = 0.08;
-        // Looking over the top of something still counts, so nobody has to stare at the floor.
-        const seen = [0, -0.3, -0.6, -0.9].reduce((found, y) => found || placeAt({ x: 0, y }), null);
-        if (seen !== looking) { looking = seen; onLook(looking); }
+        // Looking over the top of something still counts, so nobody has to stare at the floor. One look for each picture: four at once made it late.
+        const seen = placeAt({ x: 0, y: -0.3 * low }); low = seen || low === 3 ? 0 : low + 1;
+        if (!low) { lookTimer = 0.08; if (seen !== looking) { looking = seen; onLook(looking); } }
       }
     }
     visitors.update(dt, camera.position);
@@ -470,6 +471,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     drawn = now;
     chore();
     if (stale > 0) { renderer.shadowMap.needsUpdate = true; stale--; }
+    // Whoever walks in has a quick look round before the first picture. Otherwise the game stops for a moment, several times, when they first turn round.
+    if (arrived) { arrived = false; for (let i = 0; i < 4; i++) { camera.rotateOnWorldAxis(camera.up, Math.PI / 2); if (i < 3) { if (saving.on) renderer.render(scene, camera); else composer.render(); } } }
     const showHands = view === 'room' || view === 'bench';
     if (showHands) hands.update(dt, { walking: view === 'room' ? walking : 0, stride, turning: !!hold && hold.target.kind !== 'box', low: view === 'bench' });
     // At the bench the corners stay lighter, because you need to see into the case to work.
