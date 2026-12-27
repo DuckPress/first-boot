@@ -45,6 +45,13 @@ if (!only || only === 'shapes') {
   for (let i = 0; i < position.count; i++) { assert(Number.isFinite(position.getX(i) + g.attributes.normal.getX(i))); assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1) < 1e-4); }
 }
 
+{ // First everything large and solid without colour, then all of it. Glass and lamps must not hide what is behind them, and nothing may stay switched.
+  const { drawWorld, hides } = await import('./src/depth.js'); const place = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(); const thing = (size, look) => { const m = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshStandardMaterial(look)); place.add(m); return m; };
+  const wall = thing(3); const others = [thing(3, { transparent: true }), thing(3, { alphaTest: 0.4 }), thing(3, { side: THREE.BackSide }), thing(3, { depthWrite: false }), thing(0.1)]; const sun = new THREE.DirectionalLight(); place.add(sun); place.updateMatrixWorld(true);
+  assert(hides(wall)); for (const o of others) assert(!hides(o)); const rounds = []; const card = { shadowMap: { needsUpdate: true }, render(s, c) { rounds.push({ plain: !!s.overrideMaterial, shadows: this.shadowMap.needsUpdate, seen: [wall, ...others].map((o) => o.layers.test(c.layers)), lit: sun.layers.test(c.layers) }); } };
+  const before = cam.layers.mask; drawWorld(card, place, cam); assert.deepEqual(rounds, [{ plain: true, shadows: false, seen: [true, false, false, false, false, false], lit: true }, { plain: false, shadows: true, seen: Array(6).fill(true), lit: true }]); assert.equal(cam.layers.mask, before); assert.equal(place.overrideMaterial, null);
+  wall.material.transparent = true; rounds.length = 0; drawWorld(card, place, cam); assert.equal(rounds[0].seen[0], false, 'a wall that turned to glass still hides things');
+}
 { // The pictures in the guides: only PCs that somebody could build, and a place for every ring.
   const { PLATES, targetOf, placeOf } = await import('./src/plates.js'); let rings = 0;
   for (const [id, make] of Object.entries(PLATES)) {

@@ -130,12 +130,19 @@ const SOFTEN = `
     return plain ? light * 0.25 : light / 12.0;
   }
 `;
+// The picture a shadow is looked up in. three.js would make one with 32 bits for each spot, which weak graphics chips compare very slowly:
+// on an Intel UHD 630 the same shadows with 16 bits take a quarter off the whole frame. It is made here first, and three.js uses what it finds.
+export function shadowMap(size) {
+  const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedShortType); depthTexture.compareFunction = THREE.LessEqualCompare; depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
+  return new THREE.WebGLRenderTarget(size, size, { depthTexture });
+}
+
 let patched = false;
 export function softenShadows() {
   if (patched) return;
   const code = THREE.ShaderChunk.shadowmap_pars_fragment; const start = 'float getShadow( sampler2DShadow'; const test = 'if ( frustumTest ) {';
   if (!code.includes(start) || !code.includes(test) || !code.includes('vogelDiskSample')) { console.warn('Shadows keep one softness: three.js has changed how it draws them.'); return; }
   patched = true;
-  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\()/g, 'lightFacing = directLight.visible ? dot( geometryNormal, directLight.direction ) : 0.0;\n\t\t$1');
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\()/g, 'lightFacing = directLight.visible && directLight.color.r + directLight.color.g > 0.002 ? dot( geometryNormal, directLight.direction ) : 0.0;\n\t\t$1');
   THREE.ShaderChunk.shadowmap_pars_fragment = code.replace(start, `${SOFTEN}\n${start}`).replace(test, `if ( frustumTest && shadowRadius > 50.0 ) { shadow = softShadow( shadowMap, shadowCoord.xyz, shadowRadius < 150.0 ); } else ${test}`);
 }

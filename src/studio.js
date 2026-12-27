@@ -68,8 +68,7 @@ export function createStudio(renderer, reflections) {
     if (plates.has(name)) return plates.get(name);
     if (part) { plates.set(name, { src: closeup(part, side), rings: [] }); return plates.get(name); }
     bench.set(pc, at.map(([spot]) => targetOf(spot)).filter(Boolean), light, null, false, back); if (front) bench.face(-Math.PI / 2 + 0.35);
-    bench.pulse(0.8); bench.shine(0); bench.group.traverse((o) => { if (o.material?.emissiveIntensity === 1.6) o.material.emissiveIntensity = 0.7; }); // or a red light comes out white
-    scene.updateMatrixWorld(true);
+    bench.pulse(0.8); bench.shine(0); scene.updateMatrixWorld(true);
     for (const [spot] of at) if (spot.startsWith('knob:')) { const { position } = bench.spot(targetOf(spot)); for (const o of bench.group.children) if (o.visible && o.position.equals(position)) o.visible = false; } // the yellow block that lights up in the game would hide the very button
     const whole = new THREE.Box3(); for (const o of bench.group.children) if (o.name !== 'wires' && o.visible) whole.expandByObject(o);
     const spots = at.map(([spot]) => { const t = targetOf(spot); const hit = t && bench.spot(t); const own = /^part:(beside|keyboard|mouse|headset|hen\d)$/.exec(spot); if (own && bench.part(own[1])) return new THREE.Box3().setFromObject(bench.part(own[1])).getCenter(new THREE.Vector3()); // these are smaller than the place kept for them

@@ -307,7 +307,8 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         const on = light === name || light === 'all';
         const ok = ['ok', 'heat', 'trip', 'leak'].includes(light) || ['cpu', 'dram', 'vga', 'boot'].indexOf(light) > i;
         const c = on ? 0xff4b3e : ok ? 0x43d17c : 0x39434a;
-        box(pcGroup, 0.09, 0.09, 0.06, c, L.plugs.lights[0], L.plugs.lights[1] - i * (L.plugs.step || 0.14 * (L.itx ? 0.75 : 1)), BOARD_Z + 0.1, on || ok ? { emissive: c, emissiveIntensity: 1.6 } : {});
+        const m = box(pcGroup, 0.09, 0.09, 0.06, c, L.plugs.lights[0], L.plugs.lights[1] - i * (L.plugs.step || 0.14 * (L.itx ? 0.75 : 1)), BOARD_Z + 0.1);
+        if (on || ok) { m.material = lampMaterial(); lampLight(m.material.color, new THREE.Color(c), 0); markLamp(m.material, on ? 1 : 0.4); } // red has to look red, and not white
       });
     }
     if (pc.parts.case) { pcGroup.add(drawBackOf(pc)); if (wireEnds) wiring(pc, L, back, targets, { glow, same: (t) => same(t, focus) }); }

@@ -1,39 +1,178 @@
 # First Boot: handover for a new Claude
 
-Read this first, then the files it points to. Last updated 26 December 2026.
+Read this first, then the files it points to. Last updated 27 December 2026, in the evening.
 
 ## Where to begin
 
-- **State:** everything described here is built, passes its tests, and is published. On 26 December 2026 the branch `expansion-cards` went to `main` as `503e4ec`, and the game file on the public page was the same as ours, byte for byte. `git log origin/main..HEAD` shows what has been committed since. Start new work on a new branch.
-- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters` (see "Making it sound less like a machine"), and on top of that stage 1 of the bench and the shop front, on `bench-stage`, and stage 2 on `shop-front`. After those come `desktop-exe` (the Windows program), `blender-furniture` (which also has the new interface) and `blender-cases` (the cases and all the other parts). Each branch holds the ones before it.
-- **Next:** the user plays the bench and the shop front, which they have not done yet, and sends notes. Nothing else is agreed. Before that they were advised to play first, starting with a water loop job (`plumb`), because it is the newest and most complicated part. Expect a list of notes: see "What the user wants". Of the fixes to the models only 36, which the user does not want, and the height of the small towers in 38 are left.
-- **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
-- Before changing anything: read "What the user wants" and "Traps", and run the tests once.
+1. **Work in this folder**, `Desktop\PC Workshop`, on the branch `specialty-parts`. Run `git status` and `git log --oneline origin/main..HEAD` first: they are always more up to date than this file.
+2. Read "What the user wants" and "Traps". Then read "What is next" and "The lists".
+3. Run all the tests once before you change anything. They take about five minutes: see "Run and test".
 
-## The job in progress: 135 speciality items
+**What is published:** only `503e4ec`, from 26 December 2026. Everybody else plays that version, and it has none of what follows.
 
-The user chose all 135 items and all 14 rules of `reports/Specialty PC hardware for the game.md`, on 27 December 2026, on the branch `specialty-parts`. They play it when everything is done. **Commit after each of the four sections**, and push nothing:
+**What is built and not published.** Each branch holds the ones before it, so `specialty-parts` has everything:
 
-1. The 39 items of the first group that need no new rule (done, `a5850d4`)
-2. The 36 of the second group that need none (done, the commit after it)
-3. The 14 rules (done, the commit after that: `src/desk.js`, `src/special.js`, `src/oddjobs.js`, `src/gearmat.js`; the data of the items waits in `src/specialty.js` until they have models). They were to come easy ones first: R1, R5, R8, R4, R2, then R7, R9 to R13, and last R3, R6 and R14
-4. The 60 items that need them, and the 15 jobs where nothing is really broken (built, named and modelled: `tools/parts/odd.py` and additions to the other groups; looked at on the bench in 10 jobs. Not looked at yet: the back of a Backstairs case after its holes were added, the heat camera and settings pages after they were made lower, phones)
-5. Still to do: pacing, `node tools/exe.mjs`, README, and then the PDF guides below
+| Branch | Commit | What it added |
+|---|---|---|
+| `regulars-letters` | `cb065a9` | All customers' mails rewritten, each in a voice of its own |
+| `bench-stage` | `9b0d486` | Ports and wires on the back, a real screen, the screw tray, the dock |
+| `shop-front` | `fe30d6d`, `8bc1614` | Tall windows, a shelf to fill, the pavement, the player's own sign; armchair, cat, telephone, coat stand and sweets from Blender |
+| `desktop-exe` | `02f94ac` | The Windows program |
+| `blender-furniture` | `eeed8ec`, `0d8dc8e` | Furniture from Blender; the interface put right (14 points) |
+| `blender-cases` | `23fdbac` | All cases and all parts from Blender, and seven mini PC kits |
+| `specialty-parts` | `a5850d4`, `53519d6`, `887207d`, `0f4587e` | 135 speciality items and 14 rules |
+| `specialty-parts` | `01c1a00` | The guides: eight PDF files with 87 pages, a search, and a picture on every page. The notebook and the sticky notes are gone |
+| `specialty-parts` | the commit after it | The speedups, and this handover |
+
+Everything is committed, and all the tests passed on it. Nothing of it has been pushed, not even as a branch: it exists on this PC only. `dist/First Boot-win32-x64/First Boot.exe` was built from the same files.
+
+**In numbers:** 418 parts, 71 kinds of job that customers bring, 26 achievements, 87 pages of guides, about 5 hours for an average game. `game.js` is 11 MB, against 2.7 MB in the published version, nearly all of it models from Blender. Whoever plays in a browser waits for that once.
+
+## What is next
+
+Nothing here has been started, and only the first is certain. Ask before each.
+
+1. **The user plays.** This is the biggest gap. They have not played the bench, the shop front, the Blender models, the 135 items or the guides. They chose to play when everything was done, and now it is. Expect a short list of notes, often with screenshots: find the cause of each in the code first, then propose. Good things to try first:
+   - A few repairs in a row without the dock: does plugging in get dull?
+   - A job that adds a graphics card: is it clear why the screen stays black?
+   - A desk job: plug in a microphone, a screen or a camera, and switch everything on
+   - The file box with a red light: pull only the red drive, while the box runs
+   - “It cannot be done”, and what to charge when nothing was broken
+   - The guides: does somebody who is stuck find them, and do they say too much?
+2. **Decide about publishing.** They have not asked for it. "To publish" lists the steps. Say how much larger the game has become.
+3. **Pick from the open points in the lists**, if they want more. The largest are the stories for the regulars, traces of the old owner in the shop, recorded sound, and Blender rounds 2 and 3.
+4. **A "Fast" setting** for weak graphics chips, or painting the light of the room in beforehand. Only if normal quality is not good enough for somebody. Neither is agreed.
+5. **The uneven frames in the room**, about 1 in 20, if the user notices them. See "Speed".
+
+One small offer is still open: turning the PCs on the shelf a little, so that their new fronts can be seen. The user never answered it.
+
+## The lists
+
+Every list made with the user on 26 and 27 December 2026, and how far each one is. "Agreed" means that the user said yes.
+
+### What makes the game look made by a machine
+
+| | Point | Status |
+|---|---|---|
+| 1 | The customers' voices: regulars first, then everybody | Done |
+| 2 | Title, menus and top bar | Done. The paper notebook that was part of it has since been removed |
+| 3 | A shop somebody has lived in: a calendar, a mug ring, a faded photo, a patch of old paint | **Open.** Only R.'s mug, radio, telephone and coat are there |
+| 4 | Stories for the eight regulars, three or four linked visits each | **Open** |
+| 5 | Sound: one recorded track, and a few real screw and click sounds | **Open** |
+
+They were also told what only they can add: five or ten true things, such as a PC they mended or something a relative said about computers.
+
+### The bench and the shop front (32 questions, all settled, all built)
+
+The user took every recommendation but one: they wanted two stages to play and not four.
+
+- **Bench first**, then the shop. Wires are plugged in every time, until a dock takes over ($250, level 3: power, screen, keyboard and mouse; network and speakers stay by hand)
+- **Wires:** power, screen, keyboard, mouse, and network or speakers when the job is about them. They come off by themselves. When one is wrong, only what a real PC would do happens
+- **The bench screen** is the test screen, on an arm. **Screws** in the tray belong to this PC, and what is left over is a clue. **Ports** depend on the board
+- **Windows** are old and half covered from day 1. Cleaning costs $300 at level 2, then $1,800 at level 4 for lamps and two stands. The room keeps its size, and the small window stays
+- **The display** has fixed places. Things come from the storeroom, or are cheap decorations. Small things add a little appeal, up to a limit. Nothing is sold from it, and customers' own parts cannot go in
+- **The sign:** name, colours, lettering and light, free to change, outside or in the planner. The name is also in the paper and in mails
+- **Outside:** the door leads to a strip of pavement, and the Open/Closed sign ends the day
+
+Left out, for later: drawing a logo, selling from the window.
+
+### Things from Blender
+
+Claude argued against remaking everything: the size, parts that change while you play, click spots that have to line up, hard boxes that gain little, and that it would still be Claude's work and not handmade. The user then had all cases and parts done anyway, and the parts did look better up close.
+
+| Round | What | Status |
+|---|---|---|
+| 1 | Furniture | Done |
+| - | 26 cases, 212 other parts, seven mini PCs, 135 speciality items | Done |
+| 2 | Small things: lamp, radio, mug, wall tools, parcels, window decorations | **Open** |
+| 3 | The eight regulars: their own hair, glasses, hats and clothes | **Open** |
+
+### The interface (14 points, all done)
+
+Faults: the mail window opened partly off the screen; small laptop windows got the phone layout; two “Stand up” buttons; no way to quit the Windows version. In the way: mail numbers that did not agree; repairs without a sign of what is urgent; windows that could not grow; messages that covered things; text that was hard to read; settings without keys, text size and separate volumes. Looked machine-made: title, notebook, one star for every achievement, a top bar like a dashboard.
+
+Never looked at: the menus with only a keyboard, and the counter conversation in every window size.
+
+### The 135 speciality items
+
+The full list, with what each is based on, is `reports/Specialty PC hardware for the game.md`. The data is in `src/parts.js` and `src/specialty.js`. The order was the user's: first group without rules (39), second group without rules (36), the rules (14), then the items that need them (60). All done.
+
+| Rule | What it brings | Where |
+|---|---|---|
+| R1 | Screens, arms, microphones, cameras and more on the desk, plugged in and tried | `desk.js` |
+| R2 | Cards for network, help from far away, USB, a helper that thinks, memory | `linkOf()` in `rules.js` |
+| R3 | Drives in a team, and a swap with the power on | `special.js` |
+| R4 | Healthy parts that are wrong here. The clue is on the part: “Look closer” | `printOf()` in `special.js`, `gearmat.js` |
+| R5 | Wishes: left hand, large letters, washable, for a till | `DESK_WISHES` in `jobs.js` |
+| R6 | Three tools with a hand game: copier, heat camera, clip for sleeping boards | `gearmat.js`, `special.js` |
+| R7 | Settings of the board | `settingsOf()` in `special.js` |
+| R8 | Battery box and surge strip, for the shop as well | `desk.js`, `fittings.js` |
+| R9 | Boards with plugs on the back, and cases with holes for them | `behind` and `holes` in the data |
+| R10 | Melting pads and liquid metal | `special.js` |
+| R11 | Magnetic and flat keys that fit only their own keyboards | `keyboards.js` |
+| R12 | Memory that is part of the board, and the honest answer no | `cannot` in `oddjobs.js` |
+| R13 | Parts that need a breeze from the front | `stifled()` in `special.js` |
+| R14 | A card outside the PC, and four small computers in one case | `oddjobs.js` |
 
 What was decided:
-- Every item gets a Blender model of its own. Check each invented name online first, and replace it when a real product of that kind has it
+- Every item has a Blender model of its own. Check each invented name online first, and replace it when a real product of that kind has it. All names of this list were searched, and nothing was found
 - They stand in the normal departments, with a “Speciality” filter. In customers' PCs everyday ones are normal, odd ones rare, and server parts only come in jobs about servers
-- The game stays about as long as it was (5 hours). Prices and levels start as in the report
-- A mistake can cause a real loss, but only when there was a clue to see. No pop-ups. R.'s notebook gets a page about a rule once the player has met it
-- R1: desk things are plugged in and tested on the bench screen. R4: any loose part can be held up close and turned, and the clue is on the model. R12: a new answer, “This can't be done, and here's why”, pays a little and can earn five stars
-- For jobs where nothing is broken the player chooses what to charge: nothing, a small fee, or the full price, which the customer may find out
-- R3: after a swap the drives need a few hours of shop time on the shelf, and the wrong kind of drive a day or more. R7: the settings screen of the board, opened while the PC starts
-- R8: also for the shop itself: the bench and the computer keep going in a power cut, and the battery wears out. R10: bought per piece, while ordinary paste stays free. R6: every tool has a hand game of about half a minute
+- The game stays about as long as it was. Prices and levels started as in the report
+- A mistake can cause a real loss, but only when there was a clue to see. No pop-ups
+- Any loose part can be held up close and turned. “It cannot be done” pays a little and can earn five stars
+- When nothing was broken the player chooses what to charge: nothing, a little, or all of it, which the customer may find out
+- A swapped drive takes a few hours of shop time, and one of the wrong kind more than a week
+- Special paste is bought for each PC. Ordinary paste stays free
 - What cannot be done well is left out, and the user is told which and why
 
-**After all of that**, asked on 27 December 2026 while section 1 was being built: guides on the shop's computer, in the form of PDFs, for players who are stumped. They start from the clues that a customer's PC gives, and can be searched by keyword to find out how to fix it. Ask nothing about it before the 135 items are done.
+What the report left out, with its reasons, is a list of ideas in itself. It names two as the best for a next round: a handheld game PC to repair, and graphics plugs that melt.
 
-## The last job: fixes to the 3D models
+### The guides
+
+Asked for on 27 December 2026: PDFs on the shop's computer for players who are stumped, based on the clues of customers' PCs, with a search. Then: pictures that show what to look at, and no more sticky notes or notebook. All done.
+
+| File | Pages about |
+|---|---|
+| The five lights | PCs that do not start |
+| Hot, loud and slow | Heat, noise, speed, dust |
+| Nothing is broken | Healthy parts, wrong labels, switches and settings |
+| What Devices is telling you | Wireless, sound, cards, network |
+| Files, drives and visitors | Viruses, rescue, copying, drives in a team |
+| Water, and where it should be | Leaks, air, pumps, loops, bending |
+| It won't go in | Sizes, sockets, builds, cases |
+| Desk, wall and window | Desk things, power cuts, lights, looks, cables |
+
+- `src/guides.js` holds the text and the search, and `guides()` in `apps.js` draws the window. They say plainly what to do. Nothing else in the game does, and that is what the user asked for here, and only here
+- `src/plates.js` sets up the PC or the screen a page is about, and says where the red rings go. `plate()` in `studio.js` photographs it when the page is opened. There are no image files, so the pictures follow the models
+- When a clue or a kind of job is added, write its page and its picture too. `test-apps.js` fails when a kind of job has no page, when the words of a clue do not lead to theirs, or when a page has no picture. `test-view.js` checks that every ring has a place and every PC in a picture could be built
+
+### Speed
+
+The user wants 60 frames a second on their own laptop, which has an Intel UHD 630 and an NVIDIA Quadro T1000. Nearly all the time goes into colouring pixels. The four small lamps, the glow and the number of shapes hardly matter.
+
+| | Step | Status |
+|---|---|---|
+| 1 | Skip hidden surfaces: everything large and solid is drawn first without colour (`src/depth.js`) | Done |
+| 2 | Cheaper soft shadows: the maps hold 16 bits a spot and not 32 (`shadowMap()` in `effects.js`), and a lamp that is off is not looked up. They look the same. Fewer lookups gained only 4% and were left out | Done |
+| 3 | Edges are smoothed once, on the finished picture (FXAA), and not four times over by MSAA | Done |
+| + | Normal quality takes the same route, so there too the game may draw smaller when it cannot keep up | Done |
+| 4 | A “Fast” setting: plain shadows and a smaller picture | Not agreed, and probably not needed |
+| 5 | Painting the light of the room in beforehand | Not agreed. A large job |
+
+Milliseconds for one picture, room / bench. 16.7 is 60 frames a second:
+
+| | Before | After |
+|---|---|---|
+| High, Intel, 1366 x 768 | 73 / 87 | 33 / 39 |
+| High, NVIDIA, 1920 x 1080 | 18 / 21 | 11 / 13 |
+
+And in the running game, after it has settled: **normal quality on the Intel chip 60**, high quality on the Intel chip 41 to 49, high quality on the NVIDIA chip at 1920 x 1080 60. **The exe, 1366 x 705: 60**, in the room and at the bench. In its first four seconds it shows about 51, with one stop of half a second while it gets the room ready. After that, about 1 picture in 20 in the room still comes late (28 ms and not 17), and none at the bench. Nobody has looked into why. The exe asks for the NVIDIA chip. A browser usually gets the Intel one, unless Windows is told otherwise in its graphics settings.
+
+- `drawWorld()` draws twice. Whatever is see-through, has holes, or does not write depth must stay out of the first round: `hides()` decides
+- Without MSAA a small lamp that is drawn too bright turns white. The start-up lights use `lampLight()` for that reason. Never put a high `emissiveIntensity` on something small whose colour matters
+- To measure, let the graphics card finish after each picture (`gl.finish()` and one pixel read back), wait a second after changing the quality, and look at a photo: a picture that is not ready yet looks very fast
+
+## Fixes to the 3D models
 
 Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26 December 2026, and then 13 (the power supply) and 15 (the back of the case), which brought 26 (slot covers in line with the cards) along, and then all the others. Left out: 36, by the user's own choice, and part of 38. The mATX cases are 37 mm shorter and the slim ones 7 mm, but the small towers stay tall, because their power supply sits under the board: that takes a new layout. The pictures and measurements in the research notes show the models from before: `tools/sheet.html` and `tools/measure.mjs` make new ones.
 
@@ -54,11 +193,10 @@ What to know before changing these models again:
 - `ribbon()` in `pcview.js` makes a sleeved main cable, worked back from the plug, and keeps it with its path
 - The top of the counter is at `FLOOR + 4.335`. `COUNTER_PC` and `HOLD` in `visitor.js` hang from it
 - Keys have `h` (rows tall) and `row` (counted from the space bar up). Keys in the game are 18 mm apart, so a cap is 17 mm wide and the gap 1 mm
-- Speed did not change: 5.4 ms for a picture of the room and 6.4 ms at the bench, before and after the first twelve, on this PC in the browser pane. All the later ones together added about 0.2 ms
 
 ## Making it sound less like a machine
 
-The user asked on 26 December 2026 what would make the game less "AI like". The answer they were given, in this order: the customers' voices, the title and menus, traces of the old owner in the shop, stories for the regulars, and recorded sound. They said to start with the regulars, and then to rewrite the other mails. Both are built. Nothing else on that list is agreed.
+The user asked on 26 December 2026 what would make the game less "AI like". The list, and what is done of it, is above. This is how the letters work.
 
 - `LETTERS` in `people.js` holds what each regular writes, under the same names as `EMAILS`. `makeJob()` takes a letter from there first. A test fails when a regular has no letter for a job in their `likes`, or when a letter can never come up, so a new `likes` needs new letters
 - `hello`, `warm`, `cold`, `joy`, `fine` (four stars) and `cross` are lists. `rush` is only for regulars whose jobs can be urgent
@@ -69,7 +207,7 @@ The user asked on 26 December 2026 what would make the game less "AI like". The 
 - No `<`, `>`, `"` or backtick in any letter (a test checks): `fromFile()` refuses shop files that contain them
 - Voices: Mrs Okafor rambles about church. Big Dave has a stuck caps lock and no apostrophes, a friend Kev and a partner Shaz. Lindqvist uses no contractions and studies moss. Pixelpanda has no capitals. Mr Tan is as short as he can be. Aunt Marisol talks about family, above all Lucía, who is seven. Vesper notes down times and is matter-of-fact about it. Coach Bruno talks football and has a daughter
 - In simulated games regulars bring about 1 in 6 jobs, and 0 to 4 of their letters come twice
-- Not touched: sticky notes, the notebook, spam, project offers, R., the newspaper and the reviews of parts. They still have the old short, dry voice
+- Not touched: spam, project offers, R., the newspaper and the reviews of parts. They still have the old short, dry voice
 
 ## What this is
 
@@ -80,7 +218,7 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository, publ
 ## What the user wants
 
 - **PC first.** Keyboard and mouse. Phones still have basic controls, but are not a priority.
-- **Clues, not instructions.** Hints stay cryptic. Never tell the player step by step what to do.
+- **Clues, not instructions.** Hints stay cryptic. Never tell the player step by step what to do. The one exception is the guides on the shop computer, which the user asked for.
 - **Invented brands only.** Never copy real logos or products. Check new names with a web search first. Kettle OS, Porthole, Knack and The Local were already taken. In use: Tealight (system), Lookabout (browser), Parts & Parcel, Loft Finds, Elbow Grease Academy, The Corner Lamp, Piggybank, Hum, Sieve, FrameMark.
 - **Plain language** in replies: short, no jargon, honest about what was not tested.
 - **Smallest complete change.** No speculative options or layers. New logic comes with a test.
@@ -90,6 +228,8 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository, publ
 - **Commit and push only when asked.** They are separate questions: "commit it" does not mean "publish it". End commit messages with the attribution line the session gives.
 - They play for real and report in short lists, often with screenshots. Find the cause of each note in the code before proposing anything, and say what you could not check.
 - Ask before downloading anything, and name the file, the source and the size.
+- They like to be asked in rounds of numbered questions, each with a recommendation, before a large job (`/mattpocock-skills:grill-me`). They usually take all the recommendations.
+- They follow along: give plain lists and tables of what is done, what is open and what was not checked.
 
 ## Run and test
 
@@ -101,7 +241,7 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository, publ
 | `npm run exe` | Builds the Windows program with Electron, in `dist/` (not in git). Do this again after every change that the user should see in the exe |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
 
-All the tests side by side, in about a minute, from Git Bash. It ends with `all passed`, or with the error of whatever failed:
+All the tests side by side, in about five minutes, from Git Bash. Run them in the background, and do not edit `src/` meanwhile. It ends with `all passed`, or with the error of whatever failed:
 
 ```
 { seq 26 | sed 's|.*|test.js &/26|'; printf '%s\n' 'test-view.js shapes' 'test-view.js parts' 'test-view.js sizes' test-apps.js test-main.js test-scene.js; } | xargs -P 11 -L 1 node && echo all passed
@@ -152,6 +292,7 @@ Browser testing tips:
 | `src/parts.js`, `style.js`, `tree.js`, `fittings.js`, `goals.js`, `days.js`, `people.js` | Data: parts, themes and lights, upgrades, shop fittings, ranks and the ending, special days, and every word the game says |
 | `src/main.js` | Ties it together: saves, clock, buttons (`ACTIONS`), the bench panels, dialogs, the end of the day |
 | `src/computer.js`, `apps.js`, `icons.js` | The shop computer: windows, every app and site, icons (`ICONS` in colour, `SIGNS` as thin lines). No emoji |
+| `src/guides.js` | The PDF guides on the shop computer: one page for each kind of trouble, and the search through them. Their pictures are set up in `src/plates.js` |
 | `src/client.js`, `framemark.js` | The customers' PCs: start-up, desktops, virus scan, benchmark flight, copying files back, the tuner |
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
 | `src/ports.js`, `back.js` | The sockets on the back of a PC, and which wire fits in each; how they and the wires look |
@@ -174,9 +315,11 @@ Browser testing tips:
 | `src/hands.js`, `handshape.js` | The player's hands |
 | `src/visitor.js`, `person.js`, `bodies.js` | Customers coming and going; one customer, with colours, face, walk and arms; their shapes, made by `tools/bodies.mjs` and never edited by hand |
 | `src/saving.js` | Whether compatibility mode is on, and how large to draw on a slow device. Everything that draws less looks at this |
-| `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading, sunbeams and soft shadows; wear and relief; painted textures; part photos |
+| `src/effects.js`, `surfaces.js`, `textures.js`, `studio.js` | Corner shading, sunbeams and soft shadows; wear and relief; painted textures; part photos and the pictures in the guides |
+| `src/depth.js` | Draws what is large and solid first, without colour, so that nothing hidden is coloured |
+| `src/desk.js`, `special.js`, `specialty.js`, `oddjobs.js`, `gearmat.js` | The strange parts: desk things and power; settings, paste, drive teams and tools; the data of 60 of them; their 32 kinds of job; the windows of the tools |
 | `src/sound.js` | Every sound and the music |
-| `index.html`, `desktop.css` | The page and its styles. The colours are variables at the top of `index.html`: a dark set for everything over the 3D world, and a light set for the screens inside it (`.os` and `.pcs`). Each site in the shop's browser only changes `--accent`. The old owner's notes keep his handwriting, and the adverts are ugly on purpose |
+| `index.html`, `desktop.css` | The page and its styles. The colours are variables at the top of `index.html`: a dark set for everything over the 3D world, and a light set for the screens inside it (`.os` and `.pcs`). Each site in the shop's browser only changes `--accent`. The adverts are ugly on purpose |
 | `robot.js`, `pacing.js` | A robot that can finish any job; whole-game pacing |
 
 ### How it fits together
@@ -213,7 +356,7 @@ Browser testing tips:
   - Text size is `prefs.text`, through the CSS variable `--zoom`. The title, the 3D view and customers' PCs keep their size. Sizes in vh or vw inside a dialog have to be divided by `--zoom`
   - `prefs.volume` is for sounds and `prefs.tunes` for music. The keys are listed in `KEYS`
   - The title is a painted board with planks under it, in the colours of the player's own sign once the front is cleaned up. All of it is CSS. In the Windows program it also has Quit
-  - The notebook is `notebook.js`: two paper pages at a time, two things on each. It opens where something new was written
+  - There is no notebook any more, and there are no sticky notes on the walls: the user had both taken out on 27 December 2026, once the guides were there. Do not bring them back. `state.notes` only remembers which ways of not starting somebody has met (`FAULTS`), for one achievement
   - Every achievement has a drawing in `GOAL_SIGNS` in `icons.js`; a test says so when one is missing
 - **Things from Blender.** `models/shop.blend` holds an armchair, a cat, a telephone, a coat stand, a bowl of sweets, and the furniture: `workbench`, `sidebench` (the second bench), `desk`, `deskchair`, `shelf` (used twice), `counter`, `door` (hangs at the origin, on its hinges) and `radiator`. Each is a collection of its own. The heights of the tops, the shelves and the glass in the door are fixed, because things stand on them. A material with the custom property `tex` = `wood` gets the wood of `textures.js` over the UV map of the object (one repeat is 5 units), and `tint` then holds the paint and the worn edges. `tools/things.py` packs every collection into `src/things.js`, `crafted(name)` in `crafted.js` unpacks one, and `room.js` puts them in their places. One unit in Blender is one unit in the room, about 20 cm, with -y as the front. Colour attributes: `shade` is baked ambient occlusion, `tint` is colour that changes within one material. The user may add things of their own to that file
 - **Parts from Blender.** The user asked for this twice, the second time after seeing a test in which a card gained little, so every part that is not a case is now modelled in Blender: `models/parts.blend`, packed into `src/components.js`. It is made by scripts in `tools/parts/`, one for each family (`chips`, `small`, `air`, `cool`, `board`, `card`, `desk`, `kits`) with shared helpers in `kit.py`. `node tools/parts.mjs <blender> [groups]` models them again in about a minute and a half, side by side, and packs them. **That replaces `parts.blend`, so changes made there by hand are lost**: put them in the scripts, or pack the file with `tools/things.py` alone
@@ -262,7 +405,7 @@ Browser testing tips:
 - Parts arrive in boxes: `state.boxes`, each with its `parts` and the `shop` or client it came from. `openBox()` is the only way they get into `state.items`. `state.orders` is a list of orders, each a list of parts.
 - Nothing may be seen for the first time in the middle of play. `scene.warm()` shows samples of every surface to the graphics card while the title is up, and `scene.prepare(pc)` builds the parts of a PC below the floor, one for each picture, overnight or at the desk. A new kind of surface belongs in `warm()`.
 - `keepShapes()` in `pcview.js` keeps the small shapes of the PC on the bench, so that a turned screw does not send a hundred of them to the graphics card again.
-- `createPace()` draws high quality a little smaller, down to 70%, but only when the graphics card itself is too slow. Firefox cannot tell the game how busy the card is, so there it never draws smaller. Instead `hopeless()` times the card on the title screen, and a card that could not reach 28 pictures a second loses high quality, once. Never make that switch during play: every surface is prepared again, which froze Firefox for almost 6 seconds.
+- `createPace()` draws a little smaller, down to 70%, in both qualities, but only when the graphics card itself is too slow. Firefox cannot tell the game how busy the card is, so there it never draws smaller. Instead `hopeless()` times the card on the title screen, and a card that could not reach 28 pictures a second loses high quality, once. Never make that switch during play: every surface is prepared again, which froze Firefox for almost 6 seconds.
 - `boot(pc)` says what a player sees when they press power, in the order a real PC would fail. Two faults that one repair can swap must not share their words: taking the cooler off for paste also unplugs it, and with one text for both, the paste seemed to do nothing.
 - The side panel comes on and off with the power on. Anything else done to a PC switches it off.
 - Four PCs fit in a new shop. The shelf and the second bench add one each, and the three rooms two each, which makes twelve.
@@ -299,7 +442,7 @@ Browser testing tips:
 
 ## Where things stand
 
-All of this is built and passes its tests: 263 parts in three sizes and four sockets, 40 kinds of job, 26 achievements, water loops with flow, rooms to break through to, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
+This is how the game grew, oldest first. The newest work is at the top of this file. All of it is built and passes its tests: water loops with flow, rooms to break through to, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
 
 **Added on 25 December 2026, in this order:**
 
@@ -366,6 +509,7 @@ The details of 4 to 7 in the first list were Claude's own choice: the user said 
 **Never checked:**
 - Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts
 - The hammer, the bubbles, the flow and the prices of the rooms, by a real person. The new sounds: nobody has listened to them
+- The guides: nobody has followed all 87 pages step by step, or looked for them while stuck. The 135 items: about ten of their jobs were looked at in the real game, and the rest only played by the robot. Phones and Firefox since the Blender models, the guides and the speedups
 - A real person playing from day 1 to the ending. This is the biggest gap. The user has played the early days twice, but as far as we know not the later jobs, prices or minigames
 - Smoothness on the user's own screen since the last fixes, and opening a box by holding the mouse button. The second passes an automated test
 - Whether the sounds and music are pleasant, the keyboards above all. They were only measured
@@ -387,11 +531,11 @@ The details of 4 to 7 in the first list were Claude's own choice: the user said 
 3. Better customers: twelve bodies, liked by the user on trial. To add another, put all the .glb files in a folder, add a line to `BODIES` in `tools/bodies.mjs`, run it, and give any new role a colour in `person.js`. The files are not in the repository: the user allowed 12 CC0 ones from Quaternius's page on poly.pizza, because Google Drive refused the packs. Five of the women there are marked CC-BY, and were left out. Who gets which body is drawn from the name, and does not follow whether the name is a man's or a woman's
 4. A still 3D street behind the window and the door, following the time of day, with customers walking up from it. Passing people and cars may come later, if the user wants them
 
-## Next goals
+## How the last large jobs were agreed
 
-**The bench and the shop front,** agreed with the user on 26 December 2026 in three rounds of questions. Two stages, and the user plays after each.
+**The bench and the shop front,** agreed with the user on 26 December 2026 in three rounds of questions. Both stages are built, and neither has been played by the user yet.
 
-Stage 1, the bench, is built. The user has not played it yet. How it works is under "How it fits together":
+Stage 1, the bench. How it works is under "How it fits together":
 - The PC turns round with a button and a key. The back has real ports. They depend on the board, and a graphics card has its own sockets for a screen
 - Players plug in every wire on the back: power, screen, keyboard and mouse, and network or speakers when the job is about those. Wires come off by themselves when the PC leaves the bench
 - Nobody says what is wrong. Without power nothing happens, a screen on the board stays black when there is a graphics card, and without keyboard and mouse the screen cannot be used
@@ -399,9 +543,9 @@ Stage 1, the bench, is built. The user has not played it yet. How it works is un
 - A real screen on an arm at the back of the bench, to one side, with a keyboard and mouse in front. It replaces the test screen in the side panel
 - Screws that are taken out lie in a tray on the bench. New parts bring their own. What is left in the tray is a clue, and goes when the PC leaves
 - A lamp that switches, a power strip, drawers, a worn mat, R.'s mug and a radio that switches the music
-- A sticky note hints at the wires, which lie in plain sight. No pop-up
+- The wires lie in plain sight. No pop-up. (A sticky note about them is gone again)
 
-Stage 2, the shop, is built too:
+Stage 2, the shop:
 - Windows from floor to ceiling beside the door, old and half covered at first. The room keeps its size and the shelf moves. The small window on the other side stays
 - Two upgrades: clean up the front (about $300, level 2), then lights and room for two PCs ($1,800, level 4) in place of the old `window`. Whoever has `window` gets both, and their PCs move
 - A display with fixed spots, about two large and six small: PCs, parts, keyboards and headphones from the storeroom, and cheap decorations. Small things add a little appeal, up to a limit. Nothing is sold from it. Customers' own parts cannot go in
@@ -426,8 +570,8 @@ For another kind of part, start in `SLOTS` (`rules.js`) and `layout.js`, then `m
 
 ## Ideas not started
 
-1. Small stories for the eight regulars, told over several visits. They have voices of their own now, but nothing happens to them yet
-2. Comfort settings: larger text, changeable keys, help for colour-blind players on light jobs
+1. The open points in "The lists"
+2. Comfort settings: changeable keys, and help for colour-blind players on light jobs. Larger text is there
 3. More detailed people and furniture
 4. An itch.io page. The user would have to create the account
 
@@ -435,7 +579,8 @@ Avoid more apps and multiplayer: the first are ahead of the rest of the game, an
 
 ## Other files
 
-- `reports/`: the code review, the pacing report, before and after pictures of the lighting, and three pieces of research: small PCs and water loops; growing shops, glow and cooling; and the models against real hardware.
+- `reports/`: the code review, the pacing report, before and after pictures of the lighting, and four pieces of research: small PCs and water loops; growing shops, glow and cooling; the models against real hardware; and speciality hardware, with all 135 items.
+- `models/`: `shop.blend`, `cases.blend` and `parts.blend`. Only the last is made by scripts, which overwrite it.
 - `research_notes/`: the notes behind that research, with sources.
 - `Desktop\Transit Tycoon` is a different game. Its `reports/` and `research_notes/` folders hold the research on PC building and part design used here. They are untracked there.
 - `Desktop\PC Shop Prototype` is an early throwaway.

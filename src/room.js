@@ -6,7 +6,7 @@ import { createShopfront, GLASS } from './shopfront.js';
 import { crafted } from './crafted.js';
 import { texture } from './textures.js';
 import { FITTINGS } from './fittings.js';
-import { REACH, SOFT } from './effects.js';
+import { REACH, SOFT, shadowMap } from './effects.js';
 import { free } from './pcview.js';
 import { keyboardModel } from './deskware.js';
 import { saving } from './saving.js';
@@ -196,7 +196,7 @@ export function createRoom(scene) {
   }
   { // Two docks for drives, and a row of small lights
     const g = gear.rig; box(g, 1.5, 0.5, 0.95, 0x23282c, 0, 0.25, 0, { rough: 0.4, metal: 0.4 }); for (const x of [-0.35, 0.3]) { box(g, 0.46, 0.04, 0.2, 0x0b0d0e, x, 0.51, 0); box(g, 0.4, 0.55, 0.1, 0x8fa3ae, x, 0.72, 0, { metal: 0.7, rough: 0.35 }); }
-    for (let i = 0; i < 6; i++) box(g, 0.06, 0.06, 0.02, 0x43d17c, -0.55 + i * 0.14, 0.16, 0.48, { emissive: 0x43d17c, emissiveIntensity: 0.6 });
+    for (let i = 0; i < 6; i++) box(g, 0.06, 0.06, 0.02, 0x1c5a36, -0.55 + i * 0.14, 0.16, 0.48, { emissive: 0x43d17c, emissiveIntensity: 0.28 });
   }
   { // A drawer unit full of switches, with a keyboard leaning on it
     const g = gear.keymat; g.userData.go = 'keys'; box(g, 1.15, 0.8, 0.6, 0x2f6b5c, 0, 0.4, -0.15, { rough: 0.5 }); for (let i = 0; i < 12; i++) { const x = -0.4 + (i % 4) * 0.265; const y = 0.16 + Math.floor(i / 4) * 0.24; box(g, 0.24, 0.2, 0.03, 0xe9e4d8, x, y, 0.16, { rough: 0.6, round: 0.01 }); disc(g, 0.025, 0.03, [0xe2683c, 0x3f9bd8, 0xffc83d, 0x8a5a38][i % 4], x, y, 0.19, 10); }
@@ -312,6 +312,6 @@ export function createRoom(scene) {
     setOutside(level) { outside = level; relight(); }, // the glow pass brightens the view, so the sky has to come down
     setLamps(level, screen = true) { lampLevel = level; screenOn = screen; relight(); },
     // In high quality the corners darken by themselves, so the painted patches step back.
-    setShadows(size, soft) { sun.shadow.radius = soft ? SOFT.sun : 1; lamp.shadow.radius = soft ? SOFT.lamp : 1; for (const p of patches) p.opacity = soft ? 0.5 : 0.75; for (const l of [sun, lamp]) { l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; } },
+    setShadows(size, soft) { sun.shadow.radius = soft ? SOFT.sun : 1; lamp.shadow.radius = soft ? SOFT.lamp : 1; for (const p of patches) p.opacity = soft ? 0.5 : 0.75; for (const l of [sun, lamp]) { l.shadow.mapSize.set(size, size); l.shadow.map?.depthTexture?.dispose(); l.shadow.map?.dispose(); l.shadow.map = shadowMap(size); l.shadow.camera.updateProjectionMatrix(); } },
   };
 }

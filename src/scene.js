@@ -6,12 +6,14 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
 import { box, disc, model, drawItem } from './models.js';
 import { createPcView, free } from './pcview.js';
 import { createRoom, FLOOR } from './room.js';
 import { createHands } from './hands.js';
 import { CornerPass, softenShadows } from './effects.js';
 import { improveGlow, halos } from './glow.js';
+import { drawWorld } from './depth.js';
 import { createVisitors } from './visitor.js';
 import { createStudio } from './studio.js';
 import { texture } from './textures.js';
@@ -123,7 +125,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     for (const [pc, targets] of looks) chores.push(() => { const g = new THREE.Group(); createPcView(g, { still }).set(pc, targets, 'ok'); below(g); stale = 2; });
     chores.push(() => {
       const g = new THREE.Group(); for (const id of ['brick750', 'pika60', 'swift16', 'tower', 'gale']) drawItem(g, id); box(g, 1, 1, 1, 0x888888); box(g, 1, 1, 1, 0xffffff, 0, 0, 0, { tex: 'card' });
-      renderer.setRenderTarget(fancy ? composer.renderTarget1 : null); renderer.compile?.(g, hands.camera, hands.scene); renderer.setRenderTarget(null); studio.warm(g); free(g);
+      renderer.setRenderTarget(saving.on ? null : composer.renderTarget1); renderer.compile?.(g, hands.camera, hands.scene); renderer.setRenderTarget(null); studio.warm(g); free(g);
     });
   }
   let drawnRoom = '';
@@ -358,14 +360,16 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   canvas.addEventListener('pointerleave', () => { pointed = null; if (!hold) onHover(null); });
 
   const hands = createHands({ box, disc, still, drawItem, reflections });
-  // High quality adds a glow round anything brighter than white.
+  // Everything goes through the composer, except in compatibility mode: that smooths the edges once, on the finished picture. High quality adds shade in the
+  // corners, sunbeams, and a glow round anything brighter than white.
   let fancy = false;
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) }));
+  const world = new RenderPass(scene, camera); world.render = (_, __, target) => { renderer.setRenderTarget(target); renderer.clear(); drawWorld(renderer, scene, camera); };
   const handsPass = new RenderPass(hands.scene, hands.camera);
   handsPass.clear = false; handsPass.clearDepth = true;
   const bloom = improveGlow(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.6, 1.05));
   const corners = new CornerPass(camera, room.sun, room.windowAt);
-  for (const pass of [new RenderPass(scene, camera), corners, handsPass, bloom, new OutputPass()]) composer.addPass(pass);
+  for (const pass of [world, corners, handsPass, bloom, new OutputPass(), new FXAAPass()]) composer.addPass(pass);
   // Asks the graphics card how long it was busy, and draws a little smaller for as long as it cannot keep up. Not every browser can tell.
   let pace = createPace(); let share = 1; let asked = null; const timer = renderer.getContext?.()?.getExtension?.('EXT_disjoint_timer_query_webgl2');
   function timed(render, each) {
@@ -469,7 +473,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     const showHands = view === 'room' || view === 'bench';
     if (showHands) hands.update(dt, { walking: view === 'room' ? walking : 0, stride, turning: !!hold && hold.target.kind !== 'box', low: view === 'bench' });
     // At the bench the corners stay lighter, because you need to see into the case to work.
-    if (fancy) { corners.strength = view === 'bench' ? 0.55 : 1; handsPass.enabled = showHands; timed(() => composer.render(), dt * 1000); return; }
+    if (!saving.on) { corners.strength = view === 'bench' ? 0.55 : 1; handsPass.enabled = showHands; timed(() => composer.render(), dt * 1000); return; }
     renderer.clear();
     renderer.render(scene, camera);
     if (showHands) { renderer.clearDepth(); renderer.render(hands.scene, hands.camera); }
@@ -502,7 +506,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     picture() {
       const ratio = renderer.getPixelRatio(); const sharp = Math.min(3, Math.max(ratio, 1920 / canvas.clientWidth)); const size = (k) => { renderer.setPixelRatio(k); composer.setPixelRatio(k); };
       size(sharp); renderer.shadowMap.needsUpdate = true; pcView.shine(performance.now());
-      if (fancy) { handsPass.enabled = false; corners.strength = 0.8; composer.render(); } else { renderer.clear(); renderer.render(scene, camera); }
+      if (!saving.on) { handsPass.enabled = false; corners.strength = 0.8; composer.render(); } else { renderer.clear(); renderer.render(scene, camera); }
       const picture = canvas.toDataURL('image/jpeg', 0.93);
       size(ratio); composer.setPixelRatio(ratio * share);
       return picture;
@@ -518,7 +522,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     },
     nearness: () => (view === 'bench' ? 1 : Math.min(1, 4 / Math.max(4, camera.position.length() - 4))),
     setMouseSpeed(n) { mouseSpeed = n; },
-    setQuality(wanted) { const high = wanted && !saving.on; fancy = high; halos.on = !high && !saving.on; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : saving.on ? sharp : Math.min(devicePixelRatio, 1.5)); room.setShadows(high ? 2048 : 1024, high); stale = 2; resize(); },
+    setQuality(wanted) { const high = wanted && !saving.on; fancy = corners.enabled = bloom.enabled = high; halos.on = !high && !saving.on; room.setOutside(high ? 0.42 : 1); renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : saving.on ? sharp : Math.min(devicePixelRatio, 1.5)); room.setShadows(high ? 2048 : 1024, high); stale = 2; resize(); },
     setTool: hands.setTool,
     setStick(x, y) { stick = { x, y }; },
     reach(at, kind) { hands.reach(toScreen(at.x, at.y), kind); },
