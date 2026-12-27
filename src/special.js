@@ -42,7 +42,7 @@ export function teamWorks(state, pc) { let news = false; for (const b of [...BAY
 
 // ---------- Look closer ----------
 // What is written on a part, for whoever holds it up to the light. Most of them only say their name.
-export const printOf = (item) => { const { id } = item; return item.other ? 'The label has a drawing of a printer on it.' : PARTS[id].print || (isAluminium(PARTS[id]) ? 'The bottom is bare and a little dull. Somebody has stamped “Al” in one corner.' : PARTS[id].type === 'cooler' && !PARTS[id].waterblock ? 'The bottom shines like a spoon. It is plated.' : ''); };
+export const printOf = (item) => { const { id } = item; return item.scorched ? 'Round the socket for the power plug everything is brown. Two of its holes have melted shut.' : item.other ? 'The label has a drawing of a printer on it.' : PARTS[id].print || (isAluminium(PARTS[id]) ? 'The bottom is bare and a little dull. Somebody has stamped “Al” in one corner.' : PARTS[id].type === 'cooler' && !PARTS[id].waterblock ? 'The bottom shines like a spoon. It is plated.' : ''); };
 export const canTape = (item) => !!PARTS[item?.id]?.asleep && !item.taped;
 export function tape(item) { item.taped = true; }
 

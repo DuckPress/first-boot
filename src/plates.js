@@ -70,6 +70,7 @@ export const PLATES = {
   breeze: () => ({ pc: pcWith({ gpu: 'ox24', psu: 'hush850' }), at: [['part:gpu', 'Fins, and no fan.'], ['part:fan1', 'So this one has to blow.']], zoom: 0.95 }),
   warmsmell: () => mat(heatHtml({ hot: { x: 62, y: 45 } }, { x: 7, y: 4, note: '' }), 'aria-current'),
   service: () => ({ pc: and(pcWith(), (p) => { p.dust = Array(6).fill(true); p.parts.gpu.screws[0] = false; }), at: [['dust:4', 'The dust first.'], ['screw:gpu:0', 'A loose screw.']], zoom: 0.9 }),
+  melted: () => ({ pc: and(pcWith({ gpu: 'lynx70' }), (p) => { p.scorched = true; }), at: [['part:gpu', 'Look where the cable goes into the card.']], zoom: 0.55 }),
   // ---------- Nothing is broken ----------
   waxfruit: () => print('waxfruit'), pin3: () => print('cuckoo'), blind: () => print('mole70'), brick: () => print('brick90p', { id: 'brick90p', other: true }),
   whine: () => screen('system', pcWith(), { look: 'data-act="cap60"' }),

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PARTS } from './parts.js';
-import { CABLES, FULL, neededCables, screenLit, hasLoop, wiresFor, wiredTo } from './rules.js';
+import { CABLES, FULL, neededCables, burntPlug, screenLit, hasLoop, wiresFor, wiredTo } from './rules.js';
 import { portsOf } from './ports.js';
 import { drawBackOf, drawPlug, drawWire, plugLong } from './back.js';
 import { ENDS } from './benchtop.js';
@@ -266,6 +266,10 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       }
       const card = id === 'gpu' && PARTS[pc.parts.gpu.id]; const wide = card?.watts > 225 ? 0.4 : 0.2; // two plugs side by side on a hungry card
       const plug = box(pcGroup, id === 'main' ? 0.14 : card?.shape === 'blower' ? 0.18 : wide, id === 'main' ? 0.55 : 0.14, card?.shape === 'blower' ? wide : 0.18, set ? set.color : cheap ? 0xe9e4d8 : 0x15181b, end.x, end.y, end.z); if (card && places.gpu.rot) plug.rotation.set(...places.gpu.rot);
+      if (id === 'gpu' && (burntPlug(pc) || pc.parts.gpu.scorched)) { // brown and run, on the cable, the card, or both
+        if (burntPlug(pc) && !t) { plug.material = mat(0x24150c, { rough: 0.45 }); delete plug.userData.finish; for (const [dx, dy, r] of [[-wide * 0.42, -0.08, 0.05], [wide * 0.3, -0.1, 0.065], [0, -0.06, 0.045]]) { const drop = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(0x1c100a, { rough: 0.35 })); drop.scale.y = 1.5; drop.position.set(end.x + dx, end.y + dy, end.z + 0.05); drop.castShadow = true; pcGroup.add(drop); } }
+        const stain = new THREE.Mesh(SHEET, new THREE.MeshStandardMaterial({ map: texture('crust'), color: 0x2a1709, roughness: 1, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })); stain.scale.set(wide + 0.55, 0.62, 1); stain.position.set(end.x, end.y - 0.05, end.z + 0.13); pcGroup.add(stain);
+      }
       if (t) { glow(plug, t); addHit(t, end.x, end.y, end.z + 0.1, 0.6, 0.6, 0.6); } else if (slackOf(pc) === id) { plug.position.z += 0.07; plug.rotation.z += 0.32; } // it hangs crooked, for whoever looks
     }
     for (const t of targets) {

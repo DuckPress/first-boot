@@ -40,7 +40,7 @@ for (const [l, xp] of R.LEVELS.entries()) {
       if (job.type === type) same++;
       const start = R.boot(job.pc);
       if (job.type === 'diagnose') lights.add(start.light);
-      if (!['build', 'blindcard'].includes(job.type)) assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge', 'broadcast', 'deskfix', 'blindcard', 'sleeper', 'usedchip'].includes(job.type), job.type);
+      if (!['build', 'blindcard'].includes(job.type)) assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge', 'broadcast', 'deskfix', 'blindcard', 'sleeper', 'usedchip', 'melted'].includes(job.type), job.type);
       assert(!/[{}<>"`]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
       if (start.ok) { R.plugAll(job.pc); R.pressPower(job.pc); }
       assert(R.checklist(job).some((c) => c.must && !c.ok), `${job.type} arrives already finished`);
@@ -1015,6 +1015,19 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
     assert.equal(hold(p, p.green[0] - 0.1), 'soft'); assert.equal(hold(p, 2), 'hard'); assert(p.green[1] - p.green[0] > wide, 'it never gets easier'); assert(P.isLined(p), 'a miss knocks it off its slot'); assert.equal(hold(p, middle()), 'in');
   }
   assert(turned > 40 && turned < 95, `${turned} started the wrong way round`); assert(!Array.from({ length: 50 }, () => P.newPress('ram2', true, dice).turned).includes(true), 'the second of a pair starts the wrong way round');
+}
+// In the Hen House a full row of small computers stands in front of the drive.
+{ const s = stateAt(TOP); let job; do job = R.makeJob(s, 'henhouse', rng); while (job.type !== 'henhouse'); const { pc } = job; pc.panel = { on: false, screws: [false, false] }; const drive = () => R.targets(pc, 'remove').some((t) => t.slot === 'ssd'); assert(!drive()); assert.match(R.whyNotTouch(pc, 'remove', 'ssd'), /four small computers/); delete pc.parts.hen2; assert(drive()); }
+// A melted plug: it shows as a smell, the old cable cannot be used again, the socket of the card tells how far it went, and the new plug takes a second push.
+{
+  const seenBoth = new Set();
+  for (let i = 0; i < 40; i++) {
+    const s = stateAt(R.LEVELS[6], { callers: [] }); let job; do job = R.makeJob(s, 'melted', rng); while (job.type !== 'melted' || R.twoSided(job.pc)); const { pc } = job; const card = pc.parts.gpu; seenBoth.add(!!card.scorched); assert.equal(!!card.broken, !!card.scorched); assert(R.burntPlug(pc) && /hot plastic/.test(R.boot(pc).text)); assert.equal(pageAbout(job, R.boot(pc).text).id, 'melted');
+    s.inbox.push(job); assert.equal(R.accept(s, job.id), ''); R.plugAll(pc, true); pc.panel = { on: false, screws: [false, false] }; const must = (what) => R.checklist(job).find((c) => what.test(c.text)).ok; const click = (mode, want, held) => { const t = R.targets(pc, mode, held).find(want); assert(t, `nothing to click in ${mode}`); return R.act(s, pc, t, held); };
+    const out = click('remove', (t) => t.kind === 'screw' && t.slot === 'gpu') ?? null; assert.equal(out, null); while (pc.parts.gpu.screws.includes(true)) click('remove', (t) => t.kind === 'screw' && t.slot === 'gpu'); const item = click('remove', (t) => t.kind === 'part' && t.slot === 'gpu'); assert.equal(/melted shut/.test(R.printOf(item)), !!item.scorched, 'the socket does not tell'); click('install', (t) => t.slot === 'gpu', item); click('cable', (t) => t.slot === 'gpu'); if (R.neededCables(pc).includes('riser')) click('cable', (t) => t.slot === 'riser'); assert(R.burntPlug(pc) && /hot plastic/.test(R.boot(pc).text), 'the melted cable works again'); assert(!must(/smells/));
+    const set = { id: 'sleeveb', broken: false, used: false }; s.items.push(set); click('install', (t) => t.slot === 'sleeves', set); assert(!R.burntPlug(pc) && !pc.cables.gpu, 'the new cable plugged itself in'); click('cable', (t) => t.slot === 'gpu'); assert(pc.cables.gpu && !must(/overnight/), 'one push was enough'); assert(R.targets(pc, 'cable').some((t) => t.slot === 'gpu')); click('cable', (t) => t.slot === 'gpu'); assert.equal(must(/overnight/), !item.scorched); assert.equal(must(/smells/), !item.scorched); assert.equal(R.boot(pc).ok, !item.scorched);
+  }
+  assert.equal(seenBoth.size, 2, 'it is always the same one that melted');
 }
 // Dust: it goes while the PC runs, every kind in its own way, and only a plug that was loose already comes out.
 {

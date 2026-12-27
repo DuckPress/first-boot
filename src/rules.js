@@ -117,6 +117,8 @@ const KIT_SLOTS = ['psu', 'board', 'cpu', 'cooler', 'ram1', 'ram2', 'ssd', 'besi
 const kitOf = (pc) => part(pc, 'case')?.kit;
 export const isFixed = (pc, slot) => ['board', 'cpu', 'ram1'].includes(slot) && !!kitOf(pc)?.[slot];
 
+// The plug at the end of the supply's own cable has melted. A cable set brings new ones, and so does a new supply.
+export const burntPlug = (pc) => !!pc.scorched && !pc.parts.sleeves && !!pc.parts.psu && neededCables(pc).includes('gpu');
 export const cableName = (pc, c) => (CABLES[c].lead ? LEADS[part(pc, c).gives] : CABLES[c].name);
 export function neededCables(pc) {
   const loop = part(pc, 'cooler')?.loop; const wet = part(pc, 'gpu')?.water;
@@ -356,6 +358,7 @@ export function boot(pc) {
   if (part(pc, 'cpu').home && part(pc, 'cpu').home !== pc.parts.board.id) return stop('cpu', 'The fans spin. The CPU light stays on.');
   const sticks = ['ram1', 'ram2'].filter((s) => part(pc, s)?.gb); // the ones that only shine do not count
   if (!sticks.length || sticks.some((s) => pc.parts[s].broken)) return stop('dram', 'The fans spin. The CPU light goes out, and the DRAM light stays on.');
+  if (burntPlug(pc) && pc.cables.gpu) return stop('vga', 'There is a smell of hot plastic, and the screen stays black. The VGA light stays on.');
   if (!canDraw(pc) || (eye(pc) && pc.parts.gpu.broken) || (pc.parts.gpu && !part(pc, 'gpu').blind && neededCables(pc).some((c) => ['gpu', 'riser'].includes(c) && !pc.cables[c]))) return stop('vga', 'It sounds alive, but the screen is black. The VGA light stays on.');
   if (bad('ssd')) return stop('boot', 'White text on a black screen: “No boot device found.” The BOOT light stays on.');
   const cooler = part(pc, 'cooler');
@@ -413,7 +416,7 @@ export function faultCount(pc) {
   const { parts, coolant } = pc; const wet = part(pc, 'cooler')?.loop;
   const wrong = [
     ...['psu', 'board', 'cpu', 'cooler', 'ssd'].map((s) => !parts[s] || parts[s].broken), !canDraw(pc) || parts.gpu?.broken, !parts.ram1 && !parts.ram2, ...['ram1', 'ram2'].map((s) => parts[s]?.broken),
-    ...neededCables(pc).map((c) => !pc.cables[c]), parts.cpu && parts.cooler && !pc.paste, parts.cooler?.at === 'low',
+    ...neededCables(pc).map((c) => !pc.cables[c]), burntPlug(pc), parts.cpu && parts.cooler && !pc.paste, parts.cooler?.at === 'low',
     ...EXTRA_SLOTS.flatMap((s) => [parts[s]?.broken, parts[s]?.crooked]),
     onWater(pc) && (!parts.pump || !parts.tank || !closed(pc) || coolant.level < FULL), parts.pump?.broken, hasLoop(pc) && !wet && coolant.murky, !wet && parts.fits?.screws.includes(false), crusty(pc),
     wet && coolant.murky, wet && !coolant.murky && (coolant.level < FULL || parts.cooler.screws.includes(false)),
@@ -428,6 +431,7 @@ export const looseScrews = (pc) => SLOT_IDS.filter((s) => pc.parts[s]?.screws.in
 function removeBlock(pc, slot) {
   if (isFixed(pc, slot)) return 'It is part of the kit, and stays where it is.';
   if (slot === 'case' && kitOf(pc)) return SLOT_IDS.some((s) => pc.parts[s] && s !== 'case' && !DESK_SLOTS.includes(s) && (kitOf(pc)[s] !== pc.parts[s].id || pc.parts[s].broken || pc.parts[s].keep)) ? 'Something is still in it.' : '';
+  if (slot === 'ssd' && HENS.every((h) => pc.parts[h])) return 'It is behind the four small computers. Take one of them out first.'; // nobody can reach past a full row
   const onTop = others(slot).filter((s) => pc.parts[s] && !HALVES.includes(s)); // the halves stay in their frame
   return onTop.length ? 'Something is still attached to it.' : '';
 }
@@ -574,6 +578,7 @@ export function act(state, pc, target, held) {
     state.items.splice(state.items.indexOf(held), 1);
     pc.parts[slot] = { ...held, screws: Array(screwCount(held.id, slot)).fill(false) };
     if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; if (held.holds && !Array.isArray(held.holds)) { Object.assign(pc.parts, held.holds); if (!ownerOf(held)) for (const p of Object.values(held.holds)) { delete p.keep; delete p.from; } } else openKit(pc, held.used, held.holds); /* a list is from an older save */ if (pc.parts.cooler && !pc.parts.cpu) { state.items.push(loose(pc.parts.cooler)); delete pc.parts.cooler; } /* it goes on last, over a chip that is yet to come */ if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
+    if (slot === 'psu' && !held.used) delete pc.scorched; if (slot === 'sleeves' && pc.scorched) delete pc.cables.gpu; // the new one is not in yet
     if (PARTS[held.id].twin) for (const h of HALVES) { const x = held.halves ? held.halves[h] : fitted('halfbrick', h, held.used); if (x) pc.parts[h] = x; if (x && !ownerOf(held)) { delete x.keep; delete x.from; } }
     if (PARTS[held.id].rad) pc.parts[slot].at = RAD_AT[slot] || ['top', 'front'][i];
     if (isWet(held.id, slot)) { dryLoop(pc); openRing(pc, slot, false); }
@@ -581,7 +586,7 @@ export function act(state, pc, target, held) {
   }
   if (kind === 'paste') { const p = PARTS[held?.id]; pc.paste = p ? p.kind : true; pc.warmed = false; if (p) state.items.splice(state.items.indexOf(held), 1); }
   if (kind === 'cable') {
-    if (slot === pc.slack || owns(state, 'cables')) delete pc.slack;
+    const second = slackOf(pc) === slot; if (second || slot === pc.slack || owns(state, 'cables')) delete pc.slack; if (!second && slot === 'gpu' && pc.scorched && !owns(state, 'cables')) pc.slack = 'gpu'; // where one has melted, the next one shows that there is a second push to it
     for (const c of owns(state, 'cables') ? [...neededCables(pc), ...looseLights(pc).map(ledKey)] : [slot]) pc.cables[c] = true;
     if (owns(state, 'neat') && allPlugged(pc)) runNeatly(pc);
   }

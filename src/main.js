@@ -479,6 +479,8 @@ function trayHtml(pc) {
 }
 
 function cablesText(pc) {
+  if (R.burntPlug(pc)) return 'The plug in the graphics card is brown, and has run like candle wax.';
+  if (pc.scorched && slackOf(pc) === 'gpu') return 'The new plug is in, but not all the way. It has not clicked yet.';
   if (ui.held?.tube) return `One end is on the ${R.SLOTS[ui.held.tube].name}. The other end is in your hand.`;
   if (ui.held?.cable) return `You have the ${R.CABLES[ui.held.cable].name}. Which way should it run?`;
   const [first] = targets(); if (!first) return R.twoSided(pc) && !R.allPlugged(pc) ? 'Everything on this side is plugged in.' : R.neatness(pc) === 1 ? 'Not a wire in sight. The air goes straight through.' : 'There are no cables yet.';

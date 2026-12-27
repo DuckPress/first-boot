@@ -5,13 +5,13 @@ import * as KB from './keyboards.js';
 import { neatness } from './cables.js';
 import { RAD_AT, joinAll, craft } from './loop.js';
 import { DAYS } from './days.js';
-import { homeFrom } from './dust.js';
+import { homeFrom, slackOf } from './dust.js';
 import { NAMES, REGULARS, LETTERS, EMAILS, RUSH } from './people.js';
 import { COLOURS, FACES, faceOf, THEMES, WISHES, STRIPS, styleScore, lighting, ledSlots, ledKey, whyNoPlug } from './style.js';
 import { ODD } from './oddjobs.js';
 import { GEAR_SLOTS, backedUp, shielded, setRight, allWell } from './desk.js';
 import { teamOf, stifled, shareOf, HENS, HALVES, pasteOf } from './special.js';
-import { stutters, isFixed, canDraw, linkOf, flipLink, bestRate, SLOTS, SLOT_IDS, FAN_SLOTS, EXTRA_SLOTS, screenLit, FULL, DUST_SPOTS, pick, part, emptyPc, neededCables, looseLights, allPlugged, RAD_DEPTH, radiatorSpots, rank, whyNotFit, hasLoop, RAD_SLOTS, ramGb, load, temperature, noise, benchmark, boot, looseScrews, burn, levelOf, APPEAL_PAY, hasFitting, appeal } from './rules.js';
+import { stutters, isFixed, canDraw, linkOf, flipLink, bestRate, SLOTS, SLOT_IDS, FAN_SLOTS, EXTRA_SLOTS, screenLit, FULL, DUST_SPOTS, pick, part, emptyPc, neededCables, burntPlug, looseLights, allPlugged, RAD_DEPTH, radiatorSpots, rank, whyNotFit, hasLoop, RAD_SLOTS, ramGb, load, temperature, noise, benchmark, boot, looseScrews, burn, levelOf, APPEAL_PAY, hasFitting, appeal } from './rules.js';
 
 export const idsOf = (type, level) => Object.keys(PARTS).filter((id) => PARTS[id].type === type && PARTS[id].level <= level && !PARTS[id].made);
 // A radiator adds two screws, a loop adds a fitting at each tube end that matters.
@@ -641,6 +641,7 @@ export function checklist(job) {
   if (goals.halves) must('Both halves of the power supply at work', HALVES.every((h) => pc.parts[h] && !pc.parts[h].broken));
   if (goals.tape) must('The tape machine ready to write', part(pc, 'beside')?.tape && !pc.parts.beside.until);
   if (goals.towed) must('The big card outside found', pc.verified && pc.tows && setRight(pc, 'beside'));
+  if (goals.melted) { const safe = !burntPlug(pc) && !pc.parts.gpu?.scorched; must('Nothing in it that smells', safe); must('Safe to leave on overnight', safe && (!neededCables(pc).includes('gpu') || (pc.cables.gpu && slackOf(pc) !== 'gpu'))); }
   if (goals.hens) must('All four little computers awake', HENS.every((h) => pc.parts[h] && !pc.parts[h].broken && !pc.parts[h].crooked));
   if (goals.evenheat) must('No spot hotter than everything round it', !pc.hot);
   if (goals.woken) must('Their own motherboard, awake again', pc.parts.board?.keep === job.id && !pc.parts.board.asleep);

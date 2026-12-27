@@ -19,14 +19,14 @@ const DO = {
   screw: 'Hold the mouse button on every screw that glows, until it is tight.', cable: 'Choose Cables, and click every plug that glows.', join: 'Every end of the tube has to go somewhere. Click an end that glows, then the place it goes to.', fill: 'Take a bottle of coolant from the list, and squeeze until the loop is full.',
   knob: 'Something is not set right. Click the switch or knob that glows.', wires: 'Turn the PC round. Click a wire that lies on the bench, then the socket it belongs in. Power comes first.', dock: 'Click “Plug in the dock”. It does the wires at the back for you.',
   power: 'Press Power, and watch what happens.', virus: 'Click “Use this PC”, open Sieve, and let it scan. Throw out the nasty files, and keep the ones that belong to somebody.', score: 'Click “Use this PC”, and run FrameMark to see how fast it is.',
-  turn: 'This is on the other side. Turn the PC round.', close: 'Take the side panel from the list and put it back. Then tighten its two screws.', finish: 'Everything that has to be done is done. Send it back.', refuse: 'You cannot do this, and nobody else can either. Tell them so: “It cannot be done”.',
+  firm: 'The plug is in, but not all the way, and that is how they melt. Push it once more, until it clicks.', turn: 'This is on the other side. Turn the PC round.', close: 'Take the side panel from the list and put it back. Then tighten its two screws.', finish: 'Everything that has to be done is done. Send it back.', refuse: 'You cannot do this, and nobody else can either. Tell them so: “It cannot be done”.',
   tidy: 'Loose cables stand in the wind. Choose Cables, pick one up, and push it through the hole right behind its plug. Tie them when they all sit well.',
   solder: 'This can be mended. Lay it on the soldering mat, and replace every part that has burst.', waker: 'It has only forgotten what it was told. Lay it out, get the clip, and find the right chip.', rig: 'Their files are still on the old drive. Put it in the rescue rig, and give it time.', restore: 'The files are saved. Start the PC, click “Use this PC”, and copy them back.', copier: 'Copy the old drive to the new one first. Open the copier.', filling: 'A drive is being read or filled. That takes its time, so do something else in the shop.',
   keys: 'They want a keyboard of their own. Open the keyboard mat, and build one that suits the ticket.', tryout: 'Try everything out, and look at what does not work yet.', night: 'The loop has to stand for a night, to see whether it leaks. Do something else, or go home by the street door.', read: 'What is left needs something special.',
   line: 'Move the mouse until the part stands right over its slot.', notch: 'Compare the two yellow marks. They have to be at the same end. If not, turn it round with R.', press: 'Hold the mouse button to press, and let go while the bar is in the green.',
 };
 export const KINDS = Object.keys(DO);
-const PAGE = { front: 'dust', frontback: 'dust', slack: 'dust', walk: 'firstday', mail: 'firstday', letter: 'firstday', accept: 'firstday', leavedesk: 'firstday', shelf: 'firstday', counter: 'firstday', panel: 'opening', out: 'opening', hold: 'opening', place: 'opening', screw: 'opening', close: 'sendback', finish: 'sendback', order: 'ordering', box: 'ordering', tomorrow: 'ordering', wires: 'plugging', dock: 'plugging', power: 'plugging', line: 'pressing', notch: 'pressing', press: 'pressing' };
+const PAGE = { firm: 'melted', front: 'dust', frontback: 'dust', slack: 'dust', walk: 'firstday', mail: 'firstday', letter: 'firstday', accept: 'firstday', leavedesk: 'firstday', shelf: 'firstday', counter: 'firstday', panel: 'opening', out: 'opening', hold: 'opening', place: 'opening', screw: 'opening', close: 'sendback', finish: 'sendback', order: 'ordering', box: 'ordering', tomorrow: 'ordering', wires: 'plugging', dock: 'plugging', power: 'plugging', line: 'pressing', notch: 'pressing', press: 'pressing' };
 
 // The page about what is wrong with this PC: what it said when it was switched on, or else the page about this kind of job.
 const PAGES = GUIDES.flatMap((g) => g.pages);
@@ -61,7 +61,7 @@ function move(state, job, looked) {
   const passes = (more) => {
     const t = structuredClone(job); const p = t.pc; for (const s of more) { delete p.parts[s]; if (R.whyNotFit(p, ids[s], s)) return false; p.parts[s] = { id: ids[s], broken: false, used: true, screws: [] }; }
     for (const x of Object.values(p.parts)) x.screws.fill(true); for (const s of R.GEAR_SLOTS) if (p.parts[s]) p.parts[s].turn = R.rightTurn(p, s);
-    Object.assign(p, { paste: p.paste || true, virus: false, dust: p.dust.map(() => false), panel: { on: true, screws: [true, true] }, tidy: true, routes: undefined, face: goals.face || p.face, steady: R.backedUp(p), joins: R.joinAll(p) });
+    Object.assign(p, { paste: p.paste || true, virus: false, dust: p.dust.map(() => false), panel: { on: true, screws: [true, true] }, tidy: true, slack: undefined, routes: undefined, face: goals.face || p.face, steady: R.backedUp(p), joins: R.joinAll(p) });
     for (const c of [...R.neededCables(p), ...R.looseLights(p).map(ledKey)]) p.cables[c] = true; if (R.hasLoop(p)) Object.assign(p.coolant, { level: R.FULL, murky: false, tested: true, air: 0 });
     if (table) R.tryDesk(p); else { R.plugAll(p, true); if (!R.pressPower(p).ok) return false; if (goals.score) R.measure(p); } return R.checklist(t).every((c) => !c.must || c.ok);
   };
@@ -106,6 +106,7 @@ function move(state, job, looked) {
   // What is loose, unplugged or empty inside. With the panel on nobody sees it, so only what is known to be undone counts.
   const loose = R.SLOT_IDS.some((s) => pc.parts[s]?.screws?.includes(false)); if (loose) { const t = touch('screw', 'install', null, (x) => x.kind === 'screw' && x.slot !== 'panel'); if (t) return t; }
   if (R.neededCables(pc).some((c) => !pc.cables[c])) { const t = touch('cable', 'cable', null, (x) => x.kind === 'cable'); if (t) return t; }
+  if (goals.melted && slackOf(pc)) { const t = touch('firm', 'cable', null, (x) => x.kind === 'cable'); if (t) return t; }
   if (R.looseEnds(pc).length) { const end = touch('join', 'cable', null, (t) => t.kind === 'end'); if (end?.kind !== 'join') return end; const held = { tube: end.target.slot }; const to = R.joinAll(pc)[held.tube]; const list = R.targets(pc, 'cable', held).filter((t) => t.kind === 'join'); return { ...end, held, first: end.target, target: list.find((t) => t.slot === to) || list[0] }; }
   if (R.canFill(pc)) return touch('fill', 'install', { coolant: 'cyan' }, (t) => t.kind === 'fill');
   const tidy = () => {

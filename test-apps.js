@@ -170,7 +170,7 @@ for (const file of readdirSync('src')) readFileSync(`src/${file}`, 'utf8').split
   for (const p of pages) for (const line of p.see) assert(seek(line).slice(0, 3).some((x) => x.id === p.id), `"${line}" does not lead to "${p.title}"`);
   // Whatever keeps a PC from starting, in the very words of the ticket.
   const rules = readFileSync('src/rules.js', 'utf8'); const start = rules.slice(rules.indexOf('export function boot(')); const said = [...start.slice(0, start.indexOf('\n}')).matchAll(/stop\('\w+', '([^']+)'\)/g)].map((m) => m[1]); assert(said.length > 20);
-  const cures = /^(nolight|flash|asleep|cpu|dram|vga|boot|leak|norpm|gurgle|murky|air|crust|stillhot|loop|hotstop|still|cutsout)$/; for (const text of said) assert(cures.test(seek(text)[0]?.id), `"${text}" leads to ${seek(text)[0]?.id}`);
+  const cures = /^(nolight|flash|asleep|cpu|dram|vga|boot|leak|norpm|gurgle|murky|air|crust|stillhot|loop|hotstop|still|cutsout|melted)$/; for (const text of said) assert(cures.test(seek(text)[0]?.id), `"${text}" leads to ${seek(text)[0]?.id}`);
   for (const [text, id] of Object.entries({ 'black screen': 'wronghole', 'VGA': 'vga', beeps: 'beep', 'mouse lag': 'hiccups', 'pop ups': 'virus', 'no wifi': 'wifi', leaking: 'leak', 'lost photos': 'rescue', 'red light': 'redlight', 'press any key': 'nokeys', 'letter c': 'tapec', lightning: 'surge', dust: 'dust', overclock: 'tune' })) assert.equal(seek(text)[0]?.id, id, `"${text}" leads to ${seek(text)[0]?.id}`);
   assert.deepEqual(seek('xyzzy'), []); assert.deepEqual(seek('  '), []); seek('the'); seek('.*(<b>');
   // The letters of customers are full of other things, so the right page only has to be on the list.

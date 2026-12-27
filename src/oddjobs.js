@@ -98,6 +98,12 @@ export const ODD = {
     if (!swapIn(pc, { ...bare, [slot]: what }) || !stifled(pc).length) return null; for (const p of Object.values(pc.parts)) p.used = true; const fan1 = pick(idsOf('fan', level).filter((id) => PARTS[id].air >= 1 && withParts(pc, { fan1: id })), rng); if (!fan1) return null;
     return { mail: `gasping-${slot}`, pay: 100 + PARTS[fan1].price * 1.2, plan: { fan1 }, goals: { breeze: true } };
   } },
+  // A plug that was never pushed all the way in, until it melted. Sometimes the socket of the card went with it, and nobody can say so before it has been looked at.
+  melted: { level: 4, xp: 130, days: 3, able: have('sleeveb'), make(pc, level, rng) {
+    const card = part(pc, 'gpu'); if (!card || card.watts < 120 || card.water || part(pc, 'case').kit || part(pc, 'psu').brick || !everyday(pc.parts.gpu.id) || !neededCables(pc).includes('gpu')) return null;
+    delete pc.parts.sleeves; pc.scorched = true; const both = rng() < 0.45; if (both) Object.assign(pc.parts.gpu, { broken: true, scorched: true });
+    return { pay: 115 + PARTS.sleeveb.price * 1.2, refund: both ? card.price : 0, vague: true, plan: { sleeves: 'sleeveb' }, goals: { melted: true } };
+  } },
   // ---------- An honest no ----------
   soldered: { level: 9, xp: 110, days: 3, able: have('dovecote'), make(_, level, rng) {
     const id = level >= 10 && rng() < 0.4 ? 'beehive' : 'dovecote'; const work = boxed(id, level, rng); if (!work) return null; const now = ramGb(work);

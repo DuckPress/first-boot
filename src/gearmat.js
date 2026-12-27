@@ -11,7 +11,7 @@ export const SIDES = ['front', 'left', 'back', 'right'];
 export function closerHtml(item, side, photo) {
   const print = printOf(item); const p = PARTS[item.id]; const here = side === 2;
   return `<h2>${p.name}</h2><div class="closer"><img src="${photo}" alt="${p.name}, seen from the ${SIDES[side]}" draggable="false">${here && print ? `<p class="label">${print}</p>` : ''}</div>
-    <p role="status" class="soft">${here ? (print ? '' : 'Nothing is written there but the name, and a number nobody will ever need.') : 'You hold it up to the lamp.'}${item.taped ? ' There is a strip of tape over pin 3.' : ''}</p>
+    <p role="status" class="soft">${here ? (print ? '' : p.type === 'gpu' && p.watts > 75 ? 'The socket for the power plug is clean, and every hole in it is round.' : 'Nothing is written there but the name, and a number nobody will ever need.') : 'You hold it up to the lamp.'}${item.taped ? ' There is a strip of tape over pin 3.' : ''}</p>
     <div class="row">${act('closerturn', -1, '← Turn it')}${act('closerturn', 1, 'Turn it →')}${canTape(item) && here ? act('tape', '', 'Put a strip of tape over pin 3') : ''}</div>`;
 }
 

@@ -18,7 +18,7 @@ Read this first, then the files it points to. Last updated 27 December 2026, lat
 
 | Where | Version |
 |---|---|
-| `dist/First Boot for Windows.zip`, or `First Boot.exe` in the folder beside it | Built on 28 December 2026, with everything in this file up to the new hands. Not in git, 158 MB, and not signed, so Windows may warn. Build it again after every change that the user should see: `npm run exe`, then pack the folder |
+| `dist/First Boot for Windows.zip`, or `First Boot.exe` in the folder beside it | Built on 28 December 2026, with everything in this file up to the melted plugs. Not in git, 158 MB, and not signed, so Windows may warn. Build it again after every change that the user should see: `npm run exe`, then pack the folder |
 | This folder, served on a port | The newest: see "Run and test" |
 | https://duckpress.github.io/first-boot/ | The old one from 26 December 2026 |
 
@@ -221,7 +221,7 @@ Asked for by the user: look through everything, fix what is wrong or not needed.
 | Closing time and Menu did nothing while a part hung over its slot. The arrow keys at the bench died after each part pressed in with Space | Both work, in `main.js` |
 | Eight tests could not fail. Nothing tested saving on leaving, two windows or closing time | They can now, and those are tested |
 
-**Left as it was, on purpose:** a dead drive counts at full value inside a used PC. With reduced motion the hammer still swings in full. The stand-in page is written twice, in `test-main.js` and `tools/monkey.mjs`. In the Hen House a full row of small computers hides the drive behind it: take one out first. These are for the user to decide, or not worth it.
+**Left as it was, on purpose:** a dead drive counts at full value inside a used PC. With reduced motion the hammer still swings in full. The stand-in page is written twice, in `test-main.js` and `tools/monkey.mjs`. (In the Hen House a full row of small computers hides the drive behind it. Since 28 December 2026 the game says so, and asks for one to be taken out first.) These are for the user to decide, or not worth it.
 
 ### Faults found on 27 December 2026, at night
 
@@ -254,6 +254,14 @@ New fields on a PC: `grime`, `thin`, `slack` and `frontOff`. All may be missing,
 
 To look at the real game without touching a shop: open it in an Electron window at `x: -4000`, on port 5197, with a save of its own. A window that is hidden draws only two pictures a second, and then the camera has not arrived yet.
 
+### Melted graphics plugs, 28 December 2026
+
+The job `melted` in `oddjobs.js`, from level 4. The research is in `research_notes/Specialty PC hardware for the game/`: most of them melt because the plug was never pushed all the way in.
+- `pc.scorched` means that the plug on the supply's own cable has melted (`burntPlug()` in `rules.js`). A cable set replaces it, and so does a new power supply. The flag itself stays, also with a new cable set in, because without that set the old cable is back
+- In 45 of 100 the socket of the card went with it: `scorched` and `broken` on the card. Only "Look closer" tells (`printOf()`), or a start with the new cable. The ticket must not give it away, so it asks for “Nothing in it that smells” and “Safe to leave on overnight”
+- A new graphics plug takes two pushes on such a PC: the first leaves it in `pc.slack`. The skill that plugs everything in at once does both
+- `melted` page in the guides, with a picture; `firm` step in `coach.js`
+
 ### More notes from playing, 28 December 2026
 
 - **The hands look odd**, with a picture of a hand modelled from a block: made anew, see "The hands"
@@ -263,7 +271,7 @@ To look at the real game without touching a shop: open it in an Electron window 
 
 ### Three improvements, 28 December 2026
 
-Claude suggested ten, and the user said to go with Claude's own choice. These were the first three. **The next one in that order: graphics plugs that melt.** Not started, in the order they were listed: names for the songs and a favourite, the two short freezes, a brush and a cloth, customers who mention details, handheld game PCs.
+Claude suggested ten, and the user said to go with Claude's own choice. These were the first three. The fourth, melted graphics plugs, is built as well: see below. Not started, in the order they were listed: names for the songs and a favourite, the two short freezes, a brush and a cloth, customers who mention details, handheld game PCs.
 
 - **Stories are marked in the mail**: "Story, part 2 of 3", and "The end of a story" on the last letter (`last` on a mail). The ticket says it too
 - **Before and after**: a PC that came to be cleaned goes home with two pictures. `accept()` keeps how it came in `job.came`, and `beforeAndAfter()` hands over the two PCs. The pictures are taken once the pop-up is open, or it would come 0.4 seconds late
