@@ -33,7 +33,7 @@ function open() {
   globalThis.document = listens({ hidden: false, shown: [], activeElement: null, getElementById: $, createElement: element, querySelector: () => null, querySelectorAll(what) { return this.shown.filter((x) => what.includes(`#${x.id}"`)); } });
   const scene = { glass: () => ({ w: 1000, h: 600 }), guestReady: () => true, photo: () => '', photoPc: () => '', photoRoom: () => '', nearness: () => 1, where: () => null }; globalThis.pretendScene = (calls) => { on = calls; return new Proxy(scene, { get: (o, key) => o[key] ?? (() => {}) }); };
   const { document } = globalThis; new Function(code)();
-  return { $, win, scene, frame: (dt) => on.onFrame(dt), go: (place) => on.onGo(place), work: (target) => on.onAct(target), choose: (shop) => $('file').fire('change', { target: { files: [{ text: async () => (typeof shop === 'string' ? shop : R.toFile(shop)) }], value: '' } }),
+  return { $, win, scene, ready: () => on.onReady(), frame: (dt) => on.onFrame(dt), go: (place) => on.onGo(place), work: (target) => on.onAct(target), choose: (shop) => $('file').fire('change', { target: { files: [{ text: async () => (typeof shop === 'string' ? shop : R.toFile(shop)) }], value: '' } }),
     // Only a button that is really on the page can be pressed.
     press(act, id) {
       const tag = `data-act="${act}"${id === undefined ? '' : ` data-id="${id}"`}`; assert(page.includes(tag) || [...all.values()].some((e) => !e.hidden && e.innerHTML.includes(tag)), `there is no button for ${tag}`);
@@ -43,7 +43,7 @@ function open() {
 }
 
 { // A new shop: take a job from the mail, go home, and open up again on day 2.
-  const g = open(); assert.equal(g.$('title').hidden, false); assert.equal(g.$('go-on').hidden, true);
+  const g = open(); assert(page.includes('<div id="work" inert>')); g.ready(); assert.equal(g.$('work').inert, false, 'the shutter went up, and nothing can be pressed'); assert.equal(g.$('title').hidden, false); assert.equal(g.$('go-on').hidden, true);
   g.press('new-shop'); await g.answer('normal'); await g.answer('ok'); assert.deepEqual([saved().day, saved().jobs.length], [1, 0]);
   g.go('computer'); const [job] = saved().inbox; g.press('mail', job.id); g.press('accept', job.id); assert.deepEqual([saved().jobs[0].id, saved().cash], [job.id, 300 + job.deposit]);
   g.press('away'); g.go('bench'); assert(g.$('job').innerHTML.includes(job.subject)); g.press('mode', 'clean'); g.press('away');

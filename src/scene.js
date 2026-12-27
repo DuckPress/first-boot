@@ -23,7 +23,7 @@ import { wireEnds } from './benchtop.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPause, onFrame, onSound, onEnter, onSlow }) {
+export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPause, onFrame, onSound, onEnter, onSlow, onReady }) {
   softenShadows(); // before any material is made
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !saving.on, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = !saving.on;
@@ -111,7 +111,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const below = (thing) => { early.add(thing); thing.userData.left = 2; thing.traverse((o) => { o.frustumCulled = false; }); };
   function chore() {
     for (const t of [...early.children]) if (t.userData.left-- <= 0) { t.removeFromParent(); free(t); }
-    if (chores.length && (['title', 'desk', 'door'].includes(view) || ++turnOf % 4 === 0)) chores.shift()();
+    if (chores.length && (['title', 'desk', 'door'].includes(view) || ++turnOf % 4 === 0)) { const from = performance.now(); do chores.shift()(); while (onReady && chores.length && performance.now() - from < 40); } // behind the shutter nobody sees a late picture
+    if (!chores.length && !early.children.length) { onReady?.(); onReady = null; } // once, when the start screen has nothing left to wait for
   }
   function prepare(pc) {
     const L = layoutOf(pc);
@@ -128,6 +129,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       const g = new THREE.Group(); for (const id of ['brick750', 'pika60', 'swift16', 'tower', 'gale']) drawItem(g, id); box(g, 1, 1, 1, 0x888888); box(g, 1, 1, 1, 0xffffff, 0, 0, 0, { tex: 'card' });
       renderer.setRenderTarget(saving.on ? null : composer.renderTarget1); renderer.compile?.(g, hands.camera, hands.scene); renderer.setRenderTarget(null); studio.warm(g); free(g);
     });
+    chores.push(() => { arrived = true; }); // and what lies behind the camera
   }
   let drawnRoom = '';
   function setRoom({ pcs, boxes, spare = null, shown = [], keepsake = null, dark = false }) {
@@ -472,7 +474,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     chore();
     if (stale > 0) { renderer.shadowMap.needsUpdate = true; stale--; }
     // Whoever walks in has a quick look round before the first picture. Otherwise the game stops for a moment, several times, when they first turn round.
-    if (arrived) { arrived = false; for (let i = 0; i < 4; i++) { camera.rotateOnWorldAxis(camera.up, Math.PI / 2); if (i < 3) { if (saving.on) renderer.render(scene, camera); else composer.render(); } } }
+    if (arrived) { arrived = false; for (let i = 0; i < 4; i++) { camera.rotateOnWorldAxis(camera.up, Math.PI / 2); if (i < 3) { if (saving.on) { renderer.clear(); renderer.render(scene, camera); } else composer.render(); } } }
     const showHands = view === 'room' || view === 'bench';
     if (showHands) hands.update(dt, { walking: view === 'room' ? walking : 0, stride, turning: !!hold && hold.target.kind !== 'box', low: view === 'bench' });
     // At the bench the corners stay lighter, because you need to see into the case to work.

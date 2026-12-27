@@ -549,7 +549,7 @@ export function act(state, pc, target, held) {
   else if (kind === 'part') {
     const item = loose(pc.parts[slot]); const { id } = item;
     if (pc.tidy) untie(pc);
-    if (slot === 'case' && kitOf(pc)) { item.holds = Object.keys(kitOf(pc)).filter((s) => pc.parts[s]); for (const s of item.holds) delete pc.parts[s]; pc.cables = {}; pc.paste = false; } // it goes as one
+    if (slot === 'case' && kitOf(pc)) { item.holds = Object.fromEntries(Object.keys(kitOf(pc)).filter((s) => pc.parts[s]).map((s) => [s, pc.parts[s]])); for (const s in item.holds) delete pc.parts[s]; pc.cables = {}; pc.paste = false; } // it goes as one
     if (slot === 'psu' && PARTS[id].twin) { item.halves = Object.fromEntries(HALVES.filter((h) => pc.parts[h]).map((h) => [h, pc.parts[h]])); for (const h of HALVES) delete pc.parts[h]; }
     if (pc.parts[slot].screws.length) pc.out = { ...pc.out, [slot]: pc.parts[slot].screws.length };
     delete pc.parts[slot];
@@ -567,7 +567,7 @@ export function act(state, pc, target, held) {
   else if (kind === 'slot') {
     state.items.splice(state.items.indexOf(held), 1);
     pc.parts[slot] = { ...held, screws: Array(screwCount(held.id, slot)).fill(false) };
-    if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; openKit(pc, held.used, Object.keys(kitOf(pc)).filter((s) => !Array.isArray(held.holds) || held.holds.includes(s))); if (pc.parts.cooler && !pc.parts.cpu) { state.items.push(loose(pc.parts.cooler)); delete pc.parts.cooler; } /* it goes on last, over a chip that is yet to come */ if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
+    if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; if (held.holds && !Array.isArray(held.holds)) { Object.assign(pc.parts, held.holds); if (!ownerOf(held)) for (const p of Object.values(held.holds)) { delete p.keep; delete p.from; } } else openKit(pc, held.used, held.holds); /* a list is from an older save */ if (pc.parts.cooler && !pc.parts.cpu) { state.items.push(loose(pc.parts.cooler)); delete pc.parts.cooler; } /* it goes on last, over a chip that is yet to come */ if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
     if (PARTS[held.id].twin) for (const h of HALVES) { const x = held.halves ? held.halves[h] : fitted('halfbrick', h, held.used); if (x) pc.parts[h] = x; }
     if (PARTS[held.id].rad) pc.parts[slot].at = RAD_AT[slot] || ['top', 'front'][i];
     if (isWet(held.id, slot)) { dryLoop(pc); openRing(pc, slot, false); }
@@ -736,7 +736,7 @@ function dropUnknown(state) {
   const whole = ({ pc }) => Object.values(pc.parts).every((p) => PARTS[p.id]);
   for (const list of ['inbox', 'jobs', 'market']) state[list] = state[list].filter(whole);
   for (const list of ['callers', 'later']) state[list] = (state[list] || []).filter((c) => whole(c.job));
-  state.items = state.items.filter((i) => PARTS[i.id]);
+  state.items = state.items.filter((i) => PARTS[i.id]); for (const i of state.items) if (i.holds && !Array.isArray(i.holds) && !whole({ pc: { parts: i.holds } })) delete i.holds; // it opens like a new one then
   state.recent ??= [];
   // Shops saved before parts came in boxes have one plain list on order, and nothing that says where an old part came from.
   if (typeof state.orders[0] === 'string') state.orders = [state.orders];

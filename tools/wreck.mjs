@@ -21,13 +21,14 @@ while (performance.now() - t0 < 40000) {
     const mixed = Object.values(job.before).some((id) => PARTS[id].metal === 'aluminium') && Object.values(job.before).some((id) => PARTS[id].metal === 'copper');
     const list = Object.entries(job.before); let wait = R.SLOT_IDS.filter((x) => job.before[x]);
     for (let turn = 0; wait.length && turn < 4; turn++) wait = wait.filter((slot) => {
-      const item = s.items.find((i) => i.id === job.before[slot] && R.ownerOf(i) === job.id); if (!item) throw new Error(`lost: ${slot} ${job.before[slot]}`);
+      if (pc.parts[slot]?.id === job.before[slot]) return false; // the board of a mini PC comes back with its case
+      const item = s.items.find((i) => i.id === job.before[slot] && R.ownerOf(i) === job.id); if (!item) return true;
       if (slot === 'cooler' && !pc.paste) go('install', (t) => t.kind === 'paste', 'paste');
       const front = ['cooler', 'gpu'].includes(slot) && PARTS[item.id].rad && hung[slot] !== 'top';
-      return !go('install', (t) => t.kind === 'slot' && t.slot === slot && (!front || t.i === 1), item);
+      return !go('install', (t) => t.kind === 'slot' && t.slot === slot && (!front || t.i === 1), item) && !go('install', (t) => t.kind === 'slot' && t.slot === slot, item);
     });
     if (wait.length && !mixed) throw new Error(`will not go back: ${wait.map((x) => `${x} ${job.before[x]} ${R.whyNotFit(pc, job.before[x], x)}`)}`);
-    if (mixed) continue; // the clash is what they came for, so the wrong radiator stays out
+    if (mixed || pc.lost) continue; // the clash is what they came for, so the wrong radiator stays out. And a team that lost two drives has lost its files: that is a rule
     if (job.type === 'rescue') s.items = s.items.filter((i) => !(i.keep === job.id && i !== s.items.find((x) => x.keep === job.id)));
     s.time = R.OPEN; robot(s, job, { overnight() { pc.coolant.tested = true; } }); if (!sendHome(s, job)) throw new Error('not accepted');
   } catch (e) { if (e === 'collected') continue; const key = `${type}: ${(e.stack || String(e)).split('\n').slice(0, 3).join(' | ').slice(0, 420)}`; (found[key] ??= { n: 0, seed, log: log.slice(-6) }).n++; }

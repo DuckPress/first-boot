@@ -132,6 +132,7 @@ const scene = createScene($('view'), {
   },
   onPause: pause,
   onFrame(dt) { develop(); tick(dt); },
+  onReady() { $('work').inert = false; $('opening').classList.add('up'); },
   onEnter() { if (ui.hello && inShop()) { SOUNDS.bell(); toast(ui.hello); } ui.hello = ''; },
   onSound: (name) => SOUNDS[name](state?.fit.floor),
 });

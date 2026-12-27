@@ -23,7 +23,8 @@ Read this first, then the files it points to. Last updated 27 December 2026, in 
 | `specialty-parts` | `a5850d4`, `53519d6`, `887207d`, `0f4587e` | 135 speciality items and 14 rules |
 | `specialty-parts` | `01c1a00` | The guides: eight PDF files with 87 pages, a search, and a picture on every page. The notebook and the sticky notes are gone |
 | `specialty-parts` | `67a6559` | The speedups, and this handover |
-| `specialty-parts` | the commit after it | No more late pictures in the room, and PCs on the shelves turned to show their fronts |
+| `specialty-parts` | `d99793d` | No more late pictures in the room, and PCs on the shelves turned to show their fronts |
+| `specialty-parts` | the commit after it | A shutter in front of the start screen while the game loads, and parts of mini PCs that stay their owner's |
 
 Everything is committed, and all the tests passed on it. Nothing of it has been pushed, not even as a branch: it exists on this PC only. `dist/First Boot-win32-x64/First Boot.exe` was built from the same files.
 
@@ -166,10 +167,11 @@ Milliseconds for one picture, room / bench. 16.7 is 60 frames a second:
 | High, Intel, 1366 x 768 | 73 / 87 | 33 / 39 |
 | High, NVIDIA, 1920 x 1080 | 18 / 21 | 11 / 13 |
 
-And in the running game, after it has settled: **normal quality on the Intel chip 60**, high quality on the Intel chip 41 to 49, high quality on the NVIDIA chip at 1920 x 1080 60. **The exe, 1366 x 705: 60**, in the room and at the bench. Walking into the shop takes about a second and a half while it gets the room ready. After that no picture in the room came late in a walk of 18 seconds, on the NVIDIA chip in high quality and on the Intel chip in normal quality. The exe asks for the NVIDIA chip. A browser usually gets the Intel one, unless Windows is told otherwise in its graphics settings.
+And in the running game, after it has settled: **normal quality on the Intel chip 60**, high quality on the Intel chip 41 to 49, high quality on the NVIDIA chip at 1920 x 1080 60. **The exe, 1366 x 705: 60**, in the room and at the bench. Walking into the shop takes a quarter to half a second. After that no picture in the room came late in a walk of 18 seconds, on the NVIDIA chip in high quality and on the Intel chip in normal quality. The exe asks for the NVIDIA chip. A browser usually gets the Intel one, unless Windows is told otherwise in its graphics settings.
 
 - `drawWorld()` draws twice. Whatever is see-through, has holes, or does not write depth must stay out of the first round: `hides()` decides
 - Without MSAA a small lamp that is drawn too bright turns white. The start-up lights use `lampLight()` for that reason. Never put a high `emissiveIntensity` on something small whose colour matters
+- **The shutter** (`#opening` in `index.html`) is there from the first picture, after about 0.06 seconds, and rolls up when `onReady` of `scene.js` says that nothing is left to get ready. Until then `#work` is `inert`. It takes about 4 to 8 seconds here, longest with a shop full of PCs in high quality, and nothing stops after it. Only transforms move on it, because those carry on while the game is busy. When the game cannot start, it says so. Whoever films it with `capturePage` causes stops that are not there otherwise
 - **Late pictures in the room,** fixed on 27 December 2026. Finding out what the player looks at took 15 ms at every fifth picture. Now `placeAt()` stops at arm's reach, and only one of its four looks is done for each picture. And the game stopped for up to 0.7 seconds, several times, when a player first turned round. Now whoever walks in draws all four sides of the shop first (`arrived` in `scene.js`). Drawing things that are out of view does not help: the driver only gets a surface ready once some of it is seen
 - To measure, let the graphics card finish after each picture (`gl.finish()` and one pixel read back), wait a second after changing the quality, and look at a photo: a picture that is not ready yet looks very fast
 
@@ -508,7 +510,7 @@ The details of 4 to 7 in the first list were Claude's own choice: the user said 
 
 **Pacing, from simulated players:** the ending comes after about 2.9 hours for a quick player, 4.9 for an average one and 8.0 for a new one, measured on the published version. Those hours rest on guessed move times. Nobody runs out of money. `reports/Pacing report.md` is older than most of the game.
 
-**Not looked into:** `node tools/wreck.mjs 1` lists 76 kinds of trouble, although it ends without an error: `lost: board`, `lost: psu`, and drive teams that never turn green (`redlight`, `slowteam` and others). `67a6559` gives the same list. Nobody knows yet whether a player can really get stuck there, or whether the tool does not know the newer rules, under which a part can really be lost.
+**Looked into on 27 December 2026:** `tools/wreck.mjs` listed 76 kinds of trouble. Nobody could get stuck in any of them: the tool did not know that the board of a mini PC leaves with its case, and that a drive team really loses its files when a second drive comes out. It knows both now. One fault was real: the cooler and the brick that went out with the case came back as nobody's, so they could be sold. Now the case keeps the parts themselves (`holds` in `rules.js`), as a twin power supply does with its halves. `tools/monkey.mjs` was behind the times as well: it could not make pictures for the guides, and it pressed the key of the notebook that is gone. Both tools find nothing now. They end without an error even when they do find something, so read what they print.
 
 **Never checked:**
 - Freezes that remain: 0.8 seconds the first time the room planner opens, and about 0.4 seconds on the first click or key press, when the sound starts
