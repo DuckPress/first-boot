@@ -1060,7 +1060,7 @@ document.addEventListener('input', (e) => {
   if (act === 'shopname' && ui.sign) { ui.sign.name = cleanSign(e.target.value); drawSignBox(); }
   if (act === 'name') { job().name = cleanName(e.target.value); render(); }
   if (act === 'pick') { const i = Number(e.target.dataset.id); ui.cl.picks = on ? [...ui.cl.picks, i] : ui.cl.picks.filter((x) => x !== i); render(); }
-  if (act === 'fits') { ui.fitsOnly = on; render(); }
+  if (act === 'fits') { ui.fitsOnly = on; render(); } if (act === 'special') { ui.special = on; render(); }
   if (act === 'sound') { prefs.sound = on; applySound(); }
   if (act === 'music') { prefs.music = on; applySound(); }
   if (act === 'volume' || act === 'tunes') { prefs[act] = Number(e.target.value); applySound(); }

@@ -1,4 +1,4 @@
-// Run with: npm test. To save time, run node test-view.js parts and node test-view.js sizes side by side: together they check everything.
+// Run with: npm test. To save time, run node test-view.js shapes, parts and sizes side by side: together they check everything.
 // Checks the 3D bench without a screen: everything the rules let a player click has a spot, and the mouse can reach it.
 import assert from 'node:assert';
 import * as THREE from 'three';
@@ -35,6 +35,8 @@ function reachable(t) {
   return false;
 }
 
+const only = process.argv[2]; // shapes, parts or sizes. Together they check everything
+if (!only || only === 'shapes') {
 { // The hand is one closed skin: every edge is shared by two faces, and every point follows its bones completely.
   const g = handGeometry(0.03); const index = g.index.array; const edges = new Map();
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const [a, b] = [index[i + k], index[i + ((k + 1) % 3)]]; assert(a >= 0 && b >= 0); const key = `${Math.min(a, b)} ${Math.max(a, b)}`; edges.set(key, (edges.get(key) || 0) + 1); }
@@ -90,7 +92,7 @@ function reachable(t) {
     const { top, bottom, front, depth, back = 0, midX, midY } = layout(PARTS[id]); if (PARTS[id].kit) assert(isCrafted(`kit ${id}`) && isCrafted(`lid ${id}`), `${id} has no case`); else { assert(isCrafted(`front ${id}`), `${id} has no front`); const g = new THREE.Group(); pieces(g, `front ${id}`, 0xffffff); const b = new THREE.Box3().setFromObject(id === 'satchel' ? g.children.reduce((all, m) => { const s = new THREE.Box3().setFromObject(m); if (s.min.x > front - 0.1) all.add(m.clone()); return all; }, new THREE.Group()) : g);
     assert(b.min.x > front - 0.02 && b.max.x < front + 0.3, `the front of ${id} goes from ${b.min.x} to ${b.max.x}`); assert(b.min.z > -1.25 - back && b.max.z < depth + 0.06, `the front of ${id} is too wide`); assert(b.max.y < top + 0.12 && b.min.y > bottom - 0.12, `the front of ${id} is too high`); }
     const hit = (slot) => { const m = model(slot, id); m.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(m); const at = slot === 'shelf' ? [0, box.getCenter(new THREE.Vector3()).y, 5] : [midX, midY, 5]; return new THREE.Raycaster(new THREE.Vector3(...at), new THREE.Vector3(0, 0, -1)).intersectObject(m, true)[0].point.z - (slot === 'shelf' ? box.max.z : depth); };
-    assert(hit('shelf') > -0.1, `${id} is open on the shelf`); assert(hit('case') < (PARTS[id].kit ? -0.5 : -1), `${id} is shut on the bench`);
+    assert(hit('shelf') > -0.1, `${id} is open on the shelf`); assert(hit('case') < (PARTS[id].kit || depth < 0 ? -0.5 : -1), `${id} is shut on the bench`);
   }
 }
 { // Every shape of a PC part comes out of its packing whole, also the pieces that are repeated or turned round.
@@ -159,7 +161,7 @@ function reachable(t) {
   const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js'); const shoot = (g, from, way) => new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...way)).intersectObject(g, true)[0];
   const seen = (g, from, way) => { const list = []; g.traverse((o) => { if (o.name === 'rotor') list.push(o); }); assert.equal(list.length, 1); const box = new THREE.Box3().setFromObject(list[0]); return shoot(g, from, way).distance < 2 - 0.2 && box.containsPoint(shoot(g, from, way).point.addScaledVector(new THREE.Vector3(...way), 0.001)); };
   const wall = PARTS.paperback;
-  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'psu' && !PARTS[x].brick)) { const up = model('psu', id); up.updateMatrixWorld(true); assert(seen(up, [0.27, 2, 0], [0, -1, 0]), `the fan of ${id} is hidden`); if (!PARTS[id].small) continue; const low = model('psu', id, undefined, layout(wall)); low.updateMatrixWorld(true); assert(seen(low, [0.27, -2, 0], [0, 1, 0]), `the fan of ${id} faces the wall of a slim case`); }
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'psu' && PARTS[x].noise && !PARTS[x].flat)) { const up = model('psu', id); up.updateMatrixWorld(true); assert(seen(up, [0.27, 2, 0], [0, -1, 0]), `the fan of ${id} is hidden`); if (!PARTS[id].small) continue; const low = model('psu', id, undefined, layout(wall)); low.updateMatrixWorld(true); assert(seen(low, [0.27, -2, 0], [0, 1, 0]), `the fan of ${id} faces the wall of a slim case`); }
   for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) { const g = model('case', id); g.updateMatrixWorld(true); const L = layout(PARTS[id]); const kinds = new Set();
     for (let y = L.bottom + 0.1; y < L.top - 0.1; y += 0.07) for (let z = -1 - L.back; z < L.depth - 0.1; z += 0.07) { const over = y - L.slots.psu.at[1] - L.slots.psu.size[1] / 2; if (!L.slim && over > -0.01 && over < 0.07) continue; /* the sheet over the power supply */ const { point } = shoot(g, [-2.2, y, z], [-1, 0, 0]); assert(point.x < -2.48, `something sticks out of the back wall of ${id}`); kinds.add(shoot(g, [-4, y, z], [1, 0, 0]).point.x.toFixed(3)); } assert(kinds.size > (PARTS[id].kit ? 1 : 3), `the back of ${id} is a blank sheet`); }
 }
@@ -168,6 +170,7 @@ function reachable(t) {
     const down = (x) => new THREE.Raycaster(new THREE.Vector3(x, top + 2, midZ), new THREE.Vector3(0, -1, 0)).intersectObject(g, true).find((h) => h.point.y < top + 0.2)?.point.y; const heights = Array.from({ length: 60 }, (_, i) => down(midX - 0.9 + i * 0.02)).filter(Boolean); assert(Math.max(...heights) - Math.min(...heights) > 0.005, `the vents of ${id} are level with its lid`); }
 }
 
+}
 const seen = new Set(); const kinds = new Set();
 // Draws the PC once for every new thing there is to do, and looks for each click spot.
 // A sandwich is looked at from both sides.
@@ -230,26 +233,28 @@ function rebuild(pc, items, about) {
 }
 const round = (pc, about) => pc.parts.case && rebuild(pc, strip(pc, about), about);
 
-const only = process.argv[2];
-if (only !== 'sizes') {
+if (!only || only === 'parts') {
 for (let i = 0; i < 30; i++) round(R.randomPc(1 + (i % 10), rng), `random PC ${i}`);
 for (const type of R.JOB_TYPES) for (let i = 0; i < 3; i++) round(R.makeJob({ ...state, xp: R.LEVELS.at(-1) }, type, rng).pc, type);
 for (let i = 0, n = 0; n < 1 && i < 200; i++) { const { pc } = R.makeJob({ ...state, xp: R.LEVELS.at(-1) }, 'loopfix', rng); if (pc.coolant.murky) { round(pc, 'murky loop'); n++; } }
 // Anything still untested gets a PC built round it.
 const base = { case: 'gust', board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: null, gpu: 'lynx70', psu: 'brick1000', cooler: 'tower', fan1: null, fan2: null, fan3: null, hub: 'hub', strip1: null, strip2: null, strip3: null };
 const PLUMBING = { cooler: 'limpet', rad1: 'weir240', rad2: 'weir360', pump: 'otter', tank: 'pickle', fits: 'grip13', tube: 'noodle13', card1: null, card2: null, hdd: null }; const isLoop = (p) => !!p.waterblock || ['rad', 'pump', 'tank', 'fits', 'tube'].includes(p.type);
+// Server parts are in nobody's PC, and some special ones only go with each other.
+const SERVER = { board: 'flagstone', cpu: 'forge16', ram1: 'keel64', ram2: null, cooler: 'glacier' }; const FLAT = { case: 'bakingtray', psu: 'pencil500', board: 'slatei', cpu: 'ember3s', ram1: 'swift16', ram2: null, gpu: null, cooler: 'coaster', fan1: null, hub: null, card1: null, card2: null, hdd: null, screen: null, sleeves: null };
+const WITH = { flagstone: SERVER, keel64: SERVER, bakingtray: FLAT, pencil500: FLAT };
 const SLOT_OF = { rad: 'rad1', card: 'card1', ram: 'ram1', fan: 'fan1', sleeve: 'sleeves', strip: 'strip1' };
 for (const [id, p] of Object.entries(PARTS)) {
   if (fitted.has(id)) continue;
   let pc = null; const mini = p.kit || p.brick || p.only || p.short; if (p.made && p.type !== 'keyboard') continue; // what never leaves its kit
   for (let i = 0; mini && !pc; i++) { assert(i < 60000, `nobody has ${id}`); const x = R.randomPc(10, rng); if (Object.values(x.parts).some((y) => y.id === id)) pc = x; }
-  for (let i = 0; i < 400 && !pc; i++) pc = R.withParts(i ? R.randomPc(1 + (i % 10), rng) : R.randomPc(9, rng), { ...(i % 2 ? {} : base), ...(p.water ? { cooler: 'tidepool' } : {}), ...(isLoop(p) ? { ...base, ...PLUMBING, ...(p.metal === 'aluminium' ? { cooler: 'barnacle', rad1: 'weir240a', rad2: null } : {}), ...(p.bore ? { fits: Object.keys(PARTS).find((x) => PARTS[x].type === 'fits' && PARTS[x].bore === p.bore), tube: Object.keys(PARTS).find((x) => PARTS[x].type === 'tube' && PARTS[x].bore === p.bore) } : {}) } : {}), ...(p.type === 'cpu' ? { board: { E1: 'slatepro', V2: 'basalt', K1: 'perch', F3: 'bastion' }[p.socket], ram1: p.socket === 'E1' ? 'swift16' : 'flux16', ram2: null } : {}), ...(p.socket === 'F3' ? { cpu: 'forge16', cooler: 'frostmax', psu: 'brick1000', fan1: 'gale', fan2: 'gale' } : {}), ...(p.type === 'board' && p.socket === 'K1' ? { cpu: 'kestrel5' } : {}), [SLOT_OF[p.type] || p.type]: id });
+  for (let i = 0; i < 400 && !pc; i++) pc = R.withParts(i ? R.randomPc(1 + (i % 10), rng) : R.randomPc(9, rng), { ...(i % 2 ? {} : base), ...(p.water ? { cooler: 'tidepool' } : {}), ...(WITH[id] ? { ...base, ...WITH[id] } : {}), ...(isLoop(p) ? { ...base, ...PLUMBING, ...(p.metal === 'aluminium' ? { cooler: 'barnacle', rad1: 'weir240a', rad2: null } : {}), ...(p.bore ? { fits: Object.keys(PARTS).find((x) => PARTS[x].type === 'fits' && PARTS[x].bore === p.bore), tube: Object.keys(PARTS).find((x) => PARTS[x].type === 'tube' && PARTS[x].bore === p.bore) } : {}) } : {}), ...(p.type === 'cpu' ? { board: { E1: 'slatepro', V2: 'basalt', K1: 'perch', F3: 'bastion' }[p.socket], ram1: p.socket === 'E1' ? 'swift16' : 'flux16', ram2: null } : {}), ...(p.socket === 'F3' ? { cpu: 'forge16', cooler: 'frostmax', psu: 'brick1000', fan1: 'gale', fan2: 'gale' } : {}), ...(p.type === 'board' && p.socket === 'K1' ? { cpu: 'kestrel5' } : {}), [SLOT_OF[p.type] || p.type]: id });
   assert(pc, `no PC can hold ${id}`);
   round(pc, id);
 }
 }
 // A water loop with everything on it stays inside the case, and its parts and tubes stay out of each other.
-if (only !== 'parts') {
+if (!only || only === 'sizes') {
   const { layoutOf } = await import('./src/layout.js'); const { stops, canJoin, joinsOf } = await import('./src/loop.js'); const { joinPath } = await import('./src/models.js'); const sticks = new Set(); let looked = 0; let tubes = 0;
   for (const box of Object.keys(PARTS).filter((id) => PARTS[id].type === 'case' && !PARTS[id].size && PARTS[id].maxRad)) for (const gpu of ['lynx80w', 'tiger95w', 'lynx70']) for (const [rad1, rad2] of [['weir240', 'weir240'], ['weir280', 'weir280'], ['weir360', 'weir360'], ['weir360', null], [null, 'weir240']]) {
     const pc = R.withParts(R.randomPc(1, seeded(5)), { case: box, board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: 'flux16', psu: 'brick1000', cooler: 'limpet', gpu, card1: null, card2: null, hdd: null, screen: null, hub: null, fan1: null, fan2: null, fan3: null, strip1: null, strip2: null, strip3: null, sleeves: null, rad1, rad2, pump: 'otter', tank: 'pickle', fits: 'collar14', tube: 'icicle14' });
@@ -262,7 +267,7 @@ if (only !== 'parts') {
   assert.deepEqual([...sticks], [], 'a loop does not fit'); assert(looked > 60 && tubes > 800, `${looked} loops, ${tubes} tubes`);
 }
 // Smaller cases: PCs of every kind are taken apart and rebuilt in each, and nothing sticks out through a wall or into the power supply.
-if (only !== 'parts') {
+if (!only || only === 'sizes') {
   const { layoutOf } = await import('./src/layout.js'); const { ROUTED, holesOf } = await import('./src/cables.js'); const sticks = {}; let looked = 0; let wires = 0; let crossed = 0;
   for (const box of Object.keys(PARTS).filter((id) => PARTS[id].type === 'case')) for (let i = 0, made = 0; i < 4000 && made < 14; i++) {
     const pc = R.randomPc(1 + (i % 10), rng); const small = PARTS[box].small || i % 2; const next = pc.parts.case.id === box ? pc : R.withParts(pc, { case: box, ...(small && PARTS[box].size === 'ITX' ? { psu: ['brick450s', 'hush650s', 'brick850s'][i % 3] } : {}), ...(PARTS[box].size === 'ITX' ? { board: PARTS[pc.parts.cpu.id].socket === 'E1' ? 'slatei' : ['flinti', 'veili'][i % 2], fan1: i % 3 ? 'whiff' : null, fan2: null, fan3: i % 3 || !PARTS[box].places.includes('fan3') ? null : 'whiff', strip1: 'glowline', strip2: 'glowline', strip3: 'glowline', hub: 'hub' } : {}) });
@@ -283,13 +288,13 @@ if (only !== 'parts') {
   assert.deepEqual(sticks, {}, 'parts stick out'); assert(looked > 1500, `only ${looked} parts looked at`);
 }
 // What lies in front of the PC can be put down and taken away, with a case of any size behind it or none at all.
-if (only !== 'sizes') for (const pc of [R.emptyPc(), R.withParts(R.randomPc(1, rng), { case: 'crate' }), ...Array.from({ length: 200 }, (_, i) => R.randomPc(1 + (i % 10), rng)).filter((x) => PARTS[x.parts.case.id].size === 'ITX').slice(0, 2)].filter(Boolean)) {
+if (!only || only === 'parts') for (const pc of [R.emptyPc(), R.withParts(R.randomPc(1, rng), { case: 'crate' }), ...Array.from({ length: 200 }, (_, i) => R.randomPc(1 + (i % 10), rng)).filter((x) => PARTS[x.parts.case.id].size === 'ITX').slice(0, 2)].filter(Boolean)) {
   pc.panel = { on: false, screws: [false, false] };
   for (const id of Object.keys(PARTS).filter((x) => R.DESK_SLOTS.includes(PARTS[x].type))) { const item = { id, broken: false, used: false, ...(PARTS[id].made ? { kb: { ...PARTS[id].kb, size: 'split' } } : {}) }; state.items.push(item); const t = check(pc, 'install', item, id).find((x) => x.slot === PARTS[id].type); assert(t, id); R.act(state, pc, t, item); fitted.add(id); const out = R.act(state, pc, check(pc, 'remove', null, id).find((x) => x.slot === PARTS[id].type)); assert.deepEqual(out, item, 'something was lost on the way'); }
 }
-if (only !== 'sizes') {
+if (!only || only === 'parts') {
 const missed = Object.keys(PARTS).filter((id) => !fitted.has(id) && !(PARTS[id].made && PARTS[id].type !== 'keyboard'));
 assert.deepEqual(missed, [], 'parts never fitted in the 3D view');
 assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'end', 'fill', 'join', 'part', 'paste', 'pick', 'plug', 'pull', 'route', 'screw', 'slot', 'tie', 'untie', 'wire'].sort());
 }
-console.log(`${seen.size} click spots checked in the 3D view, over ${fitted.size} parts. All can be reached`);
+if (only === 'shapes') console.log('every shape is whole, and faces the right way'); else console.log(`${seen.size} click spots checked in the 3D view, over ${fitted.size} parts. All can be reached`);

@@ -195,6 +195,10 @@ export function whyNotFit(pc, id, slot) {
   if (isFixed(pc, slot) ? kit[slot] !== id : p.made && ['board', 'cpu'].includes(slot)) return kit ? `${box.name} has its own ${SLOTS[slot].name}.` : `${p.name} belongs in its kit.`;
   if (slot === 'cooler' && (kit?.cooler ? kit.cooler !== id : p.only)) return kit?.cooler ? `${p.name} does not fit over the chip of ${box.name}.` : `${p.name} only fits the ${p.only}.`;
   if (slot === 'board' && rank(p) > rank(box)) return `${p.name} is an ${sizeOf(p)} board. ${box.name} only has room for ${sizeOf(box)}.`;
+  if (slot === 'psu' && box.shape === 'tray' && !p.flat) return `${p.name} is too thick for ${box.name}. It takes the thinnest kind only.`;
+  if (slot === 'psu' && p.flat && box.shape !== 'tray') return `${p.name} is made for flat server cases.`;
+  if (p.type === 'ram' && p.tall > box.maxRam) return `${p.name} is ${p.tall - box.maxRam} mm too tall for ${box.name}.`;
+  if (slot === 'gpu' && !box.maxGpu) return `${box.name} has no room for a graphics card.`;
   if (slot === 'psu' && box.small && !p.small) return `${box.name} only takes small power supplies.`;
   const chip = slot === 'cpu' ? p : part(pc, 'cpu'); const lid = slot === 'cooler' ? p : part(pc, 'cooler');
   if ((slot === 'cpu' || slot === 'cooler') && chip?.socket === 'F3' && lid && !lid.wide) return `${lid.name} is too small to cover ${chip.name}.`;
@@ -518,7 +522,7 @@ export function act(state, pc, target, held) {
   else if (kind === 'slot') {
     state.items.splice(state.items.indexOf(held), 1);
     pc.parts[slot] = { ...held, screws: Array(screwCount(held.id, slot)).fill(false) };
-    if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; openKit(pc, held.used, Object.keys(kitOf(pc)).filter((s) => !Array.isArray(held.holds) || held.holds.includes(s))); if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
+    if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; openKit(pc, held.used, Object.keys(kitOf(pc)).filter((s) => !Array.isArray(held.holds) || held.holds.includes(s))); if (pc.parts.cooler && !pc.parts.cpu) { state.items.push(loose(pc.parts.cooler)); delete pc.parts.cooler; } /* it goes on last, over a chip that is yet to come */ if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
     if (PARTS[held.id].rad) pc.parts[slot].at = RAD_AT[slot] || ['top', 'front'][i];
     if (isWet(held.id, slot)) { dryLoop(pc); openRing(pc, slot, false); }
     if (pc.tidy) untie(pc);

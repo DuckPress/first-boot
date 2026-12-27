@@ -9,6 +9,9 @@ FORMS = {
   'travel': dict(long=107, lip=7, high=[10, 14, 18, 21, 23, 24.5, 25.5, 26.3, 26.5, 23, 19, 12], left=[16, 27, 29, 29.4, 29.4, 29.4, 29.4, 29.2, 28.4, 25, 20, 12], boxy=0.34),
   'ball': dict(long=132, lip=11, high=[15, 26, 38, 42, 46, 48, 48, 45, 40, 31, 24, 14], left=[22, 30, 34.5, 42, 49, 50, 42, 28, 21, 18, 15, 8], right=[6, 26, 37, 44, 48, 50, 50, 47, 41, 31, 23, 12]),
   'upright': None,
+  'sprite': dict(long=98, lip=8, high=[10, 16, 24, 27, 29, 30, 29, 26, 20, 14, 10, 6], left=[7, 21, 23, 23, 22, 21.5, 22, 23, 22, 18, 14, 8], holes=True),
+  'calm': dict(long=125, lip=13, high=[17, 23, 33, 36, 39, 40, 40, 37, 33, 25, 19, 9], left=[10, 28, 31, 31, 30, 29, 30, 31.5, 31, 26, 20, 10], side=True),
+  'own': None,
 }
 def curve(l):
     def f(t):
@@ -28,7 +31,7 @@ def ridge(u):
 tall_, wide_ = curve([0.62, 0.79, 0.86, 0.91, 0.96, 0.99, 1, 0.97, 0.88, 0.7, 0.55, 0.36]), curve([0.42, 0.7, 0.84, 0.92, 0.97, 1, 1, 0.98, 0.92, 0.78, 0.64, 0.4])
 def upright(t, u): p = ridge(u); return Vector((p.x * wide_(t) * (0.25 + 0.75 * tail(t)) * K, (2 + p.y * tall_(t) * (0.12 + 0.88 * tail(t))) * K, (t - 0.5) * 115 * K))
 for id, p in PARTS.items():
-    if p['type'] != 'mouse': continue
+    if p['type'] != 'mouse' or p['form'] == 'own': continue
     form = FORMS[p['form']]; f_ = p['form']; C = thing(f'mouse {id}'); at = shell(**form) if form else upright; long = (form['long'] if form else 115) * K; c = p['color']; rough = 0.3 if f_ == 'travel' else 0.5; main = col(c, rough, 0); dark = P(0x15181b); grip = R(sum(round(((c >> s) & 255) * 0.72) << s for s in (16, 8, 0))); inky = R(0x07090a)
     def out(t, u, e=0.004): n = (at(min(1, t + e), u) - at(max(0, t - e), u)).cross(at(t, min(1, u + e)) - at(t, max(0, u - e))); return n.normalized() if n.length > 1e-9 else Vector((0, 1, 0))
     on = lambda t, u, lift: at(t, u) + out(t, u) * lift * K
@@ -66,7 +69,7 @@ for id, p in PARTS.items():
             for j in range(-5, 6):
                 t = 0.52 + i * 0.037; u = 0.5 + (j + (i % 2) / 2) * 0.052
                 if 0.25 <= u <= 0.75: o = plate(C, circ(2.0 * K, n=6), [], 0.5 * K, inky, edge=0); o.matrix_world = Matrix.Translation(on(t, u, 0.02)) @ out(t, u).to_track_quat('Z', 'Y').to_matrix().to_4x4()
-    logo = {'dormouse': 'zz', 'wren': 'wren', 'hornet': None, 'petalm': None, 'badger': None, 'tortoise': None, 'gnat': None}[id]; t = 0.74; Q = Matrix.Translation(on(t, 0.5, 0.45)) @ out(t, 0.5).to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    logo = {'dormouse': 'zz', 'wren': 'wren', 'hornet': None, 'petalm': None, 'badger': None, 'tortoise': None, 'gnat': None, 'placebo': 'hm.'}.get(id); t = 0.74; Q = Matrix.Translation(on(t, 0.5, 0.45)) @ out(t, 0.5).to_track_quat('Z', 'Y').to_matrix().to_4x4()
     if id == 'hornet': [grid(C, [[on(t0 + dt, u, 0.4) for u in [0.24 + 0.52 * j / 14 for j in range(15)]] for dt in (0, 0.02, 0.045)], dark, flip=True) for t0 in (0.6, 0.7, 0.8)]  # a striped tail
     if id == 'petalm': [setattr(plate(C, [(math.cos(a) * 0.055 + math.cos(b) * 0.04, math.sin(a) * 0.055 + math.sin(b) * 0.04) for b in [TAU * j / 10 for j in range(10)]], [], 0.008, P(0xfbdce7), edge=0.002), 'matrix_world', Q) for a in [TAU * k / 5 for k in range(5)]]
     if id == 'badger': [grid(C, [[on(0.55 + 0.4 * i / 16, u, 0.5) for u in (a, a + 0.02, a + 0.04, a + 0.06)] for i in range(17)], P(0xe9ecee), flip=True) for a in (0.44, 0.56)]
@@ -80,7 +83,7 @@ for id, p in PARTS.items():
 LOW = 0.3; MID = LOW + 0.56; UP = LOW + 1.31
 C = thing('headset stand'); turned(C, [(0.42, 0), (0.425, 0.012), (0.42, 0.035), (0.39, 0.052), (0.06, 0.056), (0.045, 0.09), (0.035, 0.14)], 0, 0.0, 0, P(0x23272b), 'y', 36); turned(C, [(0.035, 0), (0.035, UP + 0.47)], 0, 0.1, 0, SH(0x8b979f), 'y', 14); wire(C, [(-0.17, UP + 0.585, 0), (-0.1, UP + 0.6, 0), (0, UP + 0.606, 0), (0.1, UP + 0.6, 0), (0.17, UP + 0.585, 0)], 0.055, R(0x23272b), sides=10, steps=2)
 for id, p in PARTS.items():
-    if p['type'] != 'headset': continue
+    if p['type'] != 'headset' or p.get('bone'): continue
     C = thing(f'headset {id}'); c = p['color']; wooden_ = id == 'veranda'; main = grain('cup wood', c, 0.4) if wooden_ else col(c, 0.4, 0.2); band_ = col(0x2a2320 if wooden_ else c, 0.4, 0.2); steel = SH(0x8b979f); soft = R(0x23272b); lea = R({'conch': 0xb9a98a, 'veranda': 0x3a2a20}.get(id, 0x1b1f23))
     def arch(ro, ri, d, a0, mt, puff=0.0, n=30):  # a strip bent over the head
         rows = []
@@ -132,3 +135,28 @@ for kind in ('plastic', 'acrylic', 'wood', 'aluminium'):
     if kind == 'wood': frame_of(C, B0, B0, 0.07, 0.03, 0.158, mt, 0.034, 3); plate(C, rr(B0 - 0.03, B0 - 0.03, 0.05), [], 0.03, mt, y=0.04, edge=0.01, axis='y')
     if kind == 'aluminium': frame_of(C, B0, B0, 0.035, 0.062, 0.16, mt, 0.022, 0); plate(C, rr(B0 - 0.012, B0 - 0.012, 0.03), [], 0.012, SH(0xc99a2e), y=0.055, edge=0.002, axis='y'); plate(C, rr(B0, B0, 0.035), [], 0.028, mt, y=0.036, edge=0.01, axis='y')
     plate(C, rr(0.86, 0.86, 0.02, 0, 0, 1), [], 0.02, R(0x0d1012), y=0.155 - (0.0), edge=0, axis='y'); [cyl(C, 0.035, 0.02, x, 0.018, z, R(0x15181b), 'y', 10, 0.004) for x in (-0.38, 0.38) for z in (-0.38, 0.38)]
+# ---- Special things for the hand and the head ----
+def soft_slab(C, w, h, d, r, mt, y=0, z=0): return plate(C, rr(w, d, r, 0, z, 6), [], h, mt, y=y + h / 2, edge=min(0.06, h * 0.35), axis='y', seg=3)
+C = thing('mouse billiard'); c = P(0x23272b); soft_slab(C, 1.24, 0.24, 1.32, 0.3, c, 0.01)  # one big ball between four buttons
+for sx in (-1, 1): [plate(C, [(sx * a, b) for a, b in ((0.1, s * 0.6), (0.44, s * 0.58), (0.56, s * 0.42), (0.56, s * 0.1), (0.42, s * 0.1), (0.36, s * 0.3), (0.1, s * 0.42))][::sx * s], [], 0.05, P(0x3a4046), y=0.262, edge=0.014, axis='y', seg=2) for s in (-1, 1)]
+turned(C, [(0.4, 0), (0.4, 0.03), (0.36, 0.055), (0.32, 0.03), (0.32, -0.01)], 0, 0.255, 0, SH(0x8b979f), 'y', 44); times(box(C, 0.05, 0.012, 0.012, 0.36, 0.305, 0, R(0x3a4046), 0.002, rot=(0, 0, 0)), 1, 0)
+turned(C, [(0.275 * math.sin(PI * i / 18) + (0.0005 if i in (0, 18) else 0), -0.275 * math.cos(PI * i / 18)) for i in range(19)], 0, 0.27, 0, col(0xb3261e, 0.08, 0.1), sides=32); plate(C, circ(0.09, n=24), [], 0.01, col(0xf4f1e8, 0.12), y=0.541, edge=0.004, axis='y'); words(C, '8', 0.12, 0, 0.547, 0, R(0x15181b), '+y', 0.001)
+wire(C, [(0, 0.1, -0.66), (0, 0.06, -0.8), (0.2, 0.03, -0.95), (0.6, 0.025, -1.0)], 0.02, P(0x15181b), sides=8, steps=6)
+C = thing('mouse rollingpin'); soft_slab(C, 1.6, 0.13, 0.62, 0.1, P(0x3a4249), 0.0); planks(C, 1.56, 0.06, 0.16, 0, 0.13, 0.25, grain('pin wood', 0xb98652, 0.55), 'x', 0.02)  # a bar to roll, and a rest for the wrists
+turned(C, [(0.075, -0.62), (0.085, -0.6), (0.085, 0.6), (0.075, 0.62)], 0, 0.15, -0.14, R(0x23272b), 'x', 24); times(ringy(C, 0.086, 0.004, -0.56, 0.15, -0.14, R(0x4a555c), 'x', 24, 4), 29, 0.04); [turned(C, [(0.05, 0), (0.06, 0.04), (0.05, 0.12), (0.02, 0.15)], s * 0.62, 0.15, -0.14, grain('pin wood', 0xb98652, 0.55), 'x' if s > 0 else '-x', 16) for s in (-1, 1)]
+[box(C, 0.17, 0.03, 0.11, -0.42 + i * 0.21, 0.145, 0.06, P(0x59636b if i != 2 else 0xe2683c), 0.012, 2) for i in range(5)]; wire(C, [(0.5, 0.07, -0.3), (0.5, 0.05, -0.45), (0.7, 0.03, -0.6)], 0.02, P(0x15181b), sides=8, steps=5)
+C = things['mouse mayfly']; wing = clear(0xdff0f6, 0.35)
+for s in (-1, 1):
+    plate(C, [(s * a, b) for a, b in ((0.0, 0.1), (0.1, -0.02), (0.17, 0.12), (0.18, 0.3), (0.1, 0.42), (0.02, 0.34))][::s], [], 0.004, wing, y=0.262, edge=0.001, axis='y'); [wire(C, [(s * 0.02, 0.266, 0.12), (s * (0.07 + k * 0.03), 0.266, 0.2 + k * 0.04), (s * (0.1 + k * 0.03), 0.264, 0.3 + k * 0.03)], 0.0035, R(0x7a9a6a), sides=4, steps=2) for k in range(3)]
+C = thing('headset cheekbone'); k = R(0x23272b); o_ = P(0xe2683c)  # no cups: two small pads that sit in front of the ears
+wire(C, [(-0.5, MID + 0.2, 0.2), (-0.56, MID + 0.5, 0.1), (-0.6, UP + 0.25, 0.0), (-0.42, UP + 0.56, 0), (0, UP + 0.66, 0), (0.42, UP + 0.56, 0), (0.6, UP + 0.25, 0.0), (0.56, MID + 0.5, 0.1), (0.5, MID + 0.2, 0.2)], 0.032, k, sides=9, steps=6)
+for s in (-1, 1): box(C, 0.1, 0.3, 0.2, s * 0.48, MID + 0.08, 0.24, k, 0.045, 3); box(C, 0.02, 0.2, 0.12, s * 0.425, MID + 0.08, 0.24, SH(0x8b979f), 0.008, 2); wire(C, [(s * 0.56, MID + 0.44, 0.1), (s * 0.6, MID + 0.5, -0.06), (s * 0.58, MID + 0.36, -0.2), (s * 0.52, MID + 0.18, -0.22)], 0.04, k, sides=8, steps=4); quad(C, 0.1, 0.04, s * 0.531, MID + 0.08, 0.24, R(0xe2683c), '+x' if s > 0 else '-x')
+wire(C, [(0.48, MID - 0.05, 0.3), (0.44, MID - 0.2, 0.5), (0.26, MID - 0.27, 0.68)], 0.018, k, sides=7, steps=5); turned(C, [(0.02, -0.07), (0.045, -0.05), (0.045, 0.05), (0.02, 0.07)], 0.23, MID - 0.27, 0.7, R(0x0d1012), 'x', 14)
+C = thing('keyboard knob'); turned(C, [(0.085, 0), (0.085, 0.02), (0.072, 0.024), (0.072, 0.1), (0.064, 0.112), (0.01, 0.112)], 0, 0, 0, CD, 'y', 28); times(box(C, 0.006, 0.07, 0.01, 0.073, 0.06, 0, CD, 0.002), 1, 0); [box(C, 0.008, 0.07, 0.012, math.cos(a) * 0.073, 0.062, math.sin(a) * 0.073, CD, 0.002, rot=(0, -a, 0)) for a in [TAU * i / 20 for i in range(20)]]; box(C, 0.008, 0.004, 0.04, 0, 0.113, -0.035, PAPER, 0.001)
+C = thing('cap acorn'); plate(C, rr(0.186, 0.186, 0.02), [], 0.03, clear(0xf3dcae, 0.5), y=0.015, edge=0.006, axis='y'); turned(C, [(0.012, 0.0), (0.05, 0.012), (0.062, 0.04), (0.056, 0.066)], 0, 0.028, 0, P(0xb9803f), 'y', 20); turned(C, [(0.056, 0.0), (0.072, 0.004), (0.07, 0.026), (0.045, 0.044), (0.012, 0.05)], 0, 0.09, 0, R(0x6b4a33), 'y', 20); [ringy(C, r, 0.004, 0, y, 0, R(0x5a3a26), 'y', 20, 4) for r, y in ((0.071, 0.1), (0.066, 0.115), (0.05, 0.13))]; cyl(C, 0.008, 0.03, 0, 0.152, 0, R(0x5a3a26), 'y', 8)
+C = thing('lido fan'); cream = P(0xf2ead6); red = P(0xb8433a)  # a case fan with a life of its own
+turned(C, [(0.42, 0), (0.42, 0.03), (0.36, 0.07), (0.1, 0.1), (0.05, 0.16)], 0, 0, 0, cream, 'y', 36); cyl(C, 0.045, 0.3, 0, 0.24, 0, SH(0xc9d1d6), 'y', 14); [ringy(C, 0.6, 0.035, 0, 0.86, z, cream if z else red, 'z', 48, 8) for z in (-0.06, 0.06, 0.18)]
+for a in [TAU * i / 12 for i in range(12)]: box(C, 0.03, 0.03, 0.24, math.cos(a) * 0.6, 0.86 + math.sin(a) * 0.6, 0.06, red if int(a * 2) % 2 else cream, 0.006)
+for r in (0.18, 0.32, 0.46): ringy(C, r, 0.008, 0, 0.86, 0.2, SH(0xc9d1d6), 'z', 40, 5)
+for a in [PI * i / 4 for i in range(4)]: wire(C, [(math.cos(a) * t, 0.86 + math.sin(a) * t, 0.2) for t in (-0.6, -0.2, 0.2, 0.6)], 0.008, SH(0xc9d1d6), sides=5, steps=1)
+cyl(C, 0.03, 0.06, 0.24, 0.1, 0.2, red, 'y', 12)

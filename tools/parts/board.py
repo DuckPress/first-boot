@@ -113,12 +113,16 @@ def metal(art, size):
         for i in range(9): x = 4 + i * 8; wire(C, [(mm(x + 2.4 * math.sin(j * 0.9 + i * 0.5)), -mm(54 + j * 14), mm(26)) for j in range(7)], mm(1.3), f, sides=6, steps=2)
         for i in range(6 if big else 5): y = 194 + i * 7.4; wire(C, [(mm(22 + j * 24.5), -mm(y + 1.8 * math.sin(j * 0.8 + i * 0.6)), mm(9)) for j in range(9)], mm(0.9), f, sides=5, steps=2)
         words(C, 'veil', 0.2, mm(118), -mm(18), mm(26.1), R(0x8b979f))
+    if art == 'flagstone':  # plain fins where it matters, and paving over the rest
+        sink(C, 48, 16, 76, 144, 30, SH(0xaeb8bf), 16); sink(C, 80, 3, 156, 32, 30, SH(0xaeb8bf), 12); q = random.Random(4); stone = [D(k) for k in (0x6b7278, 0x7a828a, 0x59636b)]
+        for i, (x0, y0, x1, y1) in enumerate(((180, 168, 203, 190), (205, 168, 226, 182), (205, 184, 226, 205), (180, 192, 203, 212), (180, 214, 212, 232), (214, 207, 226, 232))): plate(C, [(mm(a + q.uniform(-1, 1)), -mm(b + q.uniform(-1, 1))) for a, b in ((x0 + 2, y1), (x1 - 3, y1), (x1, y1 - 3), (x1, y0 + 2), (x1 - 2, y0), (x0 + 3, y0), (x0, y0 + 3), (x0, y1 - 2))], [], mm(7 + i % 3), stone[i % 3], z=mm(3.5 + (i % 3) / 2), edge=0.02, seg=2)
+        bk(C, 30, 196, 52, 218, 4, P(0x15181b), edge=0.006); bk(C, 33, 199, 49, 215, 9, D(0x2f6fb0), edge=0.01); [bk(C, 33 + i * 4, 199, 35 + i * 4, 215, 12, D(0x2f6fb0), edge=0.002) for i in range(4)]; words(C, 'FLAGSTONE', 0.1, mm(110), -mm(214), mm(0.4), R(0xd9dfe3))
     if art == 'anvil':
         k = D(0x24201d); sink(C, 46, 14, 78, 146, 36, k, 14); sink(C, 80, 1, 158, 35, 36, k, 10); bk(C, 182, 176, 226, 236, 10, k, edge=0.04, seg=2); around(C, 24, 147, 152, 173, 9, k, tall)
         for y in (10, 22): wire(C, [(mm(80), -mm(y), mm(34)), (mm(92), -mm(y), mm(37)), (mm(120), -mm(y), mm(37)), (mm(148), -mm(y), mm(37)), (mm(157), -mm(y), mm(34))], mm(3.1), COPPER, sides=10, steps=3)
         emblem(C, ANVIL, 204, 224, 8, 10, SH(0xb87a48)); bk(C, 206, 2, 230, 11, 8, P(0x050607), edge=0.006); words(C, 'HOT', 0.075, mm(218), -mm(6.5), mm(8.2), R(0xe2683c))
         for i, c in enumerate((0xb3261e, 0x9aa4ab, 0x9aa4ab, 0xc99a2e)): plate(C, rr(mm(8.4), mm(8.4), 0.01, mm(226), -mm(112 + i * 11)), [], mm(5), P(0x15181b), z=mm(2.5), edge=0.006); can(C, 226, 112 + i * 11, 3, 7, P(c), 14)
-for art, size in (('moss', 'mATX'), ('slate', 'mATX'), ('slatepro', 'ATX'), ('flint', 'ATX'), ('flint', 'mATX'), ('basalt', 'ATX'), ('basalt', 'mATX'), ('basaltpro', 'ATX'), ('veil', 'ATX'), ('anvil', 'ATX')): metal(art, size)
+for art, size in (('moss', 'mATX'), ('slate', 'mATX'), ('slatepro', 'ATX'), ('flint', 'ATX'), ('flint', 'mATX'), ('basalt', 'ATX'), ('basalt', 'mATX'), ('basaltpro', 'ATX'), ('veil', 'ATX'), ('anvil', 'ATX'), ('flagstone', 'ATX')): metal(art, size)
 for art in ('slate', 'flint', 'veil'):  # 170 mm each way, with everything pushed together
     C = thing(f'metal {art} ITX'); k = {'slate': D(0x4a5157), 'flint': D(0x5b636a), 'veil': PALE(0xe6e8e7)}[art]
     if art == 'slate': strata(C, -3, 2, 27, 46, 24, k, 5); strata(C, 27, 13, 44, 46, 24, k, 5, 9); strata(C, 74, 3, 126, 34, 22, k, 5, 4)

@@ -449,7 +449,7 @@ for (const late of [false, true]) {
   for (const m of Object.keys(KB.MODS)) assert.notDeepEqual(KB.voice({ ...base, mods: [m] }), v, `${m} does nothing`);
   assert.deepEqual(Object.fromEntries(['full', 'tkl', 'k75', 'k65', 'k60'].map((s) => [s, KB.keysOf(s).keys.length])), { full: 104, tkl: 87, k75: 84, k65: 68, k60: 61 });
   { const { keys } = KB.keysOf('full'); const right = keys.filter((x) => x.x > 18.5); const fill = right.reduce((n, x) => n + x.w * x.h, 0); assert.equal(fill, 20, 'there is a hole in the number pad'); assert.deepEqual(right.filter((x) => x.h === 2).map((x) => x.code), ['NumpadAdd', 'NumpadEnter']); }
-  for (const s of Object.keys(KB.SIZES)) { const { keys } = KB.keysOf(s); const codes = keys.map((k) => k.code).filter((c) => c !== 'Space'); assert.equal(new Set(codes).size, codes.length, `${s} has a key twice`); for (const l of 'QWERTYUIOPASDFGHJKLZXCVBNM') assert(codes.includes(`Key${l}`), `${s} has no ${l}`); }
+  for (const s of Object.keys(KB.SIZES)) { const { keys } = KB.keysOf(s); const codes = keys.map((k) => k.code).filter((c) => c !== 'Space'); assert.equal(new Set(codes).size, codes.length, `${s} has a key twice`); if (!KB.SIZES[s].few) for (const l of 'QWERTYUIOPASDFGHJKLZXCVBNM') assert(codes.includes(`Key${l}`), `${s} has no ${l}`); }
   const state = stateAt(TOP, { cash: 1000 }); state.fit.owned.push('keymat'); const job = R.makeJob(state, 'keys', rng); state.inbox.push(job); R.accept(state, job.id); const { cash } = state;
   assert(R.checklist(job).every((c) => !c.ok)); assert.equal(R.buildKeyboard(state, KB.plainBoard()), ''); assert.equal(state.cash, cash - KB.costOf(KB.plainBoard())); assert(R.sellPrice(state, state.items[0]) < KB.costOf(KB.plainBoard()), 'building and selling makes money');
   robot(state, job); assert.equal(R.finish(state, job).stars, 5); assert.equal(state.tally.keys, 1); state.cash = -480; assert.notEqual(R.buildKeyboard(state, KB.plainBoard()), '');
@@ -491,7 +491,7 @@ for (const late of [false, true]) {
 
 // Tuning: faster is hotter, too far crashes the benchmark, and a PC that will not start forgets it, so nobody can get stuck.
 {
-  const s = stateAt(TOP); const job = R.makeJob(s, 'tune', rng); const { pc } = job; s.inbox.push(job); R.accept(s, job.id); robot(s, job); const limit = R.limitOf(pc); assert.equal(pc.tune, limit - 2);
+  const s = stateAt(TOP); let job; do job = R.makeJob(s, 'tune', rng); while (job.type !== 'tune'); const { pc } = job; s.inbox.push(job); R.accept(s, job.id); robot(s, job); const limit = R.limitOf(pc); assert.equal(pc.tune, limit - 2);
   const [score, heat, eats] = [R.benchmark(pc), R.temperature(pc), R.load(pc)]; assert(R.setTune(pc, limit)); assert.equal(pc.score, 0, 'an old score counts for a new speed'); assert(R.benchmark(pc) > score && R.temperature(pc) >= heat && R.load(pc) > eats); assert(R.measure(pc)); assert(pc.score > score);
   R.setTune(pc, limit + 1); assert.equal(R.measure(pc), false); assert.deepEqual([pc.on, pc.verified, pc.score], [false, false, 0]); assert(R.pressPower(pc).ok, 'a crash broke the PC');
   R.setTune(pc, 99); assert(pc.tune <= R.TUNE_MOST); R.setTune(pc, -5); assert.equal(pc.tune, 0);
@@ -756,8 +756,8 @@ for (const theme of Object.keys(THEMES)) {
   for (const box of Object.keys(PARTS).filter((id) => PARTS[id].kit)) {
     const { kit } = PARTS[box]; const pc = R.emptyPc(); const put = (id, slot) => { const item = { id, broken: false, used: false }; s.items.push(item); assert.equal(R.whyNotFit(pc, id, slot), '', `${id} in ${box}`); R.act(s, pc, R.targets(pc, 'install', item).find((t) => t.kind === 'slot' && t.slot === slot), item); for (let t; (t = R.targets(pc, 'install').find((x) => x.kind === 'screw'));) R.act(s, pc, t); };
     const out = (slot) => { for (let t; (t = R.targets(pc, 'remove').find((x) => x.slot === slot));) { const item = R.act(s, pc, t); if (item) return item; } assert.fail(`${slot} of ${box} is stuck`); };
-    put(box, 'case'); assert.deepEqual(R.partIds(pc), { case: box, ...kit }); const { socket, ram } = PARTS[kit.board];
-    if (!kit.cpu) { put({ E1: 'ember5g', K1: 'kestrel5g' }[socket], 'cpu'); R.act(s, pc, R.targets(pc, 'install', 'paste')[0], 'paste'); put('puck', 'cooler'); }
+    put(box, 'case'); const inside = { case: box, ...kit }; if (!kit.cpu) delete inside.cooler; assert.deepEqual(R.partIds(pc), inside); assert.equal(s.items.some((i) => i.id === kit.cooler), !!kit.cooler && !kit.cpu); const { socket, ram } = PARTS[kit.board];
+    if (!kit.cpu) { put({ E1: 'ember5g', K1: 'kestrel5g' }[socket], 'cpu'); R.act(s, pc, R.targets(pc, 'install', 'paste')[0], 'paste'); const loose = s.items.findIndex((i) => i.id === kit.cooler); if (loose >= 0) s.items.splice(loose, 1); put(kit.cooler || 'puck', 'cooler'); }
     put(ram.startsWith('DDR4') ? 'swift16s' : 'flux16s', 'ram1'); put('dash500', 'ssd'); for (let t; (t = R.targets(pc, 'cable')[0]);) R.act(s, pc, t);
     assert(R.boot(pc).ok, `${box} does not start: ${R.boot(pc).text}`); assert.equal(R.neatness(pc), 1); R.plugAll(pc); assert(R.pressPower(pc).ok && R.usable(pc), `${box} cannot be used`);
     for (const id of ['pika40', 'whiff', 'glowline', 'hub', 'sleeveb', 'slatei', 'brick450s', 'swift16', 'tower']) assert(R.whyNowhere(pc, id) && !R.suits(pc, id), `${id} goes in ${box}`);

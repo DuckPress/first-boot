@@ -183,7 +183,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // design has its own `metal`. Where things go is decided here, in millimetres.
 const PLASTICS = { // how each design dresses itself
   moss: { slot: 0x2b62c4, slot2: 0x1c1f22, choke: 0xc8a033, clip: 0xe9e4d8, plug: 0xe9e4d8 }, slate: { slot: 0x15191d, choke: 0x6b7278 }, slatepro: { slot: 0x3a3a37, choke: 0x6b7278, steel: true },
-  flint: { slot: 0x15191d, choke: 0x6b7278 }, basalt: { slot: 0xe9ecee, choke: 0xb8bfc4 }, basaltpro: { slot: 0x15191d, choke: 0x3a4046, steel: true }, veil: { slot: 0xe9ecee, choke: 0xb8bfc4 }, anvil: { slot: 0x15191d, choke: 0x8a5a30, steel: true },
+  flint: { slot: 0x15191d, choke: 0x6b7278 }, basalt: { slot: 0xe9ecee, choke: 0xb8bfc4 }, basaltpro: { slot: 0x15191d, choke: 0x3a4046, steel: true }, veil: { slot: 0xe9ecee, choke: 0xb8bfc4 }, anvil: { slot: 0x15191d, choke: 0x8a5a30, steel: true }, flagstone: { slot: 0x2f6fb0, slot2: 0x15191d, choke: 0x6b7278, steel: true },
 };
 function drawKitBoard(g, p) {
   const L = layout(p); const [x, y] = L.slots.board.at; const b = made(g, `kit board ${p.mini}`, p.color, -L.slots.board.size[0] / 2, L.slots.board.size[1] / 2, 0.03);
@@ -238,7 +238,10 @@ const COOLERS = {
     const color = p.leds ? 0x3a4249 : p.level > 4 ? 0x3f7fc4 : 0x4a5157; const z = Math.min((h + 0.5) / 2, h - 0.64); for (const x of [-0.36, 0.42]) sideFan(g, x, z, 0.62, { color });
     if (p.leds) for (const x of [-0.75, 0.03]) lamp(g, bar(0.03, 1.1, 0.014), x, 0, h - 0.02);
   },
-  mini(g, h, p) { if (p.noise) fan(g, 0.205, 0.16, 0, h * 0.55, { square: false, hoop: false, color: p.only === 'Pip' ? 0x3a4249 : 0xc3cbd0, deep: 0.12 }); },
+  low(g, h) { fan(g, 0.46, 0, 0, h - 0.075, { color: 0x7a5236, frame: 0xc9a77c, deep: 0.14, own: 'owl' }); },
+  server(g, h) { fan(g, 0.24, 0.24, 0, h * 0.6, { square: false, hoop: false, wheel: true, color: 0x15181b, deep: 0.14 }); },
+  geyser(g, h) { const z = Math.min((h + 0.5) / 2, h - 0.64); for (const x of [-0.8, 0.0, 0.42]) sideFan(g, x, z, 0.6, { color: 0x59636b, frame: 0x1d2125 }); },
+  mini(g, h, p) { if (p.only === 'Pit Pony') fan(g, 0.34, 0.1, 0, h * 0.6, { square: false, hoop: false, color: 0x59636b, deep: 0.16 }); else if (p.noise > 20) fan(g, 0.205, 0.16, 0, h * 0.55, { square: false, hoop: false, color: p.only === 'Pip' ? 0x3a4249 : 0xc3cbd0, deep: 0.12 }); },
   arch(g, h) { fan(g, 0.62, -0.03, 0, h - 0.13, { color: 0x4a5157 }); },
   aio(g, h, p, at, plan) {
     const c = p.white ? 0xf0f2f1 : 0x1d2125; const o = plan.slots.cooler.at;
@@ -295,9 +298,10 @@ function drawCard(g, p, id, slot, plan = ANY, at = 'top') {
   const stripe = (from, to, y, z) => { made(g, 'stripe', p.color, (from + to) / 2, y, z).scale.x = to - from; };
   if (p.shape === 'single') { fans([[L * 0.48, Math.min(0.5, H * 0.38)]], low); const z = H * 0.93; stripe(name(-T * 0.7, z + 0.002, 0.2) + 0.03, L * 0.88, -T * 0.7, z); }
   if (p.shape === 'dual' || p.shape === 'triple') {
-    const n = p.shape === 'dual' ? 2 : 3; fans(Array.from({ length: n }, (_, i) => [(L * (i + 0.5)) / n, Math.min(0.55, L / n / 2 - 0.075)]), low);
+    const n = p.shape === 'dual' ? 2 : 3; fans(Array.from({ length: n }, (_, i) => [(L * (i + 0.5)) / n, Math.min(0.55, L / n / 2 - 0.075, H * 0.42)]), low);
     stripe(name(-T * 0.71, H + 0.002, 0.22) + 0.08, L - 0.2, -T * 0.71, H + 0.005); if (p.leds) lit(L * 0.3, L * 0.3, -T * 0.3);
   }
+  if (p.shape === 'still') { const z = H + 0.004; stripe(name(-T * 0.5, z, Math.min(0.2, T * 0.7)) + 0.05, L * 0.95, -T * 0.5, z); }
   if (p.shape === 'blower') { fans([[L - 0.55, 0.42]], -T + 0.03, 0x15181b, true); nameOn(g, p, 0.2, -T * 0.5, H + 0.004, Math.min(0.2, T * 0.72), { paper: 0xc3cbd0, ink: 0x1d2125 }); }
   if (p.shape === 'slim') { fans([0.27, 0.74].map((s) => [L * s, 0.62]), -T + 0.045, 0x3a4249); lit(L - 0.3 - name(-T * 0.62, H + 0.006, 0.22), L / 2 + 0.7, -T * 0.62); }
   if (p.shape === 'flagship') { fans([0.5, 1.5, 2.5].map((i) => [(L * i) / 3, 0.55]), low, 0x3a4249); const from = name(-T * 0.77, H + 0.024, 0.26) + 0.12; lit(L * 0.82, L * 0.5, 0.02, H + 0.02); lit(L - 0.2 - from, (from + L - 0.2) / 2, -T * 0.77, H + 0.03); }
@@ -322,19 +326,21 @@ function drawBrick(g, id, plan) {
 export const DRAW = {
   psu(whole, p, id, slot, plan) {
     if (p.brick) return drawBrick(whole, id, plan);
+    if (p.flat) { const all = new THREE.Group(); whole.add(all); if (plan?.slim) all.rotation.x = Math.PI; pieces(all, `psu ${id}`); fan(all, 0.185, 0.835, 0, 0.17, { square: false, hoop: false, deep: 0.08, color: 0x2c3136 }).rotation.y = Math.PI / 2; nameOn(all, p, -0.5, 0, 0.462, 0.13, { paper: 0x3a4046, ink: 0xf4f6f7 }); return; }
     const c = { bare: 0x9aa4ab, black: 0x23272b, white: 0xe9ecec, best: 0x1b1f23, copper: 0xa8653c, pink: 0xf0b3c8 }[p.grade]; const small = p.small ? ' small' : ''; const [h, d, r] = p.small ? [0.71, 1.39, 0.46] : [0.96, 1.67, 0.7];
     const all = new THREE.Group(); whole.add(all); if (plan?.slim) all.rotation.x = Math.PI; // lying on its side in a slim case, it turns its fan to you
     pieces(all, `psu ${{ white: 'hush', copper: 'hearth', pink: 'sorbet' }[p.grade] || 'brick'}${small}`, c); pieces(all, `psu mains${small}`);
     if (['bare', 'black'].includes(p.grade)) made(all, `psu bundle${p.grade === 'black' ? ' black' : ''}`, 0, p.small ? 0.007 : 0).scale.x = p.small ? 0.616 : 1; else pieces(all, `psu sockets${small}`); // one wide socket for the board and six narrow ones, or a bundle that cannot be unplugged
-    fan(all, r, 0, h / 2 - 0.115, 0, { square: false, hoop: false, deep: 0.15, color: 0x2c3136 }).rotation.x = -Math.PI / 2; const wires = guard(all, r + 0.03, p.grade === 'white' ? 0xc9d1d6 : 0x8b979f); wires.position.y = h / 2; wires.rotation.x = -Math.PI / 2;
+    if (!p.noise) pieces(all, 'psu fins', c); else {
+    fan(all, r, 0, h / 2 - 0.115, 0, { square: false, hoop: false, deep: 0.15, color: 0x2c3136 }).rotation.x = -Math.PI / 2; const wires = guard(all, r + 0.03, p.grade === 'white' ? 0xc9d1d6 : 0x8b979f); wires.position.y = h / 2; wires.rotation.x = -Math.PI / 2; }
     const tall = p.small ? 0.13 : 0.19; const paper = { bare: 0xf4f1e8, white: 0x8fa396, copper: 0x2a2320, pink: 0xfff4f7 }[p.grade] ?? 0x3a4046; nameOn(all, p, -Math.min(1.5, tall * badgeShape(p.name)) / 2, p.small ? 0 : -0.05, d / 2 + 0.006, tall, { paper, ink: paper > 0x999999 ? 0x23272b : 0xf4f6f7 });
   },
   board: drawBoard,
   cpu(g, p, id, slot) { pieces(g, `cpu ${p.socket}`); if (slot && ['V2', 'K1'].includes(p.socket)) pieces(g, `cpu frame ${p.socket}`); }, // in its socket, a frame closes over the edge of the lid
   cooler(g, p, id, at, plan) { const c = new THREE.Group(); g.add(c); if (isCrafted(`cooler ${id}`)) pieces(c, `cooler ${id}`); COOLERS[p.shape]?.(c, mm(p.height) - (p.rad ? 0 : 0.06), p, at || 'top', plan); },
   ram(g, p) { pieces(g, `ram ${p.id}`); if (p.leds) lamp(g, bar(1.4, 0.07, 0.1), 0, 0, mm(p.tall) - 0.05).rotation.z = Math.PI / 2; },
-  ssd(g, p) { pieces(g, p.sink ? 'ssd sink' : 'ssd', p.color ?? (p.sink ? 0x3a4046 : p.gb >= 1000 ? 0x2f6fb0 : 0xe9e4d8)); },
-  hdd(g, p) { pieces(g, 'hdd', p.color); },
+  ssd(g, p) { pieces(g, isCrafted(`ssd ${p.id}`) ? `ssd ${p.id}` : p.sink ? 'ssd sink' : 'ssd', p.color ?? (p.sink ? 0x3a4046 : p.gb >= 1000 ? 0x2f6fb0 : 0xe9e4d8)); },
+  hdd(g, p) { pieces(g, isCrafted(`hdd ${p.id}`) ? `hdd ${p.id}` : 'hdd', p.color); },
   screen(g, p) { pieces(g, `screen ${p.id}`); },
   // A water loop from separate parts
   rad(g, p, id, slot, plan) { const s = slot || 'rad1'; radiator(g, p.rad, { white: p.white, at: RAD_AT[s], plan, o: plan.slots[s].at }); },
@@ -344,7 +350,7 @@ export const DRAW = {
   fits(g, p, id, slot) { const at = slot ? [[0, 0.49, 0.36], [0.2, -0.75, 0.45]] : [[-0.3, 0, 0], [0, 0, 0], [0.3, 0, 0], [-0.15, 0.3, 0], [0.15, 0.3, 0], [0, 0.6, 0]]; for (const v of at) made(g, `fitting ${p.hard ? 'hard' : p.bore.includes('16') ? '16' : '13'}`, p.color, ...v); },
   tube(g, p) { pieces(g, `tube ${p.id}`); }, // until they are joined up
   gpu: drawCard, card: drawSmallCard, mouse(g, p) { pieces(g, `mouse ${p.id}`); }, headset(g, p) { pieces(g, 'headset stand'); pieces(g, `headset ${p.id}`); },
-  fan(g, p, id, slot) { const f = fan(g, 0.62, 0, 0, 0, { color: p.color, frame: p.frame, own: p.id, leds: p.leds, turned: slot === 'fan1' || slot === 'fan2' }); if (slot === 'fan3') f.rotation.x = Math.PI / 2; else if (slot) f.rotation.y = -Math.PI / 2; },
+  fan(g, p, id, slot) { const f = fan(g, 0.62, 0, 0, 0, { color: p.color, frame: p.frame, own: p.id, leds: p.leds, deep: p.deep, turned: slot === 'fan1' || slot === 'fan2' }); if (slot === 'fan3') f.rotation.x = Math.PI / 2; else if (slot) f.rotation.y = -Math.PI / 2; },
   strip(g, p, id, slot, plan) {
     const s = new THREE.Group(); g.add(s); if (slot === 'strip2') s.rotation.z = Math.PI / 2; const L = Math.min(mm(p.length), Math.max(...plan.slots[slot || 'strip1'].size) - (slot === 'strip3' ? 0.1 : 0));
     made(s, 'strip', p.id === 'dots' ? 0xe9e4d8 : 0x15181b).scale.x = L; made(s, 'strip end', 0, -L / 2);
@@ -359,7 +365,7 @@ function inlet(g, x, y, z) { box(g, 0.02, 0.27, 0.36, 0x15181b, x, y, z, plain);
 const mainsFace = (parent, x, y, z, h, d) => made(parent, 'mains', 0, x, y, z).scale.set(1, h / 0.96, d / 1.67);
 // The outside of a case comes from Blender: a shell for its size, a front of its own, and a side for when it is closed. See models/cases.blend.
 function drawOutside(g, p, closed) {
-  const { top, bottom, front, depth, back = 0, midY, high } = layout(p); const size = [top, bottom, front, depth, back].join(' ');
+  const { top, bottom, front, depth, back = 0, midY, high } = layout(p); const size = isCrafted(`shell ${p.id}`) ? p.id : [top, bottom, front, depth, back].join(' ');
   pieces(g, `shell ${size}`, p.color); pieces(g, `front ${p.id}`, p.color);
   if (closed) { pieces(g, `side ${size}`, p.color); if (isCrafted(`${p.id} side`)) pieces(g, `${p.id} side`, p.color); }
   if (p.front === 'smoked') box(g, 0.03, high - 0.14, depth + 1.12 - 0.2, 0x2a3138, front + 0.115, midY, (depth - 1.12) / 2, { transparent: true, opacity: 0.72, rough: 0.06, metal: 0.4 });
@@ -393,9 +399,9 @@ function drawSlim(g, p, closed) {
   for (const [id, [x, y]] of Object.entries(holes)) for (const z of back ? [-1.09, -1.15] : [-1.09]) box(g, id === 'corner' ? 0.6 : 0.3, id === 'corner' ? 0.28 : 0.7, 0.015, 0x0b0d0e, x, y, z, { rough: 1, round: 0 });
   box(g, 0.07, high, deep, inner, -2.56, midY, midZ, steel);
   // Its card stands on edge, so its slots do too. The supply is at the front, and its inlet at the back.
-  const at = L.slots.gpu.at; drawBack(g, p, [-2.595, -2.525], Array.from({ length: back ? 2 : 3 }, (_, i) => (back ? [at[1] - 0.58, at[2] + 0.02 - i * PITCH, mm(120), 0.2] : [at[1] + 0.58, at[2] - 0.02 + i * PITCH, mm(120), 0.2])), null, closed);
-  for (const x of [-2.595, -2.525]) for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.28, 0x0b0d0e, x, 1.55 - i * 0.14, -0.16, plain); inlet(g, -2.6, 1.9, -0.17);
-  drawOutside(g, p, closed); ports(g, front - 0.3, top + 0.06, [0.2, -0.2, -0.36, 0.36].map((z) => midZ + z));
+  const at = L.slots.gpu.at; drawBack(g, p, [-2.595, -2.525], Array.from({ length: L.tray ? 0 : back ? 2 : 3 }, (_, i) => (back ? [at[1] - 0.58, at[2] + 0.02 - i * PITCH, mm(120), 0.2] : [at[1] + 0.58, at[2] - 0.02 + i * PITCH, mm(120), 0.2])), null, closed);
+  if (!L.tray) for (const x of [-2.595, -2.525]) for (let i = 0; i < 9; i++) box(g, 0.02, 0.05, 0.28, 0x0b0d0e, x, 1.55 - i * 0.14, -0.16, plain); inlet(g, -2.6, ...(L.tray ? [2.15, -0.74] : [1.9, -0.17]));
+  drawOutside(g, p, closed); ports(g, front - 0.3, top + 0.06, (L.tray ? [0.1, -0.03, -0.15, 0.22] : [0.2, -0.2, -0.36, 0.36]).map((z) => midZ + z));
 }
 const COAT = { rough: 0.5, metal: 0.2 }; // the paint of a case, as on the shells from Blender
 export function drawCase(g, p, closed) {
@@ -470,8 +476,8 @@ export function cablePath(pc, id) {
   return runs.get(key);
 }
 function wishedPath(pc, id) {
-  const L = layoutOf(pc); const [cx, cy] = L.slots.cooler.at;
-  if (id !== 'fan' && L.slim) return slimPath(L, id, routeOf(pc, id), cardEnd(pc));
+  const L = layoutOf(pc); const [cx, cy] = L.slots.cooler.at; const low = (list) => (L.tray ? list.map((v) => v.setZ(Math.min(v.z, L.depth - 0.16))) : list); // nothing may stand higher than the lid of a flat case
+  if (id !== 'fan' && L.slim) return low(slimPath(L, id, routeOf(pc, id), cardEnd(pc)));
   if (id !== 'fan') {
     const card = cardEnd(pc); const from = routeOf(pc, id); const end = { main: V(...L.plugs.main, -0.72), cpu: V(-1.78, 1.9, -0.72), gpu: card }[id];
     const out = L.psuRight + 0.16; const floor = L.slots.psu.at[1]; const right = L.holes.upper[0] + 0.33; // just past the power supply, and past the holes
@@ -488,7 +494,7 @@ function wishedPath(pc, id) {
   }
   if (L.mini) { const [x, y, z] = L.header; return [V(cx + (x - cx) * 0.55, cy + (y - cy) * 0.55, z + 0.24), V(cx + (x - cx) * 0.8, cy + (y - cy) * 0.75, z + 0.2), V(x, y, z)]; }
   const at = pc.parts.cooler?.at;
-  return [at ? V(cx + 0.33, cy + 0.35, -0.45) : V(cx + 0.43, cy + 0.5, 0), V(cx + 0.48, cy + 0.75, -0.4), V(cx + 0.37, cy + 0.86, -0.72)];
+  return low([at ? V(cx + 0.33, cy + 0.35, -0.45) : V(cx + 0.43, cy + 0.5, 0), V(cx + 0.48, cy + 0.75, -0.4), V(cx + 0.37, cy + 0.86, -0.72)]);
 }
 // In the slim cases the power supply stands next to the board. In a sandwich, the card's cable goes on through the wall, or round the end of it.
 function slimPath(L, id, from, card) {

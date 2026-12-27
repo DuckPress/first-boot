@@ -10,6 +10,28 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
 
+## The job in progress: 135 speciality items
+
+The user chose all 135 items and all 14 rules of `reports/Specialty PC hardware for the game.md`, on 27 December 2026, on the branch `specialty-parts`. They play it when everything is done. **Commit after each of the four sections**, and push nothing:
+
+1. The 39 items of the first group that need no new rule
+2. The 36 of the second group that need none
+3. The 14 rules, easy ones first: R1, R5, R8, R4, R2, then R7, R9 to R13, and last R3, R6 and R14
+4. The 60 items that need them, and the 15 jobs where nothing is really broken
+
+What was decided:
+- Every item gets a Blender model of its own. Check each invented name online first, and replace it when a real product of that kind has it
+- They stand in the normal departments, with a “Speciality” filter. In customers' PCs everyday ones are normal, odd ones rare, and server parts only come in jobs about servers
+- The game stays about as long as it was (5 hours). Prices and levels start as in the report
+- A mistake can cause a real loss, but only when there was a clue to see. No pop-ups. R.'s notebook gets a page about a rule once the player has met it
+- R1: desk things are plugged in and tested on the bench screen. R4: any loose part can be held up close and turned, and the clue is on the model. R12: a new answer, “This can't be done, and here's why”, pays a little and can earn five stars
+- For jobs where nothing is broken the player chooses what to charge: nothing, a small fee, or the full price, which the customer may find out
+- R3: after a swap the drives need a few hours of shop time on the shelf, and the wrong kind of drive a day or more. R7: the settings screen of the board, opened while the PC starts
+- R8: also for the shop itself: the bench and the computer keep going in a power cut, and the battery wears out. R10: bought per piece, while ordinary paste stays free. R6: every tool has a hand game of about half a minute
+- What cannot be done well is left out, and the user is told which and why
+
+**After all of that**, asked on 27 December 2026 while section 1 was being built: guides on the shop's computer, in the form of PDFs, for players who are stumped. They start from the clues that a customer's PC gives, and can be searched by keyword to find out how to fix it. Ask nothing about it before the 135 items are done.
+
 ## The last job: fixes to the 3D models
 
 Fixes 1 to 12 of `reports/Game models against real hardware.md` were built on 26 December 2026, and then 13 (the power supply) and 15 (the back of the case), which brought 26 (slot covers in line with the cards) along, and then all the others. Left out: 36, by the user's own choice, and part of 38. The mATX cases are 37 mm shorter and the slim ones 7 mm, but the small towers stay tall, because their power supply sits under the board: that takes a new layout. The pictures and measurements in the research notes show the models from before: `tools/sheet.html` and `tools/measure.mjs` make new ones.
@@ -74,14 +96,14 @@ The folder is `Desktop\PC Workshop` (the old name). It is a git repository, publ
 |---|---|
 | `npm run build` | Bundles `src/` into `game.js`. **Do this after every change to `src/`**, because the page loads `game.js` |
 | `npm test` | Builds `game.js`, then runs all the tests, one after another. The parts below do not build |
-| `node test.js 1/12` to `12/12`, `node test-view.js parts`, `node test-view.js sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts, any number of shares. Run them side by side, as below |
+| `node test.js 1/12` to `12/12`, `node test-view.js shapes`, `parts` and `sizes`, `node test-apps.js`, `node test-main.js`, `node test-scene.js` | The same tests in parts, any number of shares. Run them side by side, as below |
 | `npm run exe` | Builds the Windows program with Electron, in `dist/` (not in git). Do this again after every change that the user should see in the exe |
 | `npm run pacing` | Plays 24 whole games as each of three imagined players. Run it after changing prices, jobs, levels or visitors |
 
 All the tests side by side, in about a minute, from Git Bash. It ends with `all passed`, or with the error of whatever failed:
 
 ```
-{ seq 26 | sed 's|.*|test.js &/26|'; printf '%s\n' 'test-view.js parts' 'test-view.js sizes' test-apps.js test-main.js test-scene.js; } | xargs -P 11 -L 1 node && echo all passed
+{ seq 26 | sed 's|.*|test.js &/26|'; printf '%s\n' 'test-view.js shapes' 'test-view.js parts' 'test-view.js sizes' test-apps.js test-main.js test-scene.js; } | xargs -P 11 -L 1 node && echo all passed
 ```
 
 Tools for looking and for shaking the game, all run from this folder:

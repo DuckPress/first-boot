@@ -13,7 +13,7 @@ const idsOf = (type, level) => Object.keys(PARTS).filter((id) => PARTS[id].type 
 // A radiator adds two screws, a loop adds a fitting at each tube end that matters.
 export const screwCount = (id, slot) => PARTS[id].brick ? 0 : SLOTS[slot].screws + (PARTS[id].loop ? 5 : RAD_SLOTS.includes(slot) && PARTS[id].rad ? 2 : 0);
 export const fitted = (id, slot, used, at = RAD_AT[slot]) => ({ id, broken: false, used, screws: Array(screwCount(id, slot)).fill(true), ...(at ? { at } : {}) });
-const everyday = (id) => !PARTS[id].loop && !PARTS[id].water && !PARTS[id].waterblock && !PARTS[id].vram; // loops, what hangs on them, and cards for work are only ever asked for by name
+const everyday = (id) => !PARTS[id].loop && !PARTS[id].water && !PARTS[id].waterblock && !PARTS[id].vram && !PARTS[id].work; // loops, what hangs on them, and cards for work are only ever asked for by name
 const idsFor = (gives, level) => Object.keys(PARTS).filter((id) => PARTS[id].gives === gives && PARTS[id].level <= level);
 const cardSpot = (pc, id) => EXTRA_SLOTS.find((s) => !whyNotFit(pc, id, s));
 // What comes with the case of a mini PC.
@@ -25,7 +25,7 @@ const APU = 20; // graphics good enough for a light game
 // A complete, working PC made from parts the shop level allows.
 export function randomPc(level, rng, used = true) {
   for (;;) {
-    const pc = emptyPc(); const kits = used && rng() < 0.4; // most people have something bigger
+    const pc = emptyPc(); const kits = used && rng() < 0.4; const strange = rng() < 0.25; // most people have something bigger, and nothing strange
     const put = (slot, id) => {
       if (whyNotFit(pc, id, slot)) return false;
       const spots = PARTS[id].rad ? radiatorSpots(pc, PARTS[id]) : null;
@@ -33,7 +33,7 @@ export function randomPc(level, rng, used = true) {
       return true;
     };
     // Whoever built it chose parts that go together, so small cases are not rarer than they should be.
-    const any = (type) => { const all = idsOf(type, level).filter((id) => everyday(id) && (kits || !PARTS[id].kit) && (type !== 'cpu' || !part(pc, 'case').kit || PARTS[id].graphics)); const fit = ['board', 'cpu', 'ram', 'psu', 'gpu', 'cooler'].includes(type) ? all.filter((id) => !whyNotFit(pc, id, type === 'ram' ? 'ram1' : type)) : all; return pick(fit.length ? fit : all, rng); };
+    const any = (type) => { const all = idsOf(type, level).filter((id) => everyday(id) && (kits || !PARTS[id].kit) && (strange || !PARTS[id].odd) && (type !== 'cpu' || !part(pc, 'case').kit || PARTS[id].graphics)); const fit = ['board', 'cpu', 'ram', 'psu', 'gpu', 'cooler'].includes(type) ? all.filter((id) => !whyNotFit(pc, id, type === 'ram' ? 'ram1' : type)) : all; return pick(fit.length ? fit : all, rng); };
     const cardless = () => part(pc, 'case').kit || (used && part(pc, 'cpu').graphics >= APU && rng() < 0.35); // some people never saw the need
     if (!WHOLE.every((s) => pc.parts[s] || (s === 'gpu' && cardless()) || put(s, any(SLOTS[s].type)))) continue;
     if (rng() < 0.6) put('ram2', pc.parts.ram1.id);

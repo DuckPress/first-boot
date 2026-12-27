@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, disc, mat, finish, bake, drawItem } from './models.js';
+import { pieces } from './crafted.js';
 import { PARTS } from './parts.js';
 import { texture } from './textures.js';
 import { BOARDS, SPOTS } from './frontage.js';
@@ -15,6 +16,7 @@ const SHELF = 6.35; const spotZ = (i) => -3.75 + i * 1.5;
 
 // ---------- Small things ----------
 const DECOR = {
+  lido(g) { pieces(g, 'lido fan').forEach((m) => { m.position.y = 0; }); const r = new THREE.Group(); r.position.set(0, 0.86, 0.06); pieces(r, 'blades 9', 0xc9a77c); pieces(r, 'hub 7', 0x7a5236); r.scale.setScalar(0.86); g.add(r); },
   fern(g) { disc(g, 0.3, 0.46, 0xb5583c, 0, 0.23, 0, 18, { rough: 0.9 }).rotation.x = 0; for (let i = 0; i < 22; i++) { const a = i * 2.4; const l = box(g, 0.09, 0.75 + (i % 4) * 0.13, 0.02, i % 3 ? 0x4c7d43 : 0x6b9a4f, Math.cos(a) * 0.24, 0.78, Math.sin(a) * 0.24, { rough: 0.8 }); l.rotation.set(Math.sin(a) * 0.75, a, -Math.cos(a) * 0.75); } },
   robot(g) {
     const tin = { metal: 0.6, rough: 0.35 }; box(g, 0.56, 0.6, 0.38, 0xb8433a, 0, 0.72, 0, tin); box(g, 0.4, 0.34, 0.34, 0xc9d1d6, 0, 1.22, 0.03, tin); box(g, 0.3, 0.16, 0.03, 0xe9c14a, 0, 0.78, 0.2, tin); disc(g, 0.03, 0.2, 0xc9d1d6, 0, 1.48, 0.03, 8, tin).rotation.x = 0;

@@ -150,6 +150,10 @@ def grid(c, spots, mt, smooth=True, wrap=False, flip=False, caps=False):  # a sk
         for k in range(m if wrap else m - 1): f = (a[k], a[(k + 1) % m], b[(k + 1) % m], b[k]); bm.faces.new(tuple(reversed(f)) if flip else f)
     if caps: bm.faces.new(g[0]); bm.faces.new(g[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return add(c, 'g', from_bm(bm, 'g'), mt, smooth=smooth)
+def planks(c, w, h, d, x, y, z, mt, along='x', edge=0.012, rot=None):  # a piece of wood, its grain running along one axis
+    o = box(c, w, h, d, x, y, z, mt, edge, 2, rot); uv = o.data.uv_layers.new(name='UVMap'); shift = rnd.uniform(0, 3); k = 'xyz'.index(along)
+    for l in o.data.loops: v = o.data.vertices[l.vertex_index].co; a, b = [v[i] for i in range(3) if i != k]; uv.data[l.index].uv = ((v[k] + shift) / 1.5, (a + b + shift) / 1.5)
+    return o
 def cut(o, *cutters):
     for k in cutters: m = o.modifiers.new('cut', 'BOOLEAN'); m.object = k; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; k['cutter'] = 1
     return o

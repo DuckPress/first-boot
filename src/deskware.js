@@ -1,7 +1,7 @@
 // Keyboards in 3D, key by key. One unit is 90 mm. The caps and the cases come from Blender, and are pulled out to the size they need here.
 import * as THREE from 'three';
 import { mat, cast, finish } from './models.js';
-import { shapes } from './crafted.js';
+import { shapes, pieces } from './crafted.js';
 import * as KB from './keyboards.js';
 
 const U = 0.2; // one key, a little under its real 19 mm so that the largest board fits the bench
@@ -18,7 +18,7 @@ function pulled(shape, dx, dz, color, more) {
 const piece = (g, shape, look) => { const m = finish(new THREE.Mesh(shape, mat(0xffffff, look)), 0xffffff, look); if (look.transparent) { m.material.vertexColors = true; m.castShadow = false; } else m.userData.baked = m.userData.finish; g.add(m); return m; };
 // Lies flat, facing up, with its middle at the origin.
 export function drawKeyboard(g, kb) {
-  const { keys, w, h } = KB.keysOf(kb.size); const [color, look] = BODY[kb.case]; const tones = KB.COLOURWAYS[kb.colour].tones.map((c) => parseInt(c.slice(1), 16)); const flat = kb.caps === 'flat'; const tall = { thin: 0.075, flat: 0.075, thick: 0.08, tall: 0.12 }[kb.caps];
+  const { keys, w, h } = KB.keysOf(kb.size); const [color, look] = BODY[kb.case]; const tones = KB.COLOURWAYS[kb.colour].tones.map((c) => parseInt(c.slice(1), 16)); const flat = kb.caps === 'flat'; const acorn = kb.mods.includes('acorn'); const tall = { thin: 0.075, flat: 0.075, thick: 0.08, tall: 0.12 }[kb.caps];
   const t = new THREE.Group(); t.rotation.x = 0.07; g.add(t); // tilted towards the hands
   for (const [shape, its] of shapes(`keys ${kb.case}`, 0xffffff, { skin: look })) {
     const own = its.tex || its.opacity || its.rough === look.rough; const s = pulled(shape, w * U - 0.8, h * U - 0.8, own ? color : 0xffffff);
@@ -26,7 +26,9 @@ export function drawKeyboard(g, kb) {
     piece(t, s, its);
   }
   const [[cap, soft]] = shapes(`cap ${kb.caps}`, 0xffffff); const [[bar]] = shapes(`cap ${kb.caps} bar`, 0xffffff); const [[bump]] = shapes('cap bump', 0xffffff);
+  if (kb.size === 'k3') pieces(t, 'keyboard knob', tones[2]).forEach((m) => m.position.set((w / 2 - 0.55) * U, 0.165, 0));
   for (const k of keys) {
+    if (acorn && k.code === 'Escape') { pieces(t, 'cap acorn').forEach((m) => { m.position.set((k.x - w / 2) * U, 0.165, (k.y - h / 2) * U); if (k.turn) m.rotation.y = -k.turn; }); continue; }
     const tone = tones[KB.toneOf(k)]; const [high, lean] = flat ? [1, 0] : ROWS[Math.min(k.row, 5)];
     const m = piece(t, pulled(k.code === 'Space' ? bar : cap, (k.w - 1) * U, (k.h - 1) * U, tone, (p, i) => { const up = p.getY(i) / tall; p.setY(i, p.getY(i) * high - up * p.getZ(i) * lean); }), soft); m.position.set((k.x - w / 2) * U, 0.165, (k.y - h / 2) * U); if (k.turn) m.rotation.y = -k.turn;
     if (['KeyF', 'KeyJ'].includes(k.code)) { const b = piece(m, pulled(bump, 0, 0, tone), soft); b.position.set(0, tall * high - 0.045 * lean - 0.002, 0.045); } // where the fingers find their way home

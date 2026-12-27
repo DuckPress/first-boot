@@ -142,8 +142,8 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       for (const [n, from] of order.entries()) {
         const to = joins[from]; const wet = n < wetTo; const path = joinPath(pc, from, to, gradeOf(pc, from), !p.hard); if (wet) runs.push(path);
         const strand = (radius, color, look) => { const m = finish(new THREE.Mesh(new THREE.TubeGeometry(path, 90, radius, 10), mat(color, look)), color, look); m.castShadow = m.receiveShadow = !look.transparent; pcGroup.add(m); return m; };
-        if (wet) strand(r - 0.024, liquid(), { rough: 0.15, emissive: liquid(), emissiveIntensity: 0.08 });
-        const skin = strand(r, 0xeaf6fa, { transparent: true, opacity: wet ? 0.24 : 0.36, rough: 0.04, depthWrite: false });
+        if (wet && !p.dark) strand(r - 0.024, liquid(), { rough: 0.15, emissive: liquid(), emissiveIntensity: 0.08 });
+        const skin = p.dark ? strand(r, 0x15181b, { rough: 0.75 }) : strand(r, 0xeaf6fa, { transparent: true, opacity: wet ? 0.24 : 0.36, rough: 0.04, depthWrite: false });
         for (const [x, y, z] of [port(pc, from, true), port(pc, to, false)]) disc(pcGroup, r + 0.03, 0.13, metal, x, y, z, 16, { metal: 0.9, rough: 0.28 });
         if (t) { glow(skin, t); for (const k of [0.5, 0.35, 0.65, 0.2, 0.8]) { const at = path.getPointAt(k); addHit(t, at.x, at.y, at.z, 0.34, 0.34, 0.34); } }
       }

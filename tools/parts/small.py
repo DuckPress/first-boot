@@ -62,3 +62,6 @@ for id, p in PARTS.items():
     if kind == 'sound': [(cyl(C, 0.045, 0.09, -0.05, -0.02, 0.25 + i * 0.2, P(k), 'x', 16), cyl(C, 0.022, 0.004, -0.096, -0.02, 0.25 + i * 0.2, BLACK, 'x', 10)) for i, k in enumerate((0x43d17c, 0x3f9bd8, 0xf08fb4))]
     if kind == 'capture': [(plate(C, rr(0.075, 0.2, 0.012, -0.02, z), [rr(0.05, 0.17, 0.008, -0.02, z)], 0.075, STEEL, x=-0.03, edge=0.004, axis='x'), quad(C, 0.05, 0.17, -0.055, -0.02, z, BLACK, '-x'), box(C, 0.03, 0.012, 0.12, -0.05, -0.02, z, P(0x59636b), 0.002)) for z in (0.3, 0.62)]
     if kind == 'wifi': [(cyl(C, 0.032, 0.11, -0.06, -0.02, z, GOLD, 'x', 12), times(ringy(C, 0.032, 0.005, -0.1, -0.02, z, GOLD, 'x', 12, 4), 5, 0.014), cyl(C, 0.045, 0.02, -0.022, -0.02, z, GOLD, 'x', 6)) for z in (0.3, 0.55)]
+# ---- Special drives and tube ----
+C = thing('tube liquorice16'); r = 0.105
+wire(C, [((0.33 + 0.03 * math.sin(k * TAU / 50)) * math.cos(k * TAU / 16), (0.33 + 0.03 * math.sin(k * TAU / 50)) * math.sin(k * TAU / 16), -0.17 + 0.34 * k / 48) for k in range(49)], r, R(0x15181b), sides=12, steps=2); [wire(C, [(math.cos(a) * (0.33 + math.cos(b) * 0.14), math.sin(a) * (0.33 + math.cos(b) * 0.14), math.sin(b) * 0.29) for b in [TAU * j / 10 for j in range(10)]], 0.014, R(0xf0b429), sides=5, steps=2, closed=True) for a in (2.2, 5.2)]

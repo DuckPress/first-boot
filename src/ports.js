@@ -24,7 +24,7 @@ export function portsOf(pc) {
   const L = layoutOf(pc); const at = L.slots; const part = (slot) => PARTS[pc.parts[slot]?.id]; const list = []; if (!pc.parts.case) return list;
   const add = (id, kind, y, z, more) => list.push({ id, kind, at: [OUT, y, z], ...KINDS[kind], ...more });
   const psu = part('psu');
-  if (psu) list.push({ id: 'inlet', kind: 'inlet', fits: 'power', name: psu.brick ? 'the power brick' : 'the power supply', at: psu.brick ? [at.psu.at[0] - at.psu.size[0] / 2, at.psu.at[1], at.psu.at[2]] : L.slim ? [OUT, 1.9, -0.17] : [OUT, at.psu.at[1] + (0.17 * at.psu.size[1]) / 0.96, at.psu.at[2] - (0.5 * at.psu.size[2]) / 1.67] });
+  if (psu) list.push({ id: 'inlet', kind: 'inlet', fits: 'power', name: psu.brick ? 'the power brick' : 'the power supply', at: psu.brick ? [at.psu.at[0] - at.psu.size[0] / 2, at.psu.at[1], at.psu.at[2]] : L.tray ? [OUT, 2.15, -0.74] : L.slim ? [OUT, 1.9, -0.17] : [OUT, at.psu.at[1] + (0.17 * at.psu.size[1]) / 0.96, at.psu.at[2] - (0.5 * at.psu.size[2]) / 1.67] });
   const board = part('board');
   if (board) { const top = at.board.at[1] + at.board.size[1] / 2; const rows = rowsOf(board); const span = L.mini ? at.board.size[1] * 90 - 26 : 132; const mid = L.mini ? L.midZ : at.board.at[2] + 0.24; rows.forEach((row, i) => [...row].forEach((kind, k) => add(`io-${i}-${k}`, kind, top - mm(13 + (i * span) / (rows.length - 1)), mid + (k - (row.length - 1) / 2) * (row.length > 2 ? 0.16 : 0.23)))); }
   const gpu = part('gpu');

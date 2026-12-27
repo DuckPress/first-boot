@@ -81,3 +81,14 @@ for kind, m, cold in (('copper', COPPER, NICKEL), ('aluminium', D(0xb6bfc5), D(0
     for sx in (-1, 1):
         for sy in (-1, 1): cyl(C, 0.032, 0.02, sx * 0.31, sy * 0.31, 0.395, SH(0xaeb8bf), sides=6, edge=0.004); cyl(C, 0.02, 0.2, sx * 0.31, sy * 0.31, 0.29, SH(0x8b979f), sides=8, edge=0)
     box(C, 0.74, 0.74, 0.2, 0, 0, 0.29, clear(0xeaf6fa, 0.22), 0.02, 2)
+# ---- Low, flat and strange ones ----
+C = thing('cooler coaster'); h = h_of('coaster'); cork = R(0xb98a5a); base(C, 0.5, 0.06, COPPER); [pipe(C, [(-0.42, y, 0.13), (-0.2, y * 0.8, 0.07), (0.2, y * 0.8, 0.07), (0.42, y, 0.13)], steps=2) for y in (-0.16, 0, 0.16)]
+times(box(C, 0.008, 1.0, 0.1, -0.5, 0, 0.13, D(0xd2d9dd), 0.001), 34, 0.0303); [box(C, 1.02, 0.014, 0.1, 0, s * 0.5, 0.13, D(0xd2d9dd), 0.002) for s in (-1, 1)]; hold(C)
+[cyl(C, 0.05, 0.012, sx * 0.44, sy * 0.44, h - 0.006, cork, 'z', 14, 0.004) for sx in (-1, 1) for sy in (-1, 1)]
+C = thing('cooler hairdryer'); h = h_of('hairdryer'); box(C, 0.72, 1.02, 0.06, -0.2, 0, 0.03, COPPER, 0.01); times(box(C, 0.6, 0.008, h - 0.07, -0.26, -0.48, 0.06 + (h - 0.07) / 2, COPPER, 0.001), 40, 0, 0.0246)
+plate(C, circ(0.33, 0.24, 0, 36), [circ(0.26, 0.24, 0, 32)], h - 0.03, D(0x1b1f23), z=0.02 + (h - 0.03) / 2, edge=0.01, seg=1); cyl(C, 0.3, 0.02, 0.24, 0, 0.02, D(0x1b1f23), sides=32); box(C, 0.16, 0.5, h - 0.04, 0.0, 0, 0.02 + (h - 0.04) / 2, D(0x1b1f23), 0.01); hold(C); words(C, 'HOT AIR', 0.07, -0.3, 0, h + 0.0, R(0x5a3a22))
+C = thing('cooler geyser'); h = h_of('geyser'); dk = D(0x1d2125); base(C, 0.56, 0.1); hold(C); box(C, 0.62, 0.74, 0.2, 0, 0, 0.26, SH(0xb6bfc5), 0.03, 2); box(C, 1.5, 0.3, 0.16, -0.19, 0, 0.44, SH(0xc3cbd0), 0.03, 2)  # it boils down here
+for x in (-0.54, 0.2):
+    times(box(C, 0.4, 0.014, h - 0.72, x, -0.6, 0.56 + (h - 0.72) / 2, SH(0xc3cbd0), 0.002), 11, 0, 0.12); times(box(C, 0.38, 1.2, 0.006, x, 0, 0.58, SH(0xd9dfe3), 0.001), int((h - 0.76) / 0.045), 0, 0, 0.045)
+    box(C, 0.44, 1.34, 0.12, x, 0, h - 0.07, dk, 0.03, 2); [turned(C, [(0.05 + 0.02 * k, 0), (0.03 + 0.02 * k, 0.02)], x, -0.4 + k * 0.4, h - 0.01, SH(0x7fb2c9), sides=16) for k in range(3)]
+words(C, 'GEYSER', 0.13, 0.2, 0, h - 0.008, R(0xc9d1d6), font_turn=HALF)

@@ -22,7 +22,7 @@ export function layoutOf(pc) {
 }
 export function layout(box, board = 'ATX', small = false) {
   if (box?.mini) { if (!cache.has(box.mini)) cache.set(box.mini, { key: box.mini, ...mini(box.mini === 'cube') }); return cache.get(box.mini); }
-  if (box?.shape) { if (!cache.has(box.shape)) cache.set(box.shape, { key: box.shape, ...slim(box.shape === 'sandwich') }); return cache.get(box.shape); }
+  if (box?.shape) { if (!cache.has(box.shape)) cache.set(box.shape, { key: box.shape, ...(box.shape === 'tray' ? tray() : slim(box.shape === 'sandwich')) }); return cache.get(box.shape); }
   const [top, bottom, front] = box?.room || BIG; const depth = box?.depth || 1.16; const key = [top, bottom, front, depth, board, small, !box].join();
   if (!cache.has(key)) cache.set(key, { key, ...work(top, bottom, front, depth, board === 'ITX', board === 'mATX', small, (box ? sizeOf(box) : 'ATX') === 'ITX', !box) });
   return cache.get(key);
@@ -70,6 +70,14 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
     plugs: { main: [itx ? -0.63 : 0.2, 1.18], lights: itx ? [-0.62, 0.5] : [0.19, 0.42] }, // the main power plug, and the four start-up lights
     dust: [[-1.0, 1.9, 0.35], [0.95, -0.75, -0.75], [-1.6, -1.5, 0.55], [1.2, 1.4, -0.85], [-0.5, 0.12, 0.35], [1.5, -2.45, 0.35]].map((d) => (front === 2.55 && bottom === -2.65 ? d : spread(d))),
   };
+}
+// A flat server case, stood on edge to be worked on: a small board, and the thinnest kind of power supply beside it. No card, no fans.
+function tray() {
+  const L = slim(false); const top = 2.35; const bottom = -0.15; const front = 1.95; const depth = -0.42; const midZ = (depth - 1.12) / 2; const base = work(top, bottom, front, depth, true, false, true, true, false); const { midX, midY, wide, high } = base;
+  const desk = Object.fromEntries(['keyboard', 'mouse', 'headset'].map((s) => [s, { ...base.slots[s], at: base.slots[s].at.map((v, i) => (i === 2 ? v + midZ : v)) }]));
+  return { ...L, ...base, midZ, back: 0, slim: true, tray: true, sandwich: false, psuRight: 1.9, psuTop: 1.66, holes: L.holes, loose: [0.35, 2.12, -0.62], tie: [0.5, 0.2, -0.75], riser: L.riser,
+    slots: { ...base.slots, ...desk, psu: { at: [1.06, 1.2, -0.86], size: [1.67, 0.91, 0.45], rot: [-Math.PI / 2, 0, 0], screws: [[-0.72, 0.36, 0.25], [0.72, -0.36, 0.25]] }, cooler: { ...base.slots.cooler, size: [1.1, 1.1, 0.34], mid: [0, 0, 0.17] }, sleeves: { ...L.slots.sleeves, at: [0.05, 0.3, -0.8] }, panel: { ...base.slots.panel, at: [midX, midY, depth], size: [wide, high, 0.06], screws: [[wide / 2 - 0.13, high / 2 - 0.25, 0.07], [wide / 2 - 0.13, 0.25 - high / 2, 0.07]] } },
+    dust: [[-1, 2.02, -0.6], [1.6, 0.3, -0.62], [-2.2, 0.1, -0.62], [0.6, 2.1, -0.6], [-0.35, 0.95, -0.62], [0.7, 0.25, -0.62]] };
 }
 // The two sizes of mini PC, 155 and 117 mm square. They stand on edge to be worked on. The brick lies on the table to the left of them.
 function mini(cube) {

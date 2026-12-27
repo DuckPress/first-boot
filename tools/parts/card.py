@@ -52,15 +52,25 @@ for id, p in PARTS.items():
         x0 = L - open_; plate(C, rr(L, H, 0.05, L / 2, H / 2), [rr(open_ - 0.09, H - 0.2, 0.03, (x0 + L - 0.09) / 2, H / 2)], t, mt, y=y, edge=0.007, axis='y')  # open at the far end, where the air goes on through
         words(C, name, 0.26, (L - open_) * 0.55, y + t / 2, H * 0.5, ink, '+y', 0.0025); [cyl(C, 0.03, 0.008, x, y + t / 2, z, SH(0x8b979f), 'y', 8, 0) for x in (0.14, (L - open_) * 0.5, L - open_ - 0.08) for z in (0.1, H - 0.1)]
         for s in (0.42, 0.58): box(C, x0 * 0.5, 0.006, 0.012, x0 * 0.55, y + t / 2, H * s + (0.06 if s > 0.5 else -0.06), acc, 0.002)
+    if shape == 'still':  # nothing turns: a slab of fins on two pipes
+        n = FINS if id != 'pika20q' else D(0x4a555c); box(C, L * 0.86, 0.05, H * 0.8, L * 0.5, -0.035, H / 2, D(0x59636b), 0.01); lamella(C, 0.16, L - 0.05, 0.062 if T > 0.3 else 0.08, low, -0.05, 0.03, H - 0.02, n)
+        for z in (0.12, H - 0.12): box(C, L * 0.88, 0.02, 0.05, L * 0.52, low + 0.004, z, body, 0.006)
+        if T > 0.3: [wire(C, [(L * 0.3, -T * 0.3, H * 0.5), (L * 0.6, -T * 0.32, z), (L * 0.86, -T * 0.32, z), (L * 0.95, -T * 0.5, z), (L * 0.86, -T * 0.72, z), (L * 0.2, -T * 0.72, z)], 0.032, COPPER, sides=7, steps=3) for z in (H * 0.28, H * 0.72)]
+        [plate(C, circ(0.1, x, H - 0.17, 18), [], 0.03, body, y=low - 0.004, edge=0.006, axis='y') for x in (L * 0.12, L * 0.92)]; [plate(C, circ(0.055, x, H - 0.17, 12), [], 0.034, acc, y=low - 0.006, edge=0.006, axis='y') for x in (L * 0.12, L * 0.92)]
+        words(C, name, 0.2, L * 0.55, 0.0105, H * 0.55, R(0xd9dfe3), '+y', 0.001)
+        if id == 'pika20q': [quad(C, 0.05, 0.03, 0.05, -0.012, 0.17 + i * 0.27 + 0.12, R((0xb3261e, 0xf0b429, 0x43d17c, 0x3f9bd8)[i]), '+z') for i in range(4)]
     if shape == 'single':
         fans = [(L * 0.48, min(0.5, H * 0.38))]; h = H * 0.86; x0, x1 = L * 0.05, L * 0.91; lamella(C, 0.25, L - 0.12, 0.05, -T * 0.42, -0.03, H * 0.08, H * 0.92, FINS); box(C, L * 0.8, 0.05, H * 0.6, L * 0.5, -0.035, H / 2, D(0x59636b), 0.01)
         shroud(C, x0, x1, H / 2 - h / 2, H / 2 + h / 2, low + T * 0.35, T * 0.7, fans, body, 0.16 if fam == 'pika' else 0.06, lip=body); motif(C, id, p, L * 0.96, H, low, fans, shell, acc, x0, H / 2 - h / 2)
         [wire(C, [(L * 0.2, -T * 0.2, z), (L * 0.9, -T * 0.2, z), (L * 0.95, -T * 0.28, z), (L * 0.9, -T * 0.36, z)], 0.03, COPPER, sides=7, steps=3) for z in (H * 0.35, H * 0.65)]; words(C, name, 0.2, L * 0.55, 0.0105, H * 0.55, R(0xd9dfe3), '+y', 0.001)
     if shape in ('dual', 'triple'):
-        n = 2 if shape == 'dual' else 3; fans = [((L * (i + 0.5)) / n, min(0.55, L / n / 2 - 0.075)) for i in range(n)]; blossom = id == 'lynx80p'
+        n = 2 if shape == 'dual' else 3; fans = [((L * (i + 0.5)) / n, min(0.55, L / n / 2 - 0.075, H * 0.42)) for i in range(n)]; blossom = id == 'lynx80p'
         backplate(0.045, 0.03, col(0xdfe3e4, 0.4, 0.6) if pale else D(0x3a4046), R(0x59636b if pale else 0xc9d1d6)); lamella(C, 0.2, L - 0.08, 0.05, -T * 0.52, -T * 0.06, H * 0.03, H * 0.965, FINS); shroud(C, 0, L, 0, H, low + T * 0.28, T * 0.56, fans, body, 0.14 if fam == 'pika' else 0.07, lip=body)
         box(C, L * 0.62, T * 0.2, 0.05, L * 0.42, -T * 0.32, H - 0.02, body, 0.012); [wire(C, [(L * 0.72, y, H * 0.93), (L * 0.86, y, H * 0.945), (L - 0.09, y, H * 0.92), (L - 0.09, y, H * 0.75)], 0.03, COPPER, sides=7, steps=4) for y in (-T * 0.2, -T * 0.38)]
-        if blossom:  # five petals between the fans
+        if p.get('timber'):  # walnut along the edge and on the back
+            oak = grain('card wood', 0xb98652, 0.5); planks(C, L * 0.56, T * 0.34, 0.04, L * 0.32, -T * 0.3, H + 0.012, oak, 'x', 0.012); planks(C, (L - open_) * 0.8, 0.02, H * 0.2, (L - open_) * 0.52, 0.066, H * 0.2, oak, 'x', 0.006); planks(C, (L - open_) * 0.8, 0.02, H * 0.2, (L - open_) * 0.52, 0.066, H * 0.8, oak, 'x', 0.006)
+            [planks(C, 0.09, 0.026, H * 0.92, x, low - 0.002, H / 2, oak, 'z', 0.01) for x in (L / 3, L * 2 / 3)]
+        elif blossom:  # five petals between the fans
             x = L / 2
             for s in (-1, 1): z = H / 2 + s * H * 0.37; [plate(C, [(x + math.cos(a) * 0.075 + math.cos(b) * 0.055, z + math.sin(a) * 0.075 + math.sin(b) * 0.055) for b in [TAU * j / 12 for j in range(12)]], [], 0.02, acc, y=low - 0.004, edge=0.006, axis='y') for a in [TAU * k / 5 + 0.3 for k in range(5)]]; plate(C, circ(0.035, x, z, 12), [], 0.03, col(0xfff4f7, 0.4, 0.2), y=low - 0.004, edge=0.006, axis='y')
         else: motif(C, id, p, L, H, low, fans, shell, acc)

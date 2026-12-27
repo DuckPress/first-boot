@@ -33,6 +33,7 @@ for id, p in PARTS.items():
         stick(C, d4, h, P(c))
         for s in (-1, 1):
             times(box(C, 0.018, 0.115, 0.17, s * 0.018, -0.62, 0.2, P(0x0f1214), 0.004), 8, 0, 0.177); times(quad(C, 0.05, 0.02, s * 0.0275, -0.62, 0.235, R(0x59636b), '+x' if s > 0 else '-x'), 8, 0, 0.177); times(box(C, 0.012, 0.02, 0.012, s * 0.014, -0.66, 0.085, P(0xb59b6c), 0.002), 28, 0, 0.049)
+            if p.get('work'): box(C, 0.02, 0.15, 0.09, s * 0.02, 0.02, 0.12, SH(0x9aa4ab), 0.004); words(C, 'KEEL', 0.06, s * 0.0292, -0.35, 0.2, R(0x23272b), '+x' if s > 0 else '-x', 0.0006)  # the chip that ordinary memory does without
             quad(C, 0.36, 0.1, s * 0.0285, -0.35, 0.2, PAPER, '+x' if s > 0 else '-x'); box(C, 0.012, 0.03, 0.04, s * 0.014, 0.0, 0.29, P(0x0f1214), 0.002)
         continue
     stick(C, d4, h, P(0x15181b)); top = h - 0.1 if lit else h; coat1 = col(c, 0.4, 0.6 if c not in (0xeef0f0, 0xf2f4f4) else 0.2); dark = D(0x1b1f23 if c > 0x606060 else 0x59636b)
@@ -74,3 +75,14 @@ for id, p in PARTS.items():
     C = thing(f'screen {id}'); w, h = mm(p['wide']), mm(p['high']); mt = P(p['color']); o = plate(C, rr(w, h, 0.04), [rr(w - 0.1, h - 0.1, 0.012)], 0.07, mt, edge=0.012, seg=1); box(C, w - 0.05, h - 0.05, 0.05, 0, 0, -0.005, mt, 0.01); box(C, w - 0.08, h - 0.08, 0.02, 0, 0, 0.03, G(0x0b0d0e), 0)
     if id == 'billboard': [box(C, 0.05, 0.06, 0.07, s * w * 0.3, -h / 2 + 0.03, -0.0, D(0x59636b), 0.01) for s in (-1, 1)]
     else: [quad(C, 0.05, 0.0225, w / 2 - 0.1 - k * 0.0, h / 2 - 0.028, 0.0353, R(0x8b979f)) for k in (0,)]
+C = thing('ssd saluki2000'); m2(C); k = D(0x23272b); box(C, 0.85, 0.26, 0.05, 0, 0, 0.035, k, 0.008); times(box(C, 0.012, 0.25, 0.15, -0.38, 0, 0.13, k, 0.002), 24, 0.0332); box(C, 0.8, 0.27, 0.014, 0, 0, 0.211, SH(0xc9d1d6), 0.004); wire(C, [(-0.36, 0.06, 0.07), (-0.41, 0.06, 0.12), (-0.36, 0.06, 0.17), (0.36, 0.06, 0.17), (0.41, 0.06, 0.12), (0.36, 0.06, 0.07)], 0.018, SH(0xb87a48), sides=7, steps=3)
+wire(C, [(-0.3 + i * 0.06, -0.02 + 0.05 * math.sin(i * 0.9), 0.219) for i in range(10)], 0.007, R(0xc9a54a), sides=5, steps=3)  # running
+def copy_of(name, new):
+    D_ = thing(new)
+    for o in things[name].objects: q = bpy.data.objects.new(o.name, o.data.copy()); D_.objects.link(q); q.matrix_world = o.matrix_world.copy(); [q.__setitem__(k, o[k]) for k in ('times',) if k in o]
+    return D_
+C = copy_of('hdd', 'hdd cellar30'); turned(C, [(0.001, -0.105), (0.06, -0.085), (0.095, -0.03), (0.1, 0.02), (0.075, 0.075), (0.001, 0.1)], 0.42, 0.14, -0.27, P(0xb3261e), (HALF, 0, 0), 20); wire(C, [(0.42, 0.135, -0.17), (0.44, 0.132, -0.08), (0.4, 0.132, 0.0)], 0.005, R(0xe9ecee), sides=4, steps=3); words(C, '30', 0.17, 0.42, 0.1275, 0.14, R(0x23272b), '+y')  # a balloon: it is full of helium
+C = thing('hdd pantry2'); steel = SH(0xc3cbd0)  # a flat drive on a tray of its own
+for s in (-1, 1): plate(C, rr(0.32, 1.1, 0.03), [rr(0.09, 0.26, 0.04, 0, z, 2) for z in (-0.32, 0.0, 0.32)], 0.04, D(0x59636b), x=s * 0.78, edge=0.006, axis='x')
+plate(C, rr(1.54, 1.06, 0.04), [rr(0.2, 0.5, 0.06, x, 0, 3) for x in (-0.6, 0.6)], 0.03, D(0x59636b), y=-0.1, edge=0.006, axis='y'); box(C, 1.11, 0.08, 0.78, 0, -0.04, 0, D(0x2c3136), 0.02, 2); plate(C, rr(0.98, 0.66, 0.03), [], 0.008, CR, y=0.004, edge=0.002, axis='y'); words(C, 'PANTRY', 0.16, 0, 0.0085, -0.06, PAPER, '+y')
+[cyl(C, 0.045, 0.004, -0.3 + i * 0.2, 0.0105, 0.18, R((0xf2ead6, 0xb3261e, 0xf0b429, 0x4c7d43)[i]), 'y', 14, 0) for i in range(4)]; [cyl(C, 0.03, 0.012, x, 0.0, z, SH(0x8b979f), 'y', 8) for x in (-0.5, 0.5) for z in (-0.34, 0.34)]  # four jars on a shelf

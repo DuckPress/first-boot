@@ -123,7 +123,7 @@ const MAKERS = {
   // Each motherboard has its own print. Coordinates are millimetres from the top left corner.
   board: (id) => {
     const tall = id === 'moss' || id === 'slate' ? 244 : 305; const S = 4;
-    const base = { moss: 0x1f6b35, slate: 0x17181a, slatepro: 0x2b2c2b, flint: 0x141619, basalt: 0xdfe2e4, basaltpro: 0x0d0e11, veil: 0xeff0ee, anvil: 0x121110 }[id];
+    const base = { moss: 0x1f6b35, slate: 0x17181a, slatepro: 0x2b2c2b, flint: 0x141619, basalt: 0xdfe2e4, basaltpro: 0x0d0e11, veil: 0xeff0ee, anvil: 0x121110, flagstone: 0x17503a }[id];
     const light = base > 0x808080;
     return paint(244 * S, tall * S, (g) => {
       g.scale(S, S);
@@ -135,7 +135,7 @@ const MAKERS = {
       if (id === 'basaltpro') { for (let k = 0; k < 13; k++) line(`rgba(150,165,190,${0.1 + (k % 4) * 0.05})`, 1.1, [[212, 208], [212 + Math.cos(2 + k * 0.17) * 330, 208 + Math.sin(2 + k * 0.17) * 330]]); }
       if (id === 'basalt') for (let k = 0; k < 6; k++) line('rgba(120,130,138,.4)', 0.6, [[20 + k * 5, 305], [20 + k * 5, 240 - k * 5], [80 + k * 5, 180 - k * 5]]);
       if (id !== 'veil') {
-        const traces = { moss: 'rgba(120,190,110,.7)', anvil: 'rgba(190,120,60,.75)' }[id] || (light ? 'rgba(170,178,184,.7)' : 'rgba(95,104,112,.5)');
+        const traces = { moss: 'rgba(120,190,110,.7)', flagstone: 'rgba(120,190,150,.55)', anvil: 'rgba(190,120,60,.75)' }[id] || (light ? 'rgba(170,178,184,.7)' : 'rgba(95,104,112,.5)');
         for (let k = 0; k < (id === 'moss' || id === 'anvil' ? 150 : 90); k++) {
           let x = Math.round(rnd() * 48) * 5; let y = Math.round(rnd() * (tall / 5)) * 5; const pts = [[x, y]];
           for (let s = 0; s < 4; s++) { const d = Math.floor(rnd() * 8) * (Math.PI / 4); const l = between(4, 24); x += Math.cos(d) * l; y += Math.sin(d) * l; pts.push([x, y]); }

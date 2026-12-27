@@ -52,6 +52,7 @@ F = {
  'owl': dict(n=9, kw=dict(root=1.0, tip=0.82, sweep=0.55, edge=lambda f: -0.1 * (round(f * 12) % 2), rows=12, far=0.93), ring=True, sticker=0xc9a77c, mark=lambda C, z: [(plate(C, circ(0.045, s * 0.055, 0.02, 18), [circ(0.028, s * 0.055, 0.02, 14)], 0.007, R(0x2a2320), z=z, edge=0.001), plate(C, circ(0.015, s * 0.055, 0.02, 10), [], 0.007, R(0x2a2320), z=z, edge=0.001)) for s in (-1, 1)] + [plate(C, [(0, -0.05), (0.018, -0.01), (-0.018, -0.01)], [], 0.004, R(0xd9902b), z=z, edge=0.001)]),  # combed edges, like the real wing
  'sparkler': dict(n=9, kw=dict(root=0.9, tip=0.6, sweep=0.8, far=0.87), ring=True, mark=lambda C, z: [box(C, 0.02 if k % 2 else 0.014, 0.21 if k % 2 == 0 else 0.13, 0.004, 0, 0, z, R(0x59636b), 0.001, rot=(0, 0, k * PI / 6)) for k in range(6)]),
 }
+F['barrel'] = dict(n=7, kw=dict(root=1.02, tip=0.95, sweep=0.5, twist=1.25, far=0.95), mark=lambda C, z: [plate(C, circ(r, n=24), [circ(r - 0.012, n=24)], 0.006, R(0xb98652), z=z, edge=0.001) for r in (0.14, 0.09)])
 F['auroraw'] = F['aurora']
 for id, d in F.items(): C = thing(f'blades {id}'); blade(C, d['n'], CP, **d['kw']); d.get('ring') and band(C, CP, d['kw'].get('far', 0.93) + 0.008); C = thing(f'hub {id}'); hub(C, CP, d.get('sticker', 0xd9dfe3), d['mark'])
 
@@ -118,3 +119,11 @@ for name, cols in (('psu bundle', (0xd8b12c, 0xb3261e, 0x1b1f23, 0xd9702b, 0x1b1
     C = thing(name); ringy(C, 0.15, 0.03, 0.895, 0.01, 0.235, P(0x0f1214), 'x', 20, 6)
     for i, c in enumerate(cols): y, z = -0.05 + (i % 3) * 0.06, 0.2 + i // 3 * 0.07; wire(C, [(0.86, y, z), (0.98, y, z), (1.1, y * 0.8 - 0.01, z - 0.004), (1.21, y * 0.8 - 0.03, z - 0.01)], 0.03, P(c), sides=8, steps=2)
     ringy(C, 0.105, 0.012, 1.06, 0.0, 0.233, P(0xe9ecee if 'black' not in name else 0x2c3136), 'x', 14, 4, 2)
+C = thing('psu fins')  # in place of a fan: a comb of upright fins that shows in the opening
+cyl(C, 0.72, 0.03, 0, 0.27, 0, D(0x3a4046), 'y', 40, 0.004)
+for i in range(17): x = -0.64 + i * 0.08; w = 2 * math.sqrt(max(0.01, 0.71 ** 2 - x * x)); box(C, 0.018, 0.2, w, x, 0.375, 0, SH(0xb6bfc5), 0.003)
+C = thing('psu pencil500'); mt = D(0x59636b); box(C, 1.67, 0.45, 0.9, 0, 0, 0, mt, 0.014, 2)  # as long as a ruler and as thin as a sandwich
+for z in (-0.452, 0.452): [box(C, 0.02, 0.3, 0.008, -0.6 + i * 0.09, 0, z, D(0x3a4046), 0.002) for i in range(14)]
+plate(C, rr(0.4, 0.42, 0.03, 0, 0.17), [circ(0.19, 0, 0.17, 28)], 0.02, STEEL, x=0.842, edge=0.004, axis='x'); quad(C, 0.36, 0.36, 0.8355, 0, 0.17, BLACK, '+x'); m = len(C.objects); mains(C, 0.42, 0.86)
+for o in list(C.objects)[m:]: o.matrix_world = Matrix.Translation((-0.835, 0, 0)) @ o.matrix_world
+wire(C, [(0.83, 0, -0.25), (0.95, 0, -0.25), (1.02, 0.05, -0.2)], 0.06, P(0x15181b), sides=8, steps=3)
