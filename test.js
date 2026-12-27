@@ -27,7 +27,7 @@ const robot = (state, job) => play(state, job, { overnight: () => R.endDay(state
 
 const TOP = R.LEVELS.at(-1);
 const lights = new Set();
-const stateAt = (xp, more) => ({ ...R.newGame(rng), xp, cash: 9000, inbox: [], later: [], ...more });
+const stateAt = (xp, more) => ({ ...R.newGame(rng), xp, cash: 9000, inbox: [], later: [], spare: [], ...more });
 const [share, shares] = (process.argv[2] || '1/1').split('/').map(Number); assert(share >= 1 && share <= shares, 'no such share');
 for (const [l, xp] of R.LEVELS.entries()) {
   for (const [t, type] of R.JOB_TYPES.entries()) {
@@ -218,7 +218,8 @@ for (let i = 0, low = 0; i < 6000; i++) {
   assert.equal(R.fitOut(state, 'oak'), 'Needs level 6'); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, state.fit.paint, R.appeal(state)], [850, 'cream', 1]);
   assert.equal(R.fitOut(state, 'teal'), ''); assert.equal(R.fitOut(state, 'cream'), ''); assert.deepEqual([state.cash, R.appeal(state)], [850, 1], 'changing back costs money or appeal');
   state.xp = TOP; assert.equal(R.fitOut(state, 'oak'), 'You cannot afford that yet'); state.cash = 1e5;
-  const places = R.maxJobs(state); for (const id of Object.keys(FITTINGS).sort((a, b) => [FITTINGS[a].needs || []].flat().length - [FITTINGS[b].needs || []].flat().length || (FITTINGS[a].level - FITTINGS[b].level))) { assert.equal(R.fitOut(state, id), '', id); if (R.ROOMS.includes(id)) { assert(!R.isOpen(state, id)); R.knock(state, id); assert(R.isOpen(state, id)); } } assert.equal(state.fit.standing, undefined); assert.equal(R.maxJobs(state), places + 7); assert.equal(R.maxJobs({ ...state, tools: ['shelf'] }), 12, 'more PCs than there are places to put them'); assert.equal(R.maxJobs(stateAt(0)), 4);
+  const places = R.maxJobs(state); for (const id of Object.keys(FITTINGS).sort((a, b) => [FITTINGS[a].needs || []].flat().length - [FITTINGS[b].needs || []].flat().length || (FITTINGS[a].level - FITTINGS[b].level))) { assert.equal(R.fitOut(state, id), '', id); if (R.ROOMS.includes(id)) { assert(!R.isOpen(state, id)); R.knock(state, id); assert(R.isOpen(state, id)); } } assert.equal(state.fit.standing, undefined); assert.equal(R.maxJobs(state), places + 7); assert.equal(R.maxJobs({ ...state, tools: ['shelf'] }), 13); assert.equal(R.maxJobs(stateAt(0)), 5);
+  for (let k = 0; k < 32; k++) { const [shelf, ...has] = ['shelf', 'bench2', 'backroom', 'annex', 'bigfloor'].map((_, i) => !!(k & (1 << i))); const owned = ['bench2', 'backroom', 'annex', 'bigfloor'].filter((_, i) => has[i]); if (has[3] && !(has[1] && has[2])) continue; const s = stateAt(TOP, { tools: shelf ? ['shelf'] : [] }); s.fit.owned = owned; assert(R.maxJobs(s) - 1 - (has[0] ? 1 : 0) <= (has[1] ? 12 : 6), `more PCs than there are places to put them: ${owned}`); }
   const pay = (s) => { const j = R.makeJob(s, 'virus', seeded(3)); return j.pay - j.deposit; }; assert(pay(state) > pay(stateAt(TOP)), 'appeal does not pay');
   // The window takes only finished PCs of your own, up to its limit, and each can be sold later for the usual price.
   const PLACES = R.showPlaces(state); assert.equal(PLACES, 6);
@@ -1030,6 +1031,19 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
   }
   for (const odd of [{ grime: 'constructor' }, { grime: 7, thin: 3 }, { slack: 'toString', thin: 'x' }]) { const { pc, blow } = dirty('plain', 'gust'); Object.assign(pc, odd); while (pc.dust.includes(true)) blow(); assert(pc.on, 'a strange file breaks the cleaning'); }
   assert.equal(D.homeFrom('We have three cats and they all sleep behind it.', 5), 'pets'); assert.equal(D.homeFrom("it's sawdust mostly", 5), 'sawdust'); assert.equal(D.homeFrom('mostly flour', 5), 'flour');
+}
+// Whoever has nothing left to do in the first days gets the next letter at once, and then a small job that stood by. Nobody else notices.
+{
+  const dice = seeded(83); const s = R.newGame(dice); assert.equal(s.spare.length, 2); s.time = R.OPEN + 5; const [next] = s.later; const was = next.at; R.hurryMail(s); assert.equal(next.at, was, 'mail hurries while there are letters to answer');
+  const clear = () => { s.inbox = []; s.callers = []; s.pickups = []; }; clear(); let got = 0; for (let i = 0; i < 40; i++) { R.hurryMail(s); s.time += 3; got += R.bringMail(s).length; clear(); } assert(got >= 5 && !s.later.length && !s.spare.length, `only ${got} letters came to somebody with nothing to do`); assert(s.time < R.CLOSE - 60, 'they came late');
+  R.endDay(s, dice); assert.equal(s.spare.length, 2); const night = s.spare.map((c) => c.job.id); R.endDay(s, dice); assert(!s.inbox.some((j) => night.includes(j.id)), 'a job that stood by came all the same'); while (s.day <= 5) { clear(); R.endDay(s, dice); } assert.equal(s.spare.length, 0, 'the quiet days never end');
+  const w = { ...R.newGame(dice), later: [], inbox: [], callers: [] }; const j = R.makeJob(w, 'dust', dice); w.inbox.push(j); assert.equal(R.accept(w, j.id), ''); assert(!R.nothingToDo(w), 'a PC on the bench is something to do'); j.plan = { ram1: 'swift16' }; w.orders = [['swift16']]; assert(R.nothingToDo(w), 'a PC that waits for its parts is nothing to do today'); w.time = R.CLOSE - 30; assert(!R.nothingToDo(w), 'mail hurries at closing time');
+  const old = R.newGame(dice); delete old.spare; const opened = R.fromFile(R.toFile(old)); assert.deepEqual(opened.spare, [], 'a file from before does not open');
+}
+// What a PC that came to be cleaned looked like, next to what it looks like now.
+{
+  const s = { ...stateAt(TOP) }; const job = R.makeJob(s, 'dust', rng); s.inbox.push(job); assert.equal(R.accept(s, job.id), ''); assert.equal(R.beforeAndAfter(job), null, 'pictures of a PC that is still dirty'); robot(s, job); const [was, now] = R.beforeAndAfter(job); assert(was.dust.every(Boolean) && !now.dust.includes(true) && !now.panel.on && job.pc.panel.on, 'the pictures changed the PC'); assert.deepEqual(was.parts, now.parts);
+  const other = R.makeJob(s, 'virus', rng); s.inbox.push(other); R.accept(s, other.id); assert.equal(R.beforeAndAfter(other), null); job.came = { dust: 'x' }; assert.equal(R.beforeAndAfter(job), null);
 }
 // The card of the guide lies where it hides the least, stays there, and cannot be lost off the edge.
 {

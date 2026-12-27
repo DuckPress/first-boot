@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 import * as R from './src/rules.js';
 import { PARTS } from './src/parts.js';
 import * as KB from './src/keyboards.js';
+import { robot } from './robot.js';
 
 const { outputFiles: [{ text: code }] } = await build({ entryPoints: ['src/main.js'], bundle: true, write: false, format: 'iife', logLevel: 'error',
   plugins: [{ name: 'no-3d', setup(b) { b.onResolve({ filter: /^\.\/scene\.js$/ }, () => ({ path: 'scene', namespace: 'no-3d' })); b.onLoad({ filter: /.*/, namespace: 'no-3d' }, () => ({ contents: 'export const createScene = (canvas, on) => globalThis.pretendScene(on);' })); } }] });
@@ -70,11 +71,22 @@ function open() {
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), inbox: [], callers: [], later: [] }; while (s.jobs.length < 2) { const j = R.makeJob(s, 'desk'); if (j.type !== 'desk') continue; s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); } s.jobs.find((j) => j.id === s.bench).pc.parts.mic = { id: Object.keys(PARTS).find((id) => PARTS[id].type === 'mic'), screws: [] }; disk.set('pc-workshop', JSON.stringify(s));
   const g = open(); g.press('go-on'); g.go('bench'); g.press('trydesk'); assert(g.$('panel').innerHTML.includes('check trial'), 'nothing was tried'); g.press('bench', s.jobs.find((j) => j.id !== s.bench).id); assert(!g.$('panel').innerHTML.includes('check trial'), 'the next desk shows what was tried on the last one');
 }
+{ // A cleaned PC goes home with two pictures: how it came, and how it leaves.
+  const s = { ...R.newGame(), callers: [], later: [], spare: [], inbox: [], relaxed: true }; const j = R.makeJob(s, 'dust'); assert.equal(j.type, 'dust'); s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); robot(s, j); disk.set('pc-workshop', JSON.stringify(s));
+  const g = open(); const shots = []; g.scene.photoPc = (_, pc) => { shots.push(pc.dust.filter(Boolean).length); return 'x'; }; g.press('go-on'); g.go('bench'); document.querySelector = (what) => (what.startsWith('.twice') ? {} : null); g.press('finish'); await until(() => shots.length === 2, 'the pictures'); assert.deepEqual(shots, [6, 0]); assert.match(g.$('dialog').innerHTML, /As it came in[\s\S]*As it leaves/);
+}
 { // An infected PC shows adverts, also on the small screen, and closing them does not help for long. Sieve explains what to look for.
   const s = { ...R.newGame(), inbox: [], callers: [], later: [], relaxed: true }; const j = R.makeJob(s, 'virus'); assert.equal(j.type, 'virus'); s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); R.plugAll(j.pc, true); assert(R.pressPower(j.pc).ok); disk.set('pc-workshop', JSON.stringify(s)); disk.delete('pc-workshop-settings');
   const g = open(); let small = ''; g.scene.setBenchtop = (what) => { small = what.shows; }; const adverts = () => g.$('client').innerHTML.split('data-act="ad"').length - 1; g.press('go-on'); g.go('bench'); g.press('sit'); assert.equal(adverts(), 3, 'no adverts'); assert.match(small, /\|3$/, 'the small screen shows none');
   for (let i = 0; i < 3; i++) g.press('ad', 0); assert.equal(adverts(), 0); for (let i = 0; i < 50; i++) g.frame(0.2); assert.equal(adverts(), 1, 'they never come back');
-  g.press('run', 'sieve'); g.press('scan'); await until(() => g.$('client').innerHTML.includes('things look odd'), 'the scan'); assert.match(g.$('client').innerHTML, /are programs/); g.press('tips'); assert(!g.$('client').innerHTML.includes('are programs'), 'the help cannot be folded away');
+  g.press('run', 'sieve'); g.press('scan'); await until(() => g.$('client').innerHTML.includes('things look odd'), 'the scan'); assert.match(g.$('client').innerHTML, /are programs/); { let kept = 0; const el = g.$('client'); el.querySelectorAll = () => { const s = { dataset: { scroll: 'sieve' }, scrollLeft: 0, get scrollTop() { return 140; }, set scrollTop(n) { kept = n; } }; return [s]; }; document.fire('input', { target: { dataset: { act: 'pick', id: '0' }, checked: true } }); assert.equal(kept, 140, 'the list jumps to the top with every tick'); el.querySelectorAll = () => []; }
+  g.press('tips'); assert(!g.$('client').innerHTML.includes('are programs'), 'the help cannot be folded away');
+}
+{ // While a PC starts up, the player can choose the next step and pick up a part, but not touch the PC.
+  const s = { ...R.newGame(), callers: [], later: [], spare: [], inbox: [], relaxed: true }; const j = R.makeJob(s, 'dust'); s.inbox.push(j); assert.equal(R.accept(s, j.id), ''); R.plugAll(j.pc, true); j.pc.panel = { on: false, screws: [false, false] }; s.items = [{ id: 'swift16', broken: false, used: false }]; disk.set('pc-workshop', JSON.stringify(s));
+  const g = open(); let list = null; g.scene.setPc = (_, targets) => { list = targets; }; const pressed = (id) => g.$('panel').innerHTML.includes(`data-id="${id}" data-key="mode-${id}" aria-pressed="true"`); g.press('go-on'); g.go('bench'); g.press('power'); assert(pressed('remove'));
+  g.press('mode', 'install'); assert(pressed('install'), 'the mode cannot be changed while it starts'); assert.deepEqual(list, [], 'its parts can be taken out while it starts'); g.win.fire('keydown', { key: '4', code: 'Digit4', target: {} }); assert(pressed('clean'), 'the keys do not work while it starts'); g.press('mode', 'install'); g.press('hold', 0); const was = g.$('panel').innerHTML; g.press('turn'); assert.equal(g.$('panel').innerHTML, was, 'the PC turned round while it starts');
+  await until(() => list.length || !g.$('panel').innerHTML.includes('…'), 'the start'); assert(pressed('install'), 'starting up changed the mode back');
 }
 { // A damaged save is kept aside, and the game still starts.
   disk.set('pc-workshop', '{"v":2'); const g = open(); assert.equal(disk.get('pc-workshop-damaged'), '{"v":2'); assert(g.$('dialog').innerHTML.includes('could not be opened')); assert.equal(g.$('go-on').hidden, true);

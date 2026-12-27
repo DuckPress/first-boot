@@ -28,13 +28,13 @@ export function createStudio(renderer, reflections) {
     return page.toDataURL('image/jpeg', 0.9);
   }
   // Stands back just far enough to fit it all in, a little above and to the left.
-  function frame(thing, w, h) {
+  function frame(thing, w, h, inside = false) {
     scene.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(thing); const middle = b.getCenter(new THREE.Vector3()); const size = b.getSize(new THREE.Vector3());
     camera.aspect = w / h; camera.updateProjectionMatrix();
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const far = Math.max((size.y * 0.6 + size.z * 0.25) / tan, (size.x * 0.58 + size.z * 0.28) / tan / camera.aspect) + size.z * 0.5;
-    camera.position.copy(middle).add(new THREE.Vector3(-0.42, 0.34, 1).normalize().multiplyScalar(far * 1.08)); camera.lookAt(middle);
+    camera.position.copy(middle).add(new THREE.Vector3(...(inside ? [-0.1, 0.12, 1] : [-0.42, 0.34, 1])).normalize().multiplyScalar(far * (inside ? 0.88 : 1.08))); camera.lookAt(middle);
   }
   const PAPER = 0xdfe5e9;
   function photo(id, w = 480, h = 360) { // twice the size it is usually shown at, so it stays sharp on the product page
@@ -56,9 +56,10 @@ export function createStudio(renderer, reflections) {
     if (tall === 'ram') { inner.rotation.y = Math.PI / 2; } else if (tall === 'gpu' || tall === 'card') inner.rotation.x = side === 2 ? 1.2 : -0.9; else if (tall === 'hdd' || tall === 'ssd') inner.rotation.x = side === 2 ? -1.2 : 0.9; else if (tall === 'cooler' && side === 2) inner.rotation.x = -0.5;
     g.add(inner); g.rotation.y = (side * Math.PI) / 2; scene.add(g); frame(g, 640, 420); album.set(key, snap(scene, camera, 640, 420, PAPER)); scene.remove(g); free(g); return album.get(key);
   }
-  function photoPc(owner, pc, w = 440, h = 372) {
+  // `inside` looks straight in from close by, for whoever wants to see what is in it and not which case it is.
+  function photoPc(owner, pc, inside = false, w = 440, h = 372) {
     if (!pcs.has(owner)) {
-      pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); pcs.set(owner, snap(scene, camera, w, h, PAPER)); pcView.set(null);
+      pcView.set({ ...pc, on: false }); frame((inside && pcView.part('case')) || pcView.group, w, h, inside); pcs.set(owner, snap(scene, camera, w, h, PAPER)); pcView.set(null);
     }
     return pcs.get(owner);
   }

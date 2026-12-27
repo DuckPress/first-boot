@@ -26,7 +26,7 @@ C = thing('held plug'); block(C, 18, 13, 22, 0, 0, -3, INK, 1.4, 2); block(C, 15
 for k, c in enumerate((0xd8b12c, 0x1b2024, 0xb3261e, 0x1b2024)): x = (k - 1.5) * 3.8; line(C, [(x, 0, 6), (x, -5, 22), (x * 1.1 + 4, -30, 48), (x * 1.2 + 14, -84, 84), (x * 1.2 + 26, -190, 130)], 1.7, R(c), 7)
 # ---- Parcel knife
 C = thing('held knife'); block(C, 11, 19, 104, 0, 0, 0, ORA, 4, 4); block(C, 12.2, 9, 62, 0, -3, 12, INK, 2.5, 3); block(C, 4, 3.4, 15, 0, 9.8, -20, INK, 1, 2); [block(C, 4.4, 1, 1.4, 0, 11.6, -26 + k * 3, INK, 0.3, 1) for k in range(5)]; block(C, 7, 13, 6, 0, 0, -53, SH(0x8b979f), 1, 2)
-plate(C, [(mm(-84), mm(-6)), (mm(-54), mm(-6)), (mm(-54), mm(6)), (mm(-74), mm(6))], [], mm(0.8), SH(0xdfe5e8), axis='x', edge=0.0005).matrix_world = Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1)))
+plate(C, [(mm(-6), mm(-84)), (mm(-6), mm(-52)), (mm(6), mm(-52)), (mm(6), mm(-74))], [], mm(0.8), SH(0xdfe5e8), axis='x', edge=0.0005)  # as (y, z)
 # ---- Sledgehammer
 C = thing('held hammer'); rod(C, [(13, 91), (16, 89), (16.5, 84), (14.5, 70), (14.5, -300), (16, -395), (15, -455)], col(0xb98652, 0.6, 0.0), 24); rod(C, [(15.6, 60), (15.6, -36)], INK, 24)
 box(C, mm(60), mm(150), mm(60), 0, 0, mm(-425), col(0x59636b, 0.45, 0.8), mm(7), 2); [box(C, mm(54), mm(6), mm(54), 0, mm(s * 77), mm(-425), SH(0xaab4ba), mm(3), 2) for s in (-1, 1)]

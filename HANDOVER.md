@@ -18,7 +18,7 @@ Read this first, then the files it points to. Last updated 27 December 2026, lat
 
 | Where | Version |
 |---|---|
-| `dist/First Boot for Windows.zip`, or `First Boot.exe` in the folder beside it | Built on 28 December 2026, after the first notes from playing. Not in git, 158 MB, and not signed, so Windows may warn. Build it again after every change that the user should see: `npm run exe`, then pack the folder |
+| `dist/First Boot for Windows.zip`, or `First Boot.exe` in the folder beside it | Built on 28 December 2026, with everything in this file up to the new hands. Not in git, 158 MB, and not signed, so Windows may warn. Build it again after every change that the user should see: `npm run exe`, then pack the folder |
 | This folder, served on a port | The newest: see "Run and test" |
 | https://duckpress.github.io/first-boot/ | The old one from 26 December 2026 |
 
@@ -200,7 +200,7 @@ Asked for on 27 December 2026, and settled in two rounds of questions. All three
 - A new file on the shop computer, “First week”, has the basics to read again
 
 **The hands.** The research is in `reports/Hands holding repair tools.md`. The tools used to lie along the fingers, which went through them.
-- `src/handbones.js` has the bones and sizes, `tools/hand.py` models the skin in Blender (`node tools/hand.mjs <blender>`, 16 seconds), and `src/handskin.js` is the result: 4,960 faces (`test-view.js` allows 5,000). The wrist bends now. On 28 December 2026 it was shaped again, because the user still saw webs: no sheet of skin between thumb and first finger any more, but a muscle with a hollow edge; the skin between the fingers ends near the knuckles; knuckles and cords on the back; nails that follow the fingertips
+- `src/handbones.js` has the bones and sizes, `tools/hand.py` models the skin in Blender (`node tools/hand.mjs <blender>`, 5 seconds), and `src/handskin.js` is the result: 6,300 faces, and `test-view.js` allows 7,000. **Made anew on 28 December 2026**, after the user had said twice that it looked webbed and odd, and sent a picture of how a hand is modelled from a block. The palm is a cage of 26 corners round, with three columns running up to every finger and a narrow strip between two fingers; the fingers and the thumb are pulled out of it in rings of eight; and one round of Catmull-Clark rounds it all off. No more blobs melted together. Shape it through `palm()`, `digit()` and `FIRST` (where the fingers part). The nails are dropped on to the finished skin. The hand at rest is more open (`POSES.relaxed`)
 - `src/held.js` says how large each tool is, how it lies in the palm, and where it points on the screen (`aim`, `roll`, `rest`). `node tools/grips.mjs` closes the fingers until they touch and writes `src/grips.js`. **Run it after every change to the bones or to a tool**: a test fails otherwise
 - The tools are modelled in `tools/parts/held.py`, as the group `held` of `tools/parts.mjs`. Never call `finish()` in such a file: the pipeline does, and twice turns everything by 90 degrees
 - PC parts are held by their edge, nearly as large as they are. The parcel knife and the hammer are in the hand now, the hammer in both
@@ -253,6 +253,23 @@ All of `main.js` and `computer.js` was read, and in `rules.js` the money, saves,
 New fields on a PC: `grime`, `thin`, `slack` and `frontOff`. All may be missing, and strange values out of a file are ignored. The number of the job decides them and no dice, so the results of seeded tests did not move.
 
 To look at the real game without touching a shop: open it in an Electron window at `x: -4000`, on port 5197, with a save of its own. A window that is hidden draws only two pictures a second, and then the camera has not arrived yet.
+
+### More notes from playing, 28 December 2026
+
+- **The hands look odd**, with a picture of a hand modelled from a block: made anew, see "The hands"
+- **Sieve jumps to the top with every tick**: `redraw()` in `main.js` keeps the place in every list that has a `data-scroll`. The list of parts on the bench had the same fault. Any new list that scrolls and is drawn again needs that attribute. The Remove button stays in sight
+- While a PC starts up, the mode and a part can be chosen already (`MEANWHILE` in `main.js`). The PC itself stays locked
+- Found on the way: the blade of the parcel knife hung in the air beside it, since the day it was modelled
+
+### Three improvements, 28 December 2026
+
+Claude suggested ten, and the user said to go with Claude's own choice. These were the first three. **The next one in that order: graphics plugs that melt.** Not started, in the order they were listed: names for the songs and a favourite, the two short freezes, a brush and a cloth, customers who mention details, handheld game PCs.
+
+- **Stories are marked in the mail**: "Story, part 2 of 3", and "The end of a story" on the last letter (`last` on a mail). The ticket says it too
+- **Before and after**: a PC that came to be cleaned goes home with two pictures. `accept()` keeps how it came in `job.came`, and `beforeAndAfter()` hands over the two PCs. The pictures are taken once the pop-up is open, or it would come 0.4 seconds late
+- **Quiet first days**: `hurryMail()` brings the next letter at once when there is nothing left to do, and in the first five days two small jobs stand by in `state.spare`. That alone did little (34% of the first five days with nothing to do became 29%), because the shelf stood full of PCs waiting for parts. So a shop now starts with **five places and not four**, and six with the bigger shelf: 20%. An average player went from 13% to 7%
+
+`pacing.js` only orders parts in name, so it tells `hurryMail()` itself when its player is idle.
 
 ### Speed
 
@@ -523,7 +540,7 @@ Browser testing tips:
 - `createPace()` draws a little smaller, down to 70%, in both qualities, but only when the graphics card itself is too slow. Firefox cannot tell the game how busy the card is, so there it never draws smaller. Instead `hopeless()` times the card on the title screen, and a card that could not reach 28 pictures a second loses high quality, once. Never make that switch during play: every surface is prepared again, which froze Firefox for almost 6 seconds.
 - `boot(pc)` says what a player sees when they press power, in the order a real PC would fail. Two faults that one repair can swap must not share their words: taking the cooler off for paste also unplugs it, and with one text for both, the paste seemed to do nothing.
 - The side panel comes on and off with the power on. Anything else done to a PC switches it off.
-- Four PCs fit in a new shop. The shelf and the second bench add one each, and the three rooms two each, which makes twelve.
+- Five PCs fit in a new shop. The shelf and the second bench add one each, and the three rooms two each, which makes thirteen. Without the back room there is no place for more than eight, see `maxJobs()`.
 - Jobs come by mail all day. `state.later` holds them with their times, thought up in the morning, and `bringMail()` delivers them.
 - The street is eight shapes with light and shade painted into their corners once. No lamp in the shop shines on it: `relight()` hands it the colour of the day through `street.set()`. It has its own haze, because fog in three.js would change the shader of everything indoors too.
 - A customer's walk starts out on the pavement. The bell and the message come from `onEnter`, when they reach the door.

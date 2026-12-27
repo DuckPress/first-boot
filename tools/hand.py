@@ -7,99 +7,106 @@ D = json.load(open(f'{WORK}/hand.json')); WR = D['wrist']
 bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True); scene = bpy.context.scene
 bones = [Matrix([m[i::4] for i in range(4)]) for m in D['bones']]  # three.js writes them down by columns
 
-def ring(m, w, d, sides=20, square=2.5, up=0.0, flat=1.0):
-    """A softly square section, across a bone. `flat` presses the palm side in."""
-    out = []
-    for k in range(sides):
-        a = 2 * math.pi * k / sides; c, s = math.cos(a), math.sin(a); p = 2 / square
-        x = math.copysign(abs(c) ** p, c) * w / 2; y = math.copysign(abs(s) ** p, s) * d / 2
-        out.append(m @ Vector((x, (y * flat if y < 0 else y) + up, 0)))
-    return out
-
-def loft(rings, caps=True):
-    bm = bmesh.new(); rows = [[bm.verts.new(p) for p in r] for r in rings]; n = len(rows[0])
-    for a, b in zip(rows, rows[1:]):
-        for k in range(n): bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
-    if caps: bm.faces.new(rows[0]); bm.faces.new(rows[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new('m'); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new('m', me); scene.collection.objects.link(o); return o
-
-def ball(at, size, turn=None):
-    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=1); me = bpy.data.meshes.new('b'); m = Matrix.Translation(at) @ (turn or Matrix()) @ Matrix.Diagonal((*size, 1)); bm.transform(m); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new('b', me); scene.collection.objects.link(o); return o
-
+# The hand is modelled as a sculptor of low shapes would: a block for the palm, whose front is divided into four fingers with a narrow strip between them, fingers and a thumb
+# pulled out of it ring by ring, and then the whole cage rounded off at once (Catmull-Clark). So the rows of faces run from the wrist into every finger, and nothing is glued on.
 at = lambda m, z: m @ Matrix.Translation((0, 0, -z))
 lerp = lambda a, b, t: a + (b - a) * t
-def slim(f):  # how deep a fingertip still is, `f` of the way along it: the nail follows it
-    table = ((0, 1.0), (0.56, 1.0), (0.72, 0.95), (0.86, 0.82), (1, 0.62))
+def along(table, f):
     for (a, x), (b, y) in zip(table, table[1:]):
-        if f <= b: return lerp(x, y, (f - a) / (b - a))
+        if f <= b: t = (f - a) / (b - a); return lerp(x, y, t * t * (3 - 2 * t))
     return table[-1][1]
-solid = []; nails = []
-for i, d in enumerate(D['digits']):
-    B = bones[2 + i * 3: 5 + i * 3]; L = d['long']; w, h = d['wide'], d['deep']; thumb = i == 4; rows = []
-    # Halfway between two pieces the section stands halfway as well, so the skin runs round the bend.
-    def joint(a, b):
-        q = a.to_quaternion().slerp(b.to_quaternion(), 0.5); return Matrix.Translation(b.to_translation()) @ q.to_matrix().to_4x4()
-    rows += [ring(at(B[0], z), w[0], h[0]) for z in (-6, 4)] + [ring(at(B[0], L[0] * f), lerp(w[0], w[1], f * 1.6 if f < 0.6 else 1), lerp(h[0], h[1], f * 1.6 if f < 0.6 else 1), flat=1.06) for f in (0.3, 0.5, 0.7)]
-    rows += [ring(at(B[0], L[0] - 5), w[2] - 0.6, h[2] - 0.5), ring(joint(B[0], B[1]), w[2], h[2], up=0.7), ring(at(B[1], 5), w[2] - 0.7, h[2] - 0.8)]
-    rows += [ring(at(B[1], L[1] * 0.52), w[3], h[3], flat=1.08), ring(at(B[1], L[1] - 4), w[4] + 0.2, h[4] + 0.3), ring(joint(B[1], B[2]), w[4], h[4], up=0.4), ring(at(B[2], 4), w[4], h[4], flat=1.04)]
-    for f, k, t in ((0.38, 1.0, 1.0), (0.56, 1.01, 1.0), (0.72, 0.96, 0.93), (0.86, 0.8, 0.74), (0.95, 0.52, 0.46), (0.995, 0.2, 0.16)): rows.append(ring(at(B[2], L[2] * f), w[5] * k, h[5] * t, up=-0.6 * f, flat=1.1, square=2.3))
-    solid.append(loft(rows))
-    if not thumb: solid.append(ball(B[0].to_translation() + Vector((0, h[0] * 0.2, 0)), (w[0] * 0.44, h[0] * 0.41, 9)))  # the knuckle
-    # The nail: a curved tile that starts halfway along the last piece.
-    nw, start, end = w[5] * (0.37 if thumb else 0.35), L[2] * 0.5, L[2] * 0.9; grid = []
-    for a in range(7):
-        f = a / 6; z = lerp(start, end, f); row = []
-        for b in range(9):
-            u = b / 4 - 1; edge = 0.86 + 0.14 * math.sin(math.pi * min(1, f * 1.7) / 2); x = nw * u * edge
-            z2 = z + (1 - abs(u) ** 2.4) * (2.0 if a == 6 else 0) - (1 - abs(u) ** 2.0) * (1.6 if a == 0 else 0); row.append(at(B[2], z2) @ Vector((x, h[5] * 0.5 * slim(z2 / L[2]) * (1.0 - 0.38 * u * u) + 0.75 - 0.6 * z2 / L[2], 0)))
-        grid.append(row)
-    nails.append((4 + i * 3, grid, B[2].to_3x3() @ Vector((0, 1, 0))))
-P = Matrix.Translation((0, 0, WR))
-# The palm: thick at the heel, wide at the knuckles, a little arched, and hollow in the middle.
-def slab(z, x, w, d, y=0.0, sq=2.8, tilt=0.0, flat=1.0): return ring(P @ Matrix.Translation((x, y, -z)) @ Matrix.Rotation(math.radians(tilt), 4, 'Z'), w, d, sides=28, square=sq, flat=flat)
-solid.append(loft([slab(-4, 0, 59, 42, sq=2.3), slab(8, 1, 63, 39), slab(24, 2, 70, 35, -1), slab(42, 3, 77, 31, -1), slab(60, 4, 79, 27.5, -0.5), slab(72, 4.5, 77, 24, -1, tilt=-3), slab(79, 3.5, 68, 20, -2, tilt=-4), slab(84, 2, 48, 13, -3)]))
-base, knuckle = bones[14].to_translation(), bones[15].to_translation()
-turn = (bones[14].to_3x3()).to_4x4()
-solid += [ball(base.lerp(knuckle, 0.42) + Vector((5, -3, 0)), (15, 15.5, 29), turn), ball(Vector((-14, -9, WR - 24)), (17, 12, 22)), ball(Vector((26, -8, WR - 26)), (13, 12.5, 29)), ball(Vector((30, -7, WR - 55)), (10, 11, 20))]  # the pads of the thumb and of the little finger
-# The muscle between the thumb and the first finger. It ends in a hollow curve, deep in the hand: stretched straight across, it looks like the foot of a duck.
-for u in (0.0, 0.16, 0.33, 0.5, 0.67, 0.84, 1.0):
-    far = 0.34 + 0.34 * abs(2 * u - 1) ** 2
-    for k in range(6):
-        t = far * k / 5; edge = base.lerp(knuckle, t).lerp(Vector((-18, -3, WR - 17 - 64 * t)), u); solid.append(ball(edge, (8 - 3.4 * (k / 5) ** 2,) * 3))
-# Between the fingers the skin slopes down from the knuckles to a narrow saddle on the side of the palm.
-for a, b in ((2, 5), (5, 8), (8, 11)):
-    for z, y, size in ((-7, 0.5, 6), (-2, -2, 5), (2.5, -4.5, 4), (5.5, -6.5, 3)): solid.append(ball(at(bones[a], z).to_translation().lerp(at(bones[b], z).to_translation(), 0.5) + Vector((0, y, 0)), (size, size * 0.85, size)))
-# The cords over the back of the hand, from the wrist to each knuckle.
-for i in range(4):
-    k = bones[2 + i * 3].to_translation(); a = Vector((k.x * 0.28 + 1, 14.2, WR - 14)); b = k + Vector((0, 8.6, 3))
-    for t in range(13): f = t / 12; c = a.lerp(b, f); c.y += 1.6 * math.sin(math.pi * f); solid.append(ball(c, (2.7, 2.2, 4.6)))
-# The forearm: narrow just behind the wrist, nearly round halfway up. And the bump of the bone on the little finger's side.
-arm = [(-3, 60, 43), (12, 57.5, 43.5), (26, 56, 45), (51, 57, 49), (77, 60, 55), (103, 66, 62), (128, 73, 69), (154, 81, 74), (196, 92, 79)]
-solid.append(loft([ring(Matrix.Translation((0, 0, WR + z)), w, d, sides=28, square=2.15) for z, w, d in arm])); solid.append(ball(Vector((17, 9.5, WR + 18)), (9, 9.5, 15))); solid.append(ball(Vector((22, 0, WR - 2)), (9.5, 11, 19)))  # and flesh where it meets the pad, or the skin folds there
+FULL = 1.1  # rounding a cage of eight sides off makes it this much thinner
+def eight(m, w, d, up=0.0, belly=1.0):
+    """Eight corners round a bone, from the back on the left, over the back, to the palm side and round again. `belly` is how full the palm side is."""
+    x, y = w / 2 * FULL, d / 2 * FULL; k = 0.74
+    return [m @ Vector((a, b + up, 0)) for a, b in ((-x * k, y * k), (0, y), (x * k, y * k), (x, 0), (x * k, -y * k * belly), (0, -y * belly), (-x * k, -y * k * belly), (-x, 0))]
+bm = bmesh.new(); put = lambda points: [bm.verts.new(p) for p in points]
+def skin(a, b):
+    """Joins two rings of eight, turned so that nothing twists."""
+    best = min(((k, way) for k in range(8) for way in (1, -1)), key=lambda o: sum((a[n].co - b[(o[0] + o[1] * n) % 8].co).length for n in range(8)))
+    c = [b[(best[0] + best[1] * n) % 8] for n in range(8)]
+    for n in range(8): bm.faces.new((a[n], a[(n + 1) % 8], c[(n + 1) % 8], c[n]))
+def half(a, b): return Matrix.Translation(b.to_translation()) @ a.to_quaternion().slerp(b.to_quaternion(), 0.5).to_matrix().to_4x4()
 
-# One skin over all of it.
-bpy.ops.object.select_all(action='DESELECT')
-for o in solid: o.select_set(True)
-bpy.context.view_layer.objects.active = solid[0]; bpy.ops.object.join(); hand = bpy.context.object; hand.name = 'hand'
-def apply(kind, **how):
-    m = hand.modifiers.new(kind, kind)
-    for k, v in how.items(): setattr(m, k, v)
-    bpy.ops.object.modifier_apply(modifier=m.name)
-apply('REMESH', mode='VOXEL', voxel_size=1.15, adaptivity=0.0); apply('SMOOTH', factor=0.5, iterations=9)
-# Creases on the inside of the joints, and over the knuckles.
-me = hand.data; me.update()
-for i, d in enumerate(D['digits']):
-    for n in (1, 2):
-        m = bones[2 + i * 3 + n]; prev = bones[1 + i * 3 + n]; way = (m.to_3x3() @ Vector((0, 0, -1)) + prev.to_3x3() @ Vector((0, 0, -1))).normalized(); up = m.to_3x3() @ Vector((0, 1, 0)); c = m.to_translation(); reach = d['wide'][2 if n == 1 else 4] * 0.75
-        for v in me.vertices:
-            r = v.co - c; s = r.dot(way)
-            if abs(s) < 5 and r.length < reach * 1.25 and (r - way * s).length < reach: k = math.exp(-(s / 1.3) ** 2); v.co += -v.normal * k * (0.75 if r.dot(up) < 0 else 0.3)
-apply('SMOOTH', factor=0.4, iterations=2)
-full = len(me.loop_triangles) or (me.calc_loop_triangles() or len(me.loop_triangles)); apply('DECIMATE', ratio=D['faces'] / full); me = hand.data
+# The rings of a finger or the thumb, from `first` (how far along its first piece it leaves the palm) to the tip.
+def digit(i, first):
+    d = D['digits'][i]; B = bones[2 + i * 3: 5 + i * 3]; L = d['long']; w, h = d['wide'], d['deep']; thumb = i == 4; out = []
+    if thumb: out += [eight(at(B[0], L[0] * 0.62), w[0] * 0.98, h[0] * 0.98), eight(at(B[0], L[0] - 7), w[2] * 1.04, h[2] * 1.04)]
+    else: out += [eight(at(B[0], first), w[0] * 0.93, h[0] * 0.88), eight(at(B[0], L[0] * 0.56), w[1] * 0.98, h[1] * 0.98, belly=1.06), eight(at(B[0], L[0] - 6), w[2] * 0.95, h[2] * 0.94)]
+    out += [eight(half(B[0], B[1]), w[2] * 0.98, h[2] * 0.99, up=0.8), eight(at(B[1], 6), w[2] * 0.93, h[2] * 0.92), eight(at(B[1], L[1] * 0.55), w[3] * 0.98, h[3] * 0.98, belly=1.08), eight(at(B[1], L[1] - 5), w[4] * 0.98, h[4] * 0.96)]
+    out += [eight(half(B[1], B[2]), w[4] * 0.99, h[4] * 0.99, up=0.5), eight(at(B[2], 5), w[4] * 0.98, h[4] * 0.95), eight(at(B[2], L[2] * 0.52), w[5] * 1.03, h[5] * 1.0, up=-0.3, belly=1.12), eight(at(B[2], L[2] * 0.8), w[5] * 0.93, h[5] * 0.84, up=-0.7, belly=1.12), eight(at(B[2], L[2] * 0.975), w[5] * 0.6, h[5] * 0.5, up=-1.2)]
+    return out, at(B[2], L[2] * 1.03) @ Vector((0, -1.4, 0))
+def pull(ring, rings, tip):
+    for r in rings: r = put(r); skin(ring, r); ring = r
+    c = bm.verts.new(tip)
+    for n in range(0, 8, 2): bm.faces.new((c, ring[n], ring[n + 1], ring[(n + 2) % 8]))
+
+# The palm. Three columns of corners run up to every finger, on the back and on the inside, and one along each edge of the hand.
+FIRST = 10  # the skin between the fingers, in millimetres past the knuckles
+F = [digit(i, FIRST) for i in range(4)]; starts = [bones[2 + i * 3].to_translation() for i in range(4)]
+xw = [lerp(-24, 24, c / 11) for c in range(12)]  # the columns at the wrist
+ROWS = (0.0, 0.13, 0.30, 0.47, 0.64, 0.82, 1.0)
+def column(c):
+    i, part = divmod(c, 3); s = starts[i]; side = (-1, 0, 1)[part]; far = WR - s.z; half_w = D['digits'][i]['wide'][0] * 0.385
+    return s.x + side * half_w, s.y, far, side, abs(c - 5.5) / 5.5
+def palm(f):
+    top, low = [], []
+    for c in range(12):
+        x, y, far, side, edge = column(c); z = WR - far * f; g = along(((0, 0), (0.3, 0.36), (0.64, 0.8), (1, 1)), f); px = lerp(xw[c], x, g)
+        back = along(((0, 19.5), (0.13, 17.5), (0.3, 15.2), (0.64, 13.2), (0.82, 12.4), (1, 12.8)), f) + y * f
+        back += (1.5 if side == 0 else -2.1) * along(((0, 0), (0.47, 0.2), (0.82, 0.55), (1, 1)), f)  # a cord runs to each knuckle, and the hand dips between them
+        back -= edge ** 4 * along(((0, 7), (0.5, 5), (1, 2.4)), f)
+        u = c / 11; thenar = math.exp(-((u - 0.1) / 0.24) ** 2) * along(((0, 0.2), (0.25, 1), (0.6, 0.55), (1, 0)), f); hypo = math.exp(-((u - 0.93) / 0.24) ** 2) * along(((0, 0.3), (0.3, 1), (0.75, 0.5), (1, 0)), f)
+        inside = along(((0, 17), (0.13, 15), (0.47, 11), (0.82, 11.5), (1, 12)), f) + thenar * 7 + hypo * 6 - edge ** 4 * along(((0, 6), (1, 2.5)), f) - y * f * 0.6
+        top.append(Vector((px, back, z))); low.append(Vector((px, -inside, z)))
+    out = along(((0, 5.5), (0.5, 4.6), (1, 2.6)), f)
+    return top, low, (top[0] + low[0]) / 2 + Vector((-out, 0.5, 0)), (top[11] + low[11]) / 2 + Vector((out, 0, 0))
+def loop(top, low, left, right): return put([*top, right, *reversed(low), left])  # 26 corners: 0-11 the back, 12 the edge at the little finger, 13-24 the inside, 25 the edge at the thumb
+sections = []
+for z, w, d in ((154, 81, 74), (103, 67, 62), (62, 58.5, 53), (32, 55.5, 45.5), (13, 55.5, 41)):  # the forearm, narrow just behind the wrist
+    pts = []
+    for n in range(26):
+        if n < 12: a = lerp(155, 25, n / 11)
+        elif n == 12: a = 0
+        elif n < 25: a = lerp(-25, -155, (n - 13) / 11)
+        else: a = 180
+        a = math.radians(a); bump = 2.2 * math.exp(-((z - 15) / 11) ** 2) * math.exp(-((math.degrees(a) - 42) / 26) ** 2); pts.append(Vector((math.cos(a) * (w / 2 * 1.02 + bump), math.sin(a) * (d / 2 * 1.02 + bump), WR + z)))
+    sections.append(put(pts))
+sections += [loop(*palm(f)) for f in ROWS]
+# The front row belongs to the fingers already: the first ring of each.
+base = [put(rings[0]) for rings, _ in F]
+front = [v for b in base for v in b[0:3]] + [base[3][3]] + [v for b in reversed(base) for v in b[4:7]] + [base[0][7]]
+sections.append(front); THUMB = (6, 8)  # the two rows that the thumb grows out of
+for r, (a, b) in enumerate(zip(sections, sections[1:])):
+    for n in range(26):
+        if r in range(*THUMB) and n in (24, 25): continue
+        bm.faces.new((a[n], a[(n + 1) % 26], b[(n + 1) % 26], b[n]))
+for a, b in zip(base, base[1:]): bm.faces.new((a[2], b[0], b[7], a[3])); bm.faces.new((a[3], b[7], b[6], a[4]))  # the strips between the fingers
+end = bm.verts.new(sum((v.co for v in sections[0]), Vector()) / 26)
+for n in range(0, 26, 2): bm.faces.new((end, sections[0][n], sections[0][n + 1], sections[0][(n + 2) % 26]))
+for b, (rings, tip) in zip(base, F): pull(b, rings[1:], tip)
+a, b, c = (sections[THUMB[0] + k] for k in range(3)); pull([a[0], b[0], c[0], c[25], c[24], b[24], a[24], a[25]], *digit(4, 0))
+bm.verts.remove(b[25]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+me = bpy.data.meshes.new('hand'); bm.to_mesh(me); bm.free(); hand = bpy.data.objects.new('hand', me); scene.collection.objects.link(hand)
+bpy.ops.object.select_all(action='DESELECT'); hand.select_set(True); bpy.context.view_layer.objects.active = hand
+m = hand.modifiers.new('round', 'SUBSURF'); m.levels = m.render_levels = 1; m.use_limit_surface = True; bpy.ops.object.modifier_apply(modifier=m.name)
+me = hand.data
 for p in me.polygons: p.use_smooth = True
 me.update(); me.calc_loop_triangles()
+
+# The nails lie on the finished skin: each corner is dropped on to it from above, and the rim sinks in a little.
+under = BVHTree.FromObject(hand, bpy.context.evaluated_depsgraph_get()); nails = []
+for i, d in enumerate(D['digits']):
+    B = bones[4 + i * 3]; L = d['long'][2]; nw = d['wide'][5] * (0.36 if i == 4 else 0.345); start, stop = L * 0.5, L * 0.89; grid = []; up = B.to_3x3() @ Vector((0, 1, 0))
+    for a in range(7):
+        f = a / 6; row = []
+        for b in range(9):
+            u = b / 4 - 1; x = nw * u * (0.9 + 0.1 * math.sin(math.pi * f)); z = lerp(start, stop, f) - (1 - abs(u) ** 2.2) * (1.9 if a == 0 else 0) + (1 - abs(u) ** 2.2) * (1.5 if a == 6 else 0)
+            hit = under.ray_cast(at(B, z) @ Vector((x, 30, 0)), -up); rim = max(abs(u) ** 6, 1.0 if a == 0 else 0.0); q = hit[0] if hit[0] is not None else at(B, z) @ Vector((x, d['deep'][5] * 0.4, 0))
+            row.append(q + (hit[1] if hit[1] is not None else up) * lerp(0.55, 0.3 if a > 4 else 0.2, rim))  # the rim stays just above the skin: dipping in and out of it, it looked frayed
+        grid.append(row)
+    nails.append((4 + i * 3, grid, up))
 
 # Which bones every point follows. Along a finger it goes over from one to the next across the bend.
 def ease(s, w): t = max(0.0, min(1.0, (s + w) / (2 * w))); return t * t * (3 - 2 * t)

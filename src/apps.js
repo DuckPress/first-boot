@@ -9,6 +9,7 @@ import { RANKS, GOALS, FINALE, FINALE_LEVEL } from './goals.js';
 import { ICONS, SIGNS, GOAL_SIGNS } from './icons.js';
 import { GUIDES, pageOf, seek, marked } from './guides.js';
 import { plateHtml } from './plates.js';
+import { TALES } from './tales.js';
 import * as R from './rules.js';
 
 export const APPS = {
@@ -33,6 +34,9 @@ export function letters({ state }) {
   const jobs = state.inbox.map((j) => ({ id: j.id, day: j.arrived, from: j.name, subject: j.subject, text: j.text, kind: 'job', read: j.read, job: j }));
   return [...jobs, ...state.mails].sort((a, b) => b.day - a.day || b.id - a.id);
 }
+// A regular who comes back has a story, told in letters: which part this one is.
+const part3 = (m) => (m.job?.tale ? `Story, part ${m.job.tale} of ${TALES[m.from]?.visits.length || 3}` : m.last ? 'The end of a story' : '');
+const storyTag = (m) => (part3(m) ? ` <span class="tag story">${part3(m)}</span>` : '');
 const quiet = (m) => ['receipt', 'bank', 'junk'].includes(m.kind); // nobody is waiting for an answer to these
 const inFolder = (m, f) => (f === 'inbox' ? !quiet(m) : f === 'jobs' ? m.kind === 'job' || m.kind === 'offer' : f === 'paid' ? m.kind === 'receipt' || m.kind === 'bank' : m.kind === 'junk');
 export const unread = (state) => letters({ state }).filter((m) => !m.read && !quiet(m)).length;
@@ -41,12 +45,12 @@ function mail(k) {
   const full = state.jobs.length >= R.maxJobs(state);
   const read = () => {
     const j = open.job; const o = open.offer; const no = o && !open.signed ? R.whyNotSign(state, open) : '';
-    return `<header>${face(open.from)}<div><h3>${esc(open.subject)}${j?.rush ? ' <span class="tag">Rush</span>' : ''}</h3><small>From <b>${esc(open.from)}</b> to ${esc(R.shopName(state) || 'you')}, ${dayName(k, open.day).toLowerCase()}</small></div></header>
+    return `<header>${face(open.from)}<div><h3>${esc(open.subject)}${j?.rush ? ' <span class="tag">Rush</span>' : ''}${storyTag(open)}</h3><small>From <b>${esc(open.from)}</b> to ${esc(R.shopName(state) || 'you')}, ${dayName(k, open.day).toLowerCase()}</small></div></header>
       <div class="body"><p class="letter">${esc(open.text)}</p>${j ? `<div class="card"><b>${k.payText(j)}</b><span>${j.rush ? `${k.money(j.rush.extra)} more if it is ready by ${R.clockText(j.rush.by)} today.` : `You would have ${k.many(R.jobDays(state, j), 'day')}.`}</span></div>` : ''}${o ? `<div class="card"><b>${o.pcs} PCs at ${k.money(o.pay)} each, and ${k.money(o.bonus)} when the last one is done.</b><span>All the same, and they send the parts. You would have ${k.many(o.days, 'day')}. This offer stands for ${k.many(OFFER_DAYS, 'day')}.</span></div>` : ''}</div>
       <footer>${j ? (full ? '<p class="bad">Every place in the shop is taken. Finish something first.</p>' : `<button class="main" data-act="accept" data-id="${j.id}" data-key="accept-${j.id}">↩ Reply: “Bring it in”</button>`) : `${o ? open.signed ? '<p class="good">✓ Signed</p>' : `<button class="main" data-act="sign" data-id="${open.id}" data-key="sign-${open.id}" ${no ? 'disabled' : ''}>Sign the contract</button>${no ? `<p class="bad">${no}</p>` : ''}` : ''}<button data-act="bin" data-id="${open.id}" data-key="bin-${open.id}">Delete</button>`}</footer>`;
   };
   return `<div class="mail ${open ? 'reading' : ''}"><nav aria-label="Folders">${Object.entries(FOLDERS).map(([f, name]) => { const n = all.filter((m) => inFolder(m, f) && !quiet(m) && !m.read).length; return `<button data-act="folder" data-id="${f}" data-key="folder-${f}" aria-pressed="${ui.folder === f}">${name}${n ? `<b>${n}</b>` : ''}</button>`; }).join('')}<small>${state.jobs.length} of ${R.maxJobs(state)} places in the shop are taken.${state.contract ? `<br>${CONTRACTS[state.contract.kind].name}: ${state.contract.done} of ${state.contract.total} done.` : ''}</small></nav>
-    <ul class="list" data-scroll="mail">${list.map((m) => `<li><button data-act="mail" data-id="${m.id}" data-key="mail-${m.id}" class="${m.read ? '' : 'new'}" aria-pressed="${m === open}">${face(m.from)}<span><b>${esc(m.from)}</b><i>${dayName(k, m.day)}</i></span><strong>${esc(m.subject)}</strong><small>${m.job ? `${k.money(m.job.pay)}${m.job.rush ? ', rush' : ''} · ` : ''}${esc(m.text.slice(0, 60))}</small></button></li>`).join('') || '<li class="none">Nothing here.</li>'}</ul>
+    <ul class="list" data-scroll="mail">${list.map((m) => `<li><button data-act="mail" data-id="${m.id}" data-key="mail-${m.id}" class="${m.read ? '' : 'new'}" aria-pressed="${m === open}">${face(m.from)}<span><b>${esc(m.from)}</b><i>${dayName(k, m.day)}</i></span><strong>${esc(m.subject)}</strong>${storyTag(m)}<small>${m.job ? `${k.money(m.job.pay)}${m.job.rush ? ', rush' : ''} · ` : ''}${esc(m.text.slice(0, 60))}</small></button></li>`).join('') || '<li class="none">Nothing here.</li>'}</ul>
     <article data-scroll="letter">${open ? `<button class="all" data-act="mail" data-id="" data-key="mail-up">‹ All mail</button>${read()}` : `<div class="empty">${ICONS.mail}<p>Choose a message to read it.</p></div>`}</article></div>`;
 }
 

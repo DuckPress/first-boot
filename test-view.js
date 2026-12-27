@@ -39,7 +39,7 @@ const only = process.argv[2]; assert(!only || ['shapes', 'parts', 'sizes'].inclu
 const FLAT = { case: 'bakingtray', psu: 'pencil500', board: 'slatei', cpu: 'ember3s', ram1: 'swift16', ram2: null, gpu: null, cooler: 'coaster', fan1: null, hub: null, card1: null, card2: null, hdd: null, screen: null, sleeves: null }; // server parts that only go with each other
 if (!only || only === 'shapes') {
 { // The hand is one closed skin, except where the sleeve hides it: every edge is shared by two faces, and every point follows its bones completely.
-  const [g, nails] = handGeometry(); const index = g.index.array; const edges = new Map(); assert(index.length / 3 < 5000, 'the hand has grown heavy');
+  const [g, nails] = handGeometry(); const index = g.index.array; const edges = new Map(); assert(index.length / 3 < 7000, 'the hand has grown heavy');
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const [a, b] = [index[i + k], index[i + ((k + 1) % 3)]]; const key = `${Math.min(a, b)} ${Math.max(a, b)}`; edges.set(key, (edges.get(key) || 0) + 1); }
   assert.equal([...edges.values()].filter((n) => n !== 2).length, 0, 'there is a hole in the hand');
   { const at = (list, i) => new THREE.Vector3().fromBufferAttribute(list, i); const { position, normal } = g.attributes; let over = 0; for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => at(position, index[i + k])); const out = [0, 1, 2].map((k) => at(normal, index[i + k])).reduce((x, y) => x.add(y)); if (b.sub(a).cross(c.sub(a)).dot(out) < 0) over++; } assert.equal(over, 0, 'a face of the hand is inside out, and shows as a dark crack: try another number of faces in tools/hand.mjs'); }

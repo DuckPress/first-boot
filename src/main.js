@@ -290,7 +290,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (ui.view === 'bench' && (e.key === 'Enter' || e.key === ' ')) scene.stopHold(); });
 
 function draw() {
-  if (state) for (const x of [...state.jobs, ...state.callers.map((c) => c.job), ...state.later.map((c) => c.job), ...state.inbox]) scene.prepare(x.pc); // so that nobody waits for them later
+  if (state) for (const x of [...state.jobs, ...state.callers.map((c) => c.job), ...state.later.map((c) => c.job), ...state.spare.map((c) => c.job), ...state.inbox]) scene.prepare(x.pc); // so that nobody waits for them later
   if (ui.view === 'title' || !state) { pressPose(); if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); if (state) scene.setFront(state.front); scene.setBenchtop({ shows: 'desk|#1f5f63|#ffc83d|', lit: true }); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
   const j = job();
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
@@ -443,7 +443,7 @@ function renderJob() {
   const list = R.checklist(j); const flip = j.type === 'flip';
   $('job').innerHTML = `${state.jobs.length > 1 ? `<div class="chips">${byHurry(state.jobs).map((x) => { const [when, late] = hurry(x); return `<button data-act="bench" data-id="${x.id}" data-key="bench-${x.id}" aria-pressed="${x === j}">${x.type === 'flip' ? x.subject : x.contract ? `${x.name}, ${x.subject.match(/PC \d+/)?.[0] || ''}` : x.name}${when ? ` <i class="${late ? 'late' : ''}">${when}</i>` : ''}</button>`; }).join('')}</div>` : ''}
     <details ${ui.jobShut ? '' : 'open'}><summary><small>Repair ticket ${j.id}</small>${j.subject}</summary>
-    <p class="soft">${flip ? '' : `From ${j.name}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p class="letter">${j.text}</p>
+    <p class="soft">${flip ? '' : `From ${j.name}${j.tale ? `, part ${j.tale} of a story` : ''}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p class="letter">${j.text}</p>
     ${j.goals.style ? styleHtml(j) : ''}<ul class="check">${list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? TICK : ''}</i>${c.text}<span class="sr">${c.ok ? ' (done)' : ' (not done)'}</span></li>`).join('')}</ul>
     <div class="row"><button class="main" data-act="finish" data-key="finish" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>${flip ? 'Sell it' : j.inPerson ? 'It is ready' : j.contract ? 'Ship it' : 'Send it back'}</button>${flip || j.contract || R.goalsWithoutPc(j) || !Object.keys(j.before).length ? '' : '<button data-act="refuse" data-key="refuse">It cannot be done</button>'}<button data-act="giveup" data-key="giveup">${flip ? 'Break for parts' : j.contract ? 'Put it aside' : 'Give up'}</button>${flip && R.canDisplay(state) ? `<button data-act="show" data-key="show" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>Put it in the window</button>` : ''}</div></details>`;
 }
@@ -499,6 +499,11 @@ function wiresText(pc) {
   if (ui.held?.wire) return `You have the ${R.wireName(pc, ui.held.wire)} in your hand.`;
   const loose = R.wiresFor(pc).filter((w) => !R.wiredTo(pc, w)).length; return loose ? `${many(loose, 'wire')} on the bench.` : 'Every wire is in something.';
 }
+// Draws something again without losing the place in its lists. `data-scroll` names a list, and one with another name starts at the top.
+function redraw(el, html) {
+  const was = new Map([...el.querySelectorAll('[data-scroll]')].map((s) => [s.dataset.scroll, [s.scrollTop, s.scrollLeft]])); el.innerHTML = html;
+  for (const s of el.querySelectorAll('[data-scroll]')) if (was.has(s.dataset.scroll)) [s.scrollTop, s.scrollLeft] = was.get(s.dataset.scroll);
+}
 function renderPanel() {
   const j = job();
   $('panel').hidden = ui.view !== 'bench' || !j;
@@ -506,13 +511,13 @@ function renderPanel() {
   const { pc } = j;
   const n = targets().length;
   const about = ui.mode === 'back' ? wiresText(pc) : pc.panel.on && ui.mode !== 'remove' ? (n && ui.mode === 'cable' ? 'The side panel is on. Something beside it can be set.' : 'The side panel is on.') : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: cleanText(pc) }[ui.mode];
-  $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${pc.parts.case ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
-    <div class="tray">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
+  redraw($('panel'), `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${pc.parts.case ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
+    <div class="tray" data-scroll="tray ${j.id} ${ui.mode} ${ui.dept || ''}">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
     <div class="test">${leftToPlug(pc).length ? `<div class="row"><button data-act="dock" data-key="dock" ${ui.busy ? 'disabled' : ''}>${mouse ? 'Plug in the dock' : 'Plug everything in'}</button></div>` : ''}
     ${G.lampsHtml(pc)}${R.goalsWithoutPc(j) ? `<div class="row"><button class="main" data-act="trydesk" data-key="trydesk">Switch everything on</button></div>${G.trialHtml(ui.trial)}` : ''}
     <p class="heard" role="status" ${R.goalsWithoutPc(j) ? 'hidden' : ''}>${ui.busy === 'boot' ? '…' : ui.screen || (pc.on ? `Under load: ${R.temperature(pc)} °C${pc.parts.gpu ? `, graphics card ${R.cardHeat(pc)} °C` : ''}, ${R.noise(pc)} dB.${oddities(pc)}` : 'Switched off.')}</p>${pc.parts.beside?.until ? '<p class="readout">c</p>' : ''}
     <div class="row" ${R.goalsWithoutPc(j) ? 'hidden' : ''}><button class="power" data-act="power" data-key="power" ${ui.busy || !pc.parts.board ? 'disabled' : ''}>${pc.on ? 'Turn off' : 'Power'}</button>
-    ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${pc.on && pc.parts.case ? `<div class="row"><button data-act="boardpage" data-key="boardpage">Start again, into the settings</button>${pc.parts.beside && PARTS[pc.parts.beside.id].battery ? '<button data-act="mains" data-key="mains">Pull the plug out of the wall</button>' : ''}</div>` : ''}${pc.on && !pc.panel.on && R.hasFitting(state, 'heatcam') ? '<div class="row"><button data-act="heatcam" data-key="heatcam">Get the heat camera</button></div>' : ''}${!pc.panel.on && R.hasLoop(pc) && R.hasFitting(state, 'wetbench') && !pc.coolant.tested ? '<div class="row"><button data-act="airtest" data-key="airtest">Test the loop with air</button></div>' : ''}${pc.on ? waterHtml(pc) + faceHtml(pc) + lightsHtml(pc) : ''}</div>`;
+    ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${pc.on && pc.parts.case ? `<div class="row"><button data-act="boardpage" data-key="boardpage">Start again, into the settings</button>${pc.parts.beside && PARTS[pc.parts.beside.id].battery ? '<button data-act="mains" data-key="mains">Pull the plug out of the wall</button>' : ''}</div>` : ''}${pc.on && !pc.panel.on && R.hasFitting(state, 'heatcam') ? '<div class="row"><button data-act="heatcam" data-key="heatcam">Get the heat camera</button></div>' : ''}${!pc.panel.on && R.hasLoop(pc) && R.hasFitting(state, 'wetbench') && !pc.coolant.tested ? '<div class="row"><button data-act="airtest" data-key="airtest">Test the loop with air</button></div>' : ''}${pc.on ? waterHtml(pc) + faceHtml(pc) + lightsHtml(pc) : ''}</div>`);
 }
 // Things somebody notices about a PC that runs well enough. As everywhere, only what can be heard and seen.
 function oddities(pc) {
@@ -551,7 +556,7 @@ function renderClient() {
   const el = $('client'); el.hidden = ui.view !== 'bench' || !ui.cl.open || !job();
   if (!el.hidden) {
     const { clientWidth: w, clientHeight: h } = $('work'); el.style.setProperty('--w', `${Math.min(w - 28, (h - 112) * 1.6, 1120)}px`);
-    el.innerHTML = `<div class="frame"><div class="pcs" ${R.usable(job().pc) || ui.busy ? '' : 'inert'}>${clientHtml(client())}</div></div><button class="exit" data-act="leave" data-key="leave">← Back to the bench <kbd>E</kbd></button>`;
+    redraw(el, `<div class="frame"><div class="pcs" ${R.usable(job().pc) || ui.busy ? '' : 'inert'}>${clientHtml(client())}</div></div><button class="exit" data-act="leave" data-key="leave">← Back to the bench <kbd>E</kbd></button>`);
   }
   // The desktop is drawn at one size, and shrunk or grown to fit wherever it is shown.
   for (const s of document.querySelectorAll('.pcs')) s.style.setProperty('--k', s.parentElement.clientWidth / 960);
@@ -637,9 +642,7 @@ function renderComputer() {
   // Where the monitor would be too small to read, the desktop covers all of the view. Only a narrow one gets the layout of a phone.
   const z = prefs.text; const fill = glass.w / z < 880 || glass.h / z < 500; const small = fill && clientWidth / z < 900; const w = (fill ? clientWidth : glass.w) / z; const h = (fill ? clientHeight : glass.h) / z;
   el.className = `${fill ? 'fill' : ''} ${small ? 'small' : ''}`; el.style.width = `${w}px`; el.style.height = `${h}px`; el.style.zoom = z; setRoom(w, h, small, fill, z);
-  const was = new Map([...el.querySelectorAll('[data-scroll]')].map((s) => [s.dataset.scroll, [s.scrollTop, s.scrollLeft]]));
-  el.innerHTML = desktopHtml(kit());
-  for (const s of el.querySelectorAll('[data-scroll]')) if (was.has(s.dataset.scroll)) [s.scrollTop, s.scrollLeft] = was.get(s.dataset.scroll);
+  redraw(el, desktopHtml(kit()));
   showTime();
 }
 function renderTitle() {
@@ -782,7 +785,7 @@ function tick(dt) {
   electricity();
   visit();
   for (const name of R.passTime(state)) { SOUNDS.bell(); toast(`Something at ${name}'s PC has gone green.`); render(); }
-  const mail = R.bringMail(state); if (mail.length) { SOUNDS.page(); toast(`New email from ${mail[0].name}: ${mail[0].subject}`); render(); }
+  R.hurryMail(state); const mail = R.bringMail(state); if (mail.length) { SOUNDS.page(); toast(`New email from ${mail[0].name}: ${mail[0].subject}`); render(); }
   for (const i of state.items) if (i.until && !R.reading(state, i)) { i.until = 0; SOUNDS.bell(); toast('The rescue rig beeps. It has read the whole drive.'); render(); }
   // Without a clock, the day never moves on and the wall shows the real time.
   if (state.relaxed) { const real = new Date(); scene.setClock(11.5, real.getHours() + real.getMinutes() / 60); return; }
@@ -1055,18 +1058,20 @@ async function mark() {
 async function finish() {
   const j = job(); let charge = 'all';
   if (j.nothing) { charge = await dialog(`<h2>What do you ask for it?</h2><p>Nothing in it was broken. ${j.name} does not know that yet.</p>`, [...G.chargeButtons(money, j.pay, R.round5), ['', 'Not yet']]); if (!charge) return; }
-  const d = R.finish(state, j, charge);
-  if (!d) return;
+  const pair = R.beforeAndAfter(j); const d = R.finish(state, j, charge);
+  if (!d) return; const pictures = pair ? twoPictures(pair) : '';
   toBench(state.bench);
   if (!state.jobs.length) go('room'); else render();
-  if (d.waiting) { SOUNDS.good(); toast(`You ring ${d.name}, who is on the way to collect it.`); } else showResult(d);
+  if (d.waiting && pictures) { SOUNDS.good(); dialog(`<h2>Before and after</h2>${pictures}<p>You ring ${d.name}, who is on the way to collect it.</p>`, [['ok', 'Next']], 'pair'); } else if (d.waiting) { SOUNDS.good(); toast(`You ring ${d.name}, who is on the way to collect it.`); } else showResult(d, '', pictures && 'pair', pictures);
 }
-function showResult(d, words = '', look = '') {
+// How it came in, and how it leaves. The pictures are taken once the pop-up is open, one after the other, because each holds the game up for a moment.
+const twoPictures = (pair) => { pair.forEach((pc, i) => setTimeout(() => { const at = document.querySelector(`.twice [data-shot="${i}"]`); if (at) at.src = scene.photoPc(pc, pc, true); }, 80 + i * 120)); return `<div class="twice">${pair.map((_, i) => `<figure><img src="${EMPTY}" data-shot="${i}" alt="${i ? 'The PC as it leaves, clean' : 'The PC as it came in, full of dust'}"><figcaption>${i ? 'As it leaves' : 'As it came in'}</figcaption></figure>`).join('')}</div>`; };
+function showResult(d, words = '', look = '', pictures = '') {
   SOUNDS.cash();
   if (d.type === 'contract') return dialog(`${d.words ? `<p class="speech">“${d.words}”</p>` : ''}<h2>${d.bonus ? 'The project is finished' : `${d.done} of ${d.total} done`}</h2><p>${d.name} pays ${money(d.pay)}${d.bonus ? `, plus ${money(d.bonus)} for the whole project` : ''}.</p><p>You earned ${d.xp} experience.</p>${levelText(d)}`, [['ok', 'Next']], look);
   const paid = [`${d.name === 'R.' ? 'He pays' : 'Paid'} ${money(d.pay)}`, d.refund && `${money(d.refund)} for the faulty parts`, d.extra && `${money(d.extra)} for the rush`, d.praise && `${money(d.praise)} because it looks ${d.style >= 90 ? 'incredible' : 'great'}`, d.neat && `${money(d.neat)} for the neat cables`, d.glass && `${money(d.glass)} for the bends`, d.bonus && `a ${money(d.bonus)} bonus for all five`, d.tip && `a tip of ${money(d.tip)}`].filter(Boolean).join(', plus ');
   return dialog(`${words ? `<p class="speech">“${words}”</p>` : ''}${d.type === 'flip' ? `<h2>Sold for ${money(d.pay)}</h2><p>That is ${d.profit < 0 ? `${money(-d.profit)} less` : `${money(d.profit)} more`} than you paid, before parts.</p>`
-    : `<h2>${d.stars === 5 ? `${d.name} is delighted` : d.stars === 4 ? `${d.name} says thanks` : `${d.name} is not impressed`}</h2><p class="stars" aria-label="${d.stars} out of 5 stars">${starsText(d.stars)}</p><p>${paid}.${d.missed ? ' The rush was missed.' : ''}${d.lost ? ` ${d.lost === 1 ? 'One of their files is' : 'Some of their files are'} missing.` : ''}${d.late ? ` It was ${many(d.late, 'day')} late.` : ''}</p>`}
+    : `<h2>${d.stars === 5 ? `${d.name} is delighted` : d.stars === 4 ? `${d.name} says thanks` : `${d.name} is not impressed`}</h2><p class="stars" aria-label="${d.stars} out of 5 stars">${starsText(d.stars)}</p>${pictures}<p>${paid}.${d.missed ? ' The rush was missed.' : ''}${d.lost ? ` ${d.lost === 1 ? 'One of their files is' : 'Some of their files are'} missing.` : ''}${d.late ? ` It was ${many(d.late, 'day')} late.` : ''}</p>`}
     <p>You earned ${d.xp} experience.</p>${R.nextLevelXp(state) ? `<progress class="wide" max="${R.nextLevelXp(state)}" value="${state.xp}" aria-label="${state.xp} of ${R.nextLevelXp(state)} experience"></progress>` : ''}${levelText(d)}`, [['ok', 'Next']], look);
 }
 function levelText({ level }) {
@@ -1076,7 +1081,7 @@ function levelText({ level }) {
 }
 
 // A card for a sandwich goes in from the back, and everything else from the front.
-function otherSide() { const { pc } = job(); if (ui.held && ui.held !== 'panel' && R.twoSided(pc) && !targets().some((t) => t.kind !== 'screw')) toast('There is no room for it on this side.'); }
+function otherSide() { const { pc } = job(); if (!ui.busy && ui.held && ui.held !== 'panel' && R.twoSided(pc) && !targets().some((t) => t.kind !== 'screw')) toast('There is no room for it on this side.'); }
 const ACTIONS = {
   skin(id) { prefs.skin = Number(id); for (const b of document.querySelectorAll('[data-act=skin]')) b.setAttribute('aria-pressed', b.dataset.id === id); applyHands(); write(PREFS, prefs); },
   pause, away: () => go('room'),
@@ -1210,10 +1215,12 @@ const ACTIONS = {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b && !ui.busy && ui.cl.shows === 'desk' && e.target.closest('#client .frame') && job() && !R.usable(job().pc)) toast("The pointer doesn't move.");
-  if (!b || (ui.busy && !(ui.press && b.dataset.act === 'pause') && !['skip', 'sit', 'leave', 'pressturn', 'pressdrop', 'coachskip', 'coachoff', 'coachauto'].includes(b.dataset.act))) return;
+  if (!b || (ui.busy && !(ui.press && b.dataset.act === 'pause') && !['skip', 'sit', 'leave', 'pressturn', 'pressdrop', 'coachskip', 'coachoff', 'coachauto'].includes(b.dataset.act) && !(ui.busy === 'boot' && MEANWHILE.includes(b.dataset.act)))) return;
   if (b.closest('#computer, #client')) SOUNDS.tap();
   ACTIONS[b.dataset.act](b.dataset.id);
 });
+// While a PC starts, the next step can be chosen already. Its parts stay out of reach until it is up.
+const MEANWHILE = ['mode', 'hold'];
 let byMouse = false;
 addEventListener('pointerdown', () => { byMouse = true; }, true);
 addEventListener('keydown', () => { byMouse = false; }, true);
@@ -1250,7 +1257,7 @@ addEventListener('keydown', (e) => { if (ui.press && !$('dialog').open) pressKey
 addEventListener('pointerdown', (e) => { if (ui.press && e.target.closest?.('#pressbutton')) { e.preventDefault(); onPress('down'); } });
 // E uses whatever you are looking at, and steps back again from the bench or the computer.
 addEventListener('keydown', (e) => {
-  if (e.repeat || (ui.busy && !ui.cl.open) || !inShop() || $('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat || (ui.busy && !ui.cl.open && !(ui.busy === 'boot' && /^Digit[1-4]$/.test(e.code))) || !inShop() || $('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest?.('select, input[type=search], input[type=text]') && e.key !== 'Escape') return; // letters belong to the list or the search there
   if (ui.view === 'bench' && ui.cl.open && (e.code === 'KeyE' || e.key === 'Escape')) return ACTIONS.leave();
   if (e.code === 'KeyE') { if (ui.view === 'room') scene.use(); else go('room'); }

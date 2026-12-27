@@ -27,7 +27,7 @@ export const HELD = {
 };
 // The hand with nothing in it. `thumbs` presses a part into its slot, and its `tip` is where the thumb ends.
 export const POSES = {
-  relaxed: { fingers: [[0.9, 14, 22, 12], [0.8, 20, 28, 14], [0.8, 26, 32, 17], [0.8, 32, 36, 20]], thumb: [42, 26, 72, 10, 16], wrist: [12, 0] },
+  relaxed: { fingers: [[1.15, 5, 15, 9], [1, 8, 18, 10], [1.1, 12, 21, 12], [1.2, 16, 24, 14]], thumb: [48, 22, 68, 6, 10], wrist: [10, 0] },
   open: { fingers: [[1, 2, 10, 6], [1, 3, 10, 6], [1, 4, 12, 7], [1, 8, 14, 8]], thumb: [50, 22, 72, 4, 6], wrist: [18, 0] },
   grab: { fingers: [[0.8, 42, 46, 24], [0.8, 44, 50, 26], [0.8, 46, 52, 28], [0.9, 48, 54, 30]], thumb: [46, 44, 80, 12, 18], wrist: [10, 0] },
   thumbs: { fingers: [[0.6, 55, 70, 35], [0.5, 62, 76, 40], [0.5, 66, 78, 42], [0.5, 68, 76, 42]], thumb: [14, 10, 84, 2, 4], wrist: [4, 0], tip: [-50, -26, -88] },

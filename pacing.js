@@ -37,7 +37,7 @@ function game(kind, seed) {
     }
   }
   function takeMail() {
-    R.bringMail(s);
+    R.hurryMail(s, !s.inbox.length && !s.pickups.length && places() && s.time < R.CLOSE - 60 && s.jobs.every((j) => (ready.get(j.id) ?? 0) > s.day)); R.bringMail(s); // parts are only ordered in name here, so the rules cannot see who waits
     for (const m of s.mails) if (m.offer && !R.whyNotSign(s, m)) { spend(12); R.sign(s, m.id); log.signed++; }
     while (places() && s.inbox.length) {
       const worth = (j) => (j.pay - j.deposit + (j.contract ? s.contract.bonus / s.contract.total : 0) + (j.rush ? j.rush.extra : 0)) / (j.type === 'build' ? 3 : j.contract ? 1.5 : j.type === 'loop' ? 5 : 1.4);
