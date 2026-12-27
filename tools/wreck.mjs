@@ -1,6 +1,6 @@
 // Run from the folder of the game: node tools/wreck.mjs 1, with another number for other dice. It takes 40 seconds, so run a few side by side.
 // Random legal moves on the PC of a job, then everything put back by hand, then the robot. A job that cannot be finished after that is a soft lock.
-const base = '../'; const R = await import(base + 'src/rules.js'); const { robot } = await import(base + 'robot.js'); const { PARTS } = await import(base + 'src/parts.js'); const { TREE } = await import(base + 'src/tree.js');
+const base = '../'; const R = await import(base + 'src/rules.js'); const { robot, sendHome } = await import(base + 'robot.js'); const { PARTS } = await import(base + 'src/parts.js'); const { TREE } = await import(base + 'src/tree.js');
 const seed = Number(process.argv[2] || 1); const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; }; const rng = seeded(seed * 7919 + 1); const found = {}; let runs = 0; const t0 = performance.now(); const pick = (l) => l[Math.floor(rng() * l.length)];
 while (performance.now() - t0 < 40000) {
   const type = R.JOB_TYPES[runs++ % R.JOB_TYPES.length]; const s = { ...R.newGame(rng), xp: R.LEVELS[Math.min(9, Math.max(R.JOBS[type].level - 1, Math.floor(rng() * 10)))], cash: 50000, inbox: [], later: [], tools: rng() < 0.5 ? Object.keys(TREE) : [] };
@@ -29,7 +29,7 @@ while (performance.now() - t0 < 40000) {
     if (wait.length && !mixed) throw new Error(`will not go back: ${wait.map((x) => `${x} ${job.before[x]} ${R.whyNotFit(pc, job.before[x], x)}`)}`);
     if (mixed) continue; // the clash is what they came for, so the wrong radiator stays out
     if (job.type === 'rescue') s.items = s.items.filter((i) => !(i.keep === job.id && i !== s.items.find((x) => x.keep === job.id)));
-    s.time = R.OPEN; robot(s, job, { overnight() { pc.coolant.tested = true; } }); if (!R.finish(s, job)) throw new Error('not accepted');
+    s.time = R.OPEN; robot(s, job, { overnight() { pc.coolant.tested = true; } }); if (!sendHome(s, job)) throw new Error('not accepted');
   } catch (e) { if (e === 'collected') continue; const key = `${type}: ${(e.stack || String(e)).split('\n').slice(0, 3).join(' | ').slice(0, 420)}`; (found[key] ??= { n: 0, seed, log: log.slice(-6) }).n++; }
 }
 console.log(`seed ${seed}: ${runs} jobs`, Object.keys(found).length ? JSON.stringify(found, null, 1) : 'nothing');

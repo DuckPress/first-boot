@@ -10,10 +10,12 @@ import { newFront, saneFront, cleanSign, SHOWABLE } from './frontage.js';
 import { LOOP_SLOTS, RAD_AT, FINE, stops, joinsOf, looseEnds, closed, canJoin, joinAll, clash, crusty, rise, afterCard, craft, flowOf, airIn, speedOf } from './loop.js';
 import { CONTRACTS, OFFER_DAYS, CLIENT_WORDS } from './contracts.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
-import { NOTES, SYMPTOMS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS } from './people.js';
+import { NOTES, SYMPTOMS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS, LESSONS, FOUND_OUT, FOR_NOTHING, HONEST } from './people.js';
 import { THEMES, ledSlots, ledKey, whyNoPlug } from './style.js';
 import { openKit, assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
-export * from './jobs.js';
+import { GEAR_SLOTS, knobOf, turnOf, turnKnob, setRight, allWell, tryOut, shielded } from './desk.js';
+import { settingsOf, shareOf, stifled, pasteDegrees, pasteOf, isAluminium, BAYS, HENS, HALVES, teamChanged, teamWorks, REFUSED, CHARGES, nowOf, SPLITS } from './special.js';
+export * from './jobs.js'; export * from './desk.js'; export * from './special.js';
 export { stops, joinsOf, looseEnds, closed, joinAll, craft, flowOf, airIn, bleed, rock, SPEEDS, speedOf, CARRIES, CARRIES_UP } from './loop.js';
 
 export const SLOTS = {
@@ -49,9 +51,17 @@ export const SLOTS = {
   keyboard: { type: 'keyboard', screws: 0, needs: null, name: 'keyboard' },
   mouse:  { type: 'mouse', screws: 0, needs: null, name: 'mouse' },
   headset:{ type: 'headset', screws: 0, needs: null, name: 'headphones' },
+  // More of what stands on a desk, for customers who send a list and no PC: see desk.js.
+  monitor: { type: 'monitor', screws: 0, needs: null, name: 'big screen' }, arm: { type: 'arm', screws: 0, needs: null, name: 'arm for a screen' }, amp: { type: 'amp', screws: 0, needs: null, name: 'sound box' }, mic: { type: 'mic', screws: 0, needs: null, name: 'microphone' },
+  speakers: { type: 'speakers', screws: 0, needs: null, name: 'speakers' }, camera: { type: 'camera', screws: 0, needs: null, name: 'camera' }, gadget: { type: 'gadget', screws: 0, needs: null, name: 'helper on the desk' },
+  // What lies next to a PC, and what slides into one while it runs: see special.js.
+  beside: { type: 'beside', screws: 0, needs: null, name: 'box beside the PC' },
+  half1: { type: 'half', screws: 0, needs: 'psu', name: 'left half of the power supply' }, half2: { type: 'half', screws: 0, needs: 'psu', name: 'right half of the power supply' },
+  ...Object.fromEntries([1, 2, 3, 4].flatMap((n) => [[`bay${n}`, { type: 'hdd', screws: 0, needs: 'case', name: `drive in drawer ${n}` }], [`hen${n}`, { type: 'hen', screws: 0, needs: 'case', name: `small computer ${n}` }]])),
 };
 export const SLOT_IDS = Object.keys(SLOTS);
-export const DESK_SLOTS = ['keyboard', 'mouse', 'headset'];
+export const DESK_SLOTS = ['keyboard', 'mouse', 'headset', 'monitor', 'arm', 'amp', 'mic', 'speakers', 'camera', 'gadget'];
+const HOT = /^(bay|half|hen|beside)/; // what may come and go while the PC runs
 export const FAN_SLOTS = ['fan1', 'fan2', 'fan3'];
 export const CARD_SLOTS = ['card1', 'card2'];
 export const EXTRA_SLOTS = [...CARD_SLOTS, 'hdd']; // everything a PC can do without, and that `linkOf` keeps an eye on
@@ -70,6 +80,10 @@ export const CABLES = {
   tube2: { from: 'cooler', to: 'cooler', name: 'tube to the radiator', tube: true },
   tube3: { from: 'cooler', to: 'cooler', name: 'tube back to the tank', tube: true },
   tube4: { from: 'gpu', to: 'cooler', name: 'tube from the graphics card', tube: true },
+  // Some cards want power of their own, and some sit between the power button and the board.
+  feed1: { from: 'card1', to: 'card1', name: 'power plug of the card', wants: 'feed' }, feed2: { from: 'card2', to: 'card2', name: 'power plug of the lower card', wants: 'feed' },
+  pins1: { from: 'card1', to: 'card1', name: 'thin wire from the card to the board', wants: 'pins' }, pins2: { from: 'card2', to: 'card2', name: 'thin wire from the lower card to the board', wants: 'pins' },
+  ...Object.fromEntries(['monitor', 'amp', 'mic', 'speakers', 'camera', 'gadget'].map((s) => [s, { from: s, to: s, name: { monitor: 'cable of the screen', amp: 'cable of the sound box', mic: 'cable of the microphone', speakers: 'cable of the speakers', camera: 'cable of the camera', gadget: 'cable of the helper' }[s] }])),
 };
 export const COOLANTS = { clear: 'Clear', cyan: 'Cyan', red: 'Red', violet: 'Violet', white: 'Pastel white', pink: 'Pastel pink' };
 export const FULL = 3; // squeezes of the bottle that fill a loop
@@ -97,32 +111,32 @@ export function emptyPc() {
 
 const LEADS = { wifi: 'antenna', sound: 'speakers' };
 // Mini PCs come as a kit, and the board in one stays where it is. So does a soldered chip.
-const KIT_SLOTS = ['psu', 'board', 'cpu', 'cooler', 'ram1', 'ram2', 'ssd', ...DESK_SLOTS];
+const KIT_SLOTS = ['psu', 'board', 'cpu', 'cooler', 'ram1', 'ram2', 'ssd', 'beside', 'bay1', 'bay2', 'bay3', 'bay4', 'hen1', 'hen2', 'hen3', 'hen4', ...DESK_SLOTS];
 const kitOf = (pc) => part(pc, 'case')?.kit;
-export const isFixed = (pc, slot) => ['board', 'cpu'].includes(slot) && !!kitOf(pc)?.[slot];
+export const isFixed = (pc, slot) => ['board', 'cpu', 'ram1'].includes(slot) && !!kitOf(pc)?.[slot];
 
 export const cableName = (pc, c) => (CABLES[c].lead ? LEADS[part(pc, c).gives] : CABLES[c].name);
 export function neededCables(pc) {
   const loop = part(pc, 'cooler')?.loop; const wet = part(pc, 'gpu')?.water;
-  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && !(CABLES[c].from === 'psu' && part(pc, 'psu').brick) && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'fan' || !(part(pc, 'cooler').waterblock || part(pc, 'cooler').still)) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].lead || LEADS[part(pc, c).gives]) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
+  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && !(CABLES[c].from === 'psu' && part(pc, 'psu').brick) && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'fan' || !(part(pc, 'cooler').waterblock || part(pc, 'cooler').still)) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].lead || LEADS[part(pc, c).gives]) && (!CABLES[c].wants || part(pc, CABLES[c].from)[CABLES[c].wants]) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
 }
 
 // ---------- The wires on the back ----------
 
 // The shop's own wires lie on the bench. The antenna and the speakers belong to a card of the customer, so where those are plugged in is kept in `cables`.
-const WIRES = { power: { name: 'power lead', fits: 'power' }, screen: { name: 'screen cable', fits: 'screen' }, keys: { name: 'keyboard', fits: 'usb' }, mouse: { name: 'mouse', fits: 'usb' }, net: { name: 'network cable', fits: 'net' } };
+const WIRES = { power: { name: 'power lead', fits: 'power' }, screen: { name: 'screen cable', fits: 'screen' }, keys: { name: 'keyboard', fits: 'usb' }, mouse: { name: 'mouse', fits: 'usb' }, net: { name: 'network cable', fits: 'net' }, radio: { name: 'receiver of the wireless mouse', fits: 'usb' } };
 const FITS = { wifi: 'antenna', sound: 'sound' };
 export const SHOP_WIRES = ['power', 'screen', 'keys', 'mouse'];
 export const isCardWire = (wire) => CARD_SLOTS.includes(wire);
-export const wiresFor = (pc) => [...SHOP_WIRES, ...(CARD_SLOTS.some((s) => part(pc, s)?.gives === 'wifi') ? ['net'] : []), ...CARD_SLOTS.filter((s) => LEADS[part(pc, s)?.gives])];
+export const wiresFor = (pc) => [...SHOP_WIRES, ...(CARD_SLOTS.some((s) => ['wifi', 'net', 'remote'].includes(part(pc, s)?.gives)) || part(pc, 'beside')?.passes ? ['net'] : []), ...(pc.radio ? ['radio'] : []), ...CARD_SLOTS.filter((s) => LEADS[part(pc, s)?.gives])];
 export const wireName = (pc, wire) => WIRES[wire]?.name || LEADS[part(pc, wire)?.gives];
 const wireFits = (pc, wire) => WIRES[wire]?.fits || FITS[part(pc, wire)?.gives];
 // The socket a wire is in, or ''.
 export const wiredTo = (pc, wire) => (isCardWire(wire) && pc.cables[wire] ? wire : pc.wires?.[wire] || '');
-const taken = (pc) => wiresFor(pc).map((w) => wiredTo(pc, w)).filter(Boolean);
+const taken = (pc) => [...wiresFor(pc).map((w) => wiredTo(pc, w)), pc.radio?.loud].filter(Boolean);
 export const freeSockets = (pc, wire) => { const used = taken(pc); return socketsOf(pc).filter((s) => s.fits === wireFits(pc, wire) && !used.includes(s.id)); };
 // Where somebody who knows would plug it in.
-export const rightSocket = (pc, wire) => { const free = freeSockets(pc, wire); return (wire === 'screen' ? free.find((s) => s.id.startsWith(besideCard(pc))) : isCardWire(wire) ? free.find((s) => s.id === wire) : free[0])?.id || ''; };
+export const rightSocket = (pc, wire) => { const free = freeSockets(pc, wire); return (wire === 'screen' ? free.find((s) => s.id.startsWith(besideCard(pc))) : wire === 'radio' ? free.find((s) => farOff(pc, s.id)) : wire === 'net' && netCard(pc) ? free.find((s) => s.id.startsWith(netCard(pc))) : isCardWire(wire) ? free.find((s) => s.id === wire) : free[0])?.id || ''; };
 function plugIn(pc, wire, socket) {
   if (!socket) return;
   if (socket === wire) pc.cables[wire] = true; else pc.wires = { ...pc.wires, [wire]: socket };
@@ -132,8 +146,12 @@ function pullOut(pc, wire) {
   if (isCardWire(wire)) delete pc.cables[wire]; if (pc.wires) delete pc.wires[wire];
   if (wire === 'power') pc.on = false;
 }
-const besideCard = (pc) => (pc.parts.gpu ? 'gpu-' : 'io-'); // where a picture comes out
-const amiss = (pc, wire) => (!wiredTo(pc, wire) || (wire === 'screen' && !wiredTo(pc, wire).startsWith(besideCard(pc))) || (isCardWire(wire) && !pc.cables[wire])) && !!rightSocket(pc, wire);
+const besideCard = (pc) => (pc.parts.gpu && !part(pc, 'gpu').blind ? 'gpu-' : 'io-'); // where a picture comes out
+const netCard = (pc) => CARD_SLOTS.find((s) => part(pc, s)?.gives === 'net' && !pc.parts[s].broken);
+// A fast drive plugged in beside the receiver of a mouse drowns it out. “Beside” is the same row of sockets, or the next one.
+const rowOf = (id) => Number(id.split('-')[1]); export const farOff = (pc, id) => !!id && (!id.startsWith('io-') || Math.abs(rowOf(id) - rowOf(pc.radio.loud)) > 1);
+export const stutters = (pc) => !!pc.radio && !farOff(pc, wiredTo(pc, 'radio'));
+const amiss = (pc, wire) => (!wiredTo(pc, wire) || (wire === 'screen' && !wiredTo(pc, wire).startsWith(besideCard(pc))) || (wire === 'radio' && stutters(pc)) || (wire === 'net' && netCard(pc) && !wiredTo(pc, wire).startsWith(netCard(pc))) || (isCardWire(wire) && !pc.cables[wire])) && !!rightSocket(pc, wire);
 // What the dock does in one go. On a phone, where sockets are too small to hit, one button does `all` of them.
 export const toPlug = (pc, all = false) => (pc.parts.case ? (all ? wiresFor(pc) : SHOP_WIRES).filter((w) => amiss(pc, w)) : []);
 export function plugAll(pc, all = false) { for (const w of toPlug(pc, all)) { const right = rightSocket(pc, w); if (pc.wires) delete pc.wires[w]; plugIn(pc, w, right); } }
@@ -145,7 +163,7 @@ export const signal = (pc) => { const at = pc.wires?.screen || ''; return at.sta
 export const picture = (pc) => (!signal(pc) ? 'nosignal' : pc.wires.keys ? 'desk' : 'nokeys');
 export const usable = (pc) => pc.on && picture(pc) === 'desk' && !!pc.wires.mouse;
 // The wires stay on the bench when a PC leaves it, and so do the screws nobody put back.
-export function leaveBench(pc) { pc.on = false; pc.wires = {}; delete pc.out; }
+export function leaveBench(pc) { const { radio } = pc.wires || {}; if (pc.wires?.power) pc.last = { net: wiredTo(pc, 'net'), screen: !!pc.wires.screen }; pc.on = false; pc.wires = pc.radio && radio ? { radio } : {}; delete pc.out; } // the receiver of a mouse is the customer's, and stays in
 export function setBench(state, id) { const old = state.jobs.find((j) => j.id === state.bench); if (old && old.id !== id) leaveBench(old.pc); state.bench = id; }
 // Every screw that is out of its hole lies in the tray: those of parts that hang loose, of the side panel, and of parts that have been taken out.
 export const inTray = (pc) => Object.values(pc.parts).reduce((n, p) => n + p.screws.filter((s) => !s).length, 0) + (pc.panel.on ? pc.panel.screws.filter((s) => !s).length : pc.parts.case ? pc.panel.screws.length : 0) + Object.entries(pc.out || {}).reduce((n, [slot, screws]) => n + (pc.parts[slot] ? 0 : screws), 0);
@@ -189,11 +207,19 @@ export function whyNotFit(pc, id, slot) {
   if (p.type !== SLOTS[slot].type) return `That is not a ${SLOTS[slot].name}.`;
   if (pc.parts[slot]) return `There is already a ${SLOTS[slot].name} fitted.`;
   if (SLOTS[slot].needs && !pc.parts[SLOTS[slot].needs]) return `There is no ${SLOTS[SLOTS[slot].needs].name} to hold it.`;
+  if (GEAR_SLOTS.includes(slot) && pc.parts.case) return `There is no room for ${p.name} with a PC on the bench.`;
+  if (slot === 'case' && GEAR_SLOTS.some((s) => pc.parts[s])) return 'The bench is full of things for a desk.';
+  if (slot === 'beside') return pc.parts.case ? '' : 'There is no PC for it to lie next to.';
+  if (HALVES.includes(slot)) return part(pc, 'psu').twin ? '' : `${part(pc, 'psu').name} is all one piece.`;
+  if (HENS.includes(slot)) return part(pc, 'case').hens ? '' : `${part(pc, 'case').name} has no stalls for it.`;
+  if (BAYS.includes(slot)) return part(pc, 'case').bays ? '' : `${part(pc, 'case').name} has no drawers for drives.`;
   const board = part(pc, 'board'); const box = part(pc, 'case'); const kit = box?.kit;
   if (kit && !KIT_SLOTS.includes(slot)) return `${box.name} has no room for ${p.name}.`;
   if (slot === 'psu' && !!p.brick !== !!kit) return kit ? `${box.name} runs on a power brick.` : `${p.name} is for mini PCs.`;
   if (isFixed(pc, slot) ? kit[slot] !== id : p.made && ['board', 'cpu'].includes(slot)) return kit ? `${box.name} has its own ${SLOTS[slot].name}.` : `${p.name} belongs in its kit.`;
   if (slot === 'cooler' && (kit?.cooler ? kit.cooler !== id : p.only)) return kit?.cooler ? `${p.name} does not fit over the chip of ${box.name}.` : `${p.name} only fits the ${p.only}.`;
+  if (slot === 'ram2' && kit?.ram1) return `The memory of ${box.name} is part of its board, and there is no slot for more.`;
+  if (slot === 'board' && p.behind && !box.holes) return `${p.name} has its plugs on the back, and ${box.name} has no holes behind the board.`;
   if (slot === 'board' && rank(p) > rank(box)) return `${p.name} is an ${sizeOf(p)} board. ${box.name} only has room for ${sizeOf(box)}.`;
   if (slot === 'psu' && box.shape === 'tray' && !p.flat) return `${p.name} is too thick for ${box.name}. It takes the thinnest kind only.`;
   if (slot === 'psu' && p.flat && box.shape !== 'tray') return `${p.name} is made for flat server cases.`;
@@ -247,13 +273,16 @@ export function whyNotFit(pc, id, slot) {
 
 // Why this part cannot go in any slot at all, or '' when there is one for it.
 export function whyNowhere(pc, id) {
+  if (PARTS[id].type === 'paste') return pc.parts.cpu && !pc.parts.cooler && !pc.paste ? '' : 'It goes on a bare processor, before the cooler.';
   const why = SLOT_IDS.filter((s) => SLOTS[s].type === PARTS[id].type).map((s) => whyNotFit(pc, id, s));
-  return why.every(Boolean) ? (PARTS[id].type === 'card' ? why[0] : why.at(-1)) : ''; // about cards, the first slot has more to say
+  return why.every(Boolean) ? (['card', 'half', 'hen', 'hdd'].includes(PARTS[id].type) ? why[0] : why.at(-1)) : ''; // about cards, the first slot has more to say
 }
 
 // Would this part suit the PC if its current one came out first? Used by the shop filter.
 export function suits(pc, id) {
   const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves', card: 'card1', rad: 'rad1' }[PARTS[id].type] || PARTS[id].type;
+  if (GEAR_SLOTS.includes(slot)) return !pc.parts.case; if (slot === 'paste') return true;
+  if (slot === 'half') return !!part(pc, 'psu')?.twin; if (slot === 'hen') return !!part(pc, 'case')?.hens; if (slot === 'hdd' && part(pc, 'case')?.bays) return true;
   if (kitOf(pc) && slot !== 'case' && !KIT_SLOTS.includes(slot)) return false;
   if (slot === 'strip1') return !pc.parts.board || !whyNoPlug({ ...pc, parts: { ...pc.parts, strip1: { id } } }, 'strip1');
   if (slot === 'fan1') return part(pc, 'case')?.places?.length !== 0; // a fan can always take the place of another, but the slimmest cases have none
@@ -273,12 +302,13 @@ export function suits(pc, id) {
 }
 
 // What draws the picture: the graphics card, or a processor that can do it by itself.
-const drawer = (pc) => part(pc, 'gpu') || { speed: part(pc, 'cpu').graphics, noise: 0 };
-export const canDraw = (pc) => !!pc.parts.gpu || !!part(pc, 'cpu')?.graphics;
-export const ramGb = (pc) => ['ram1', 'ram2'].reduce((sum, s) => sum + (part(pc, s)?.gb || 0), 0);
+const eye = (pc) => (part(pc, 'gpu')?.blind ? null : part(pc, 'gpu')); // a card without a screen socket draws for nobody
+const drawer = (pc) => eye(pc) || { speed: part(pc, 'cpu').graphics, noise: 0 };
+export const canDraw = (pc) => !!eye(pc) || !!part(pc, 'cpu')?.graphics;
+export const ramGb = (pc) => ['ram1', 'ram2'].reduce((sum, s) => sum + (part(pc, s)?.gb || 0), 0) + CARD_SLOTS.reduce((sum, s) => sum + (part(pc, s)?.gives === 'memory' && !pc.parts[s].broken && !pc.parts[s].crooked && pc.cables[`feed${s.at(-1)}`] ? part(pc, s).rate : 0), 0);
 // A PC that is tuned to run 5% faster draws 10% more power.
 const eats = (pc, slot) => (part(pc, slot)?.watts || 0) * (1 + (pc.tune || 0) * 0.02);
-export const load = (pc) => eats(pc, 'cpu') + eats(pc, 'gpu') + (kitOf(pc) ? 20 : 100);
+export const load = (pc) => eats(pc, 'cpu') + eats(pc, 'gpu') + (kitOf(pc) ? (kitOf(pc).ram1 ? 10 : 20) : 100);
 // Fans beyond what the motherboard can run stay still.
 const spinning = (pc) => FAN_SLOTS.filter((s) => pc.parts[s] && !pc.parts[s].broken).slice(0, part(pc, 'board').fans).map((s) => part(pc, s));
 const dustiness = (pc) => pc.dust.filter(Boolean).length;
@@ -298,7 +328,7 @@ export function temperature(pc) {
   const inside = warmth(pc, flow);
   const water = lid.waterblock ? rise(pc, onLoop(pc)) + (cpu * 3) / Math.max(5, flowOf(pc)) + (afterCard(pc) ? 3 : 0) : 0; // whatever else is on the water warms it too
   return Math.round(24 + inside + water + cpu * (lid.still ? lid.still + (lid.resist - lid.still) * Math.min(1, flow / 1.5) : lid.resist) + // a cooler without a fan needs somebody else's breeze
-    dustiness(pc) * 2 + (1 - neatness(pc)) * 2); // loose cables stand in the wind
+    pasteDegrees(pc) + dustiness(pc) * 2 + (1 - neatness(pc)) * 2); // loose cables stand in the wind
 }
 export function noise(pc) {
   const all = [drawer(pc), part(pc, 'cooler'), part(pc, 'psu'), ...spinning(pc), ...['hdd', 'pump', 'rad1', 'rad2'].filter((s) => pc.parts[s]).map((s) => part(pc, s))];
@@ -307,8 +337,8 @@ export function noise(pc) {
 }
 export function benchmark(pc) {
   const fps = (part(pc, 'cpu').speed ** -4 + drawer(pc).speed ** -4) ** -0.25; // the lower of two limits, softened
-  const memory = (pc.parts.ram1 && pc.parts.ram2 ? 1 : 0.92) * (ramGb(pc) < 16 ? 0.9 : 1);
-  return Math.round(fps * memory * 40 * (1 + (pc.tune || 0) / 100));
+  const memory = ((part(pc, 'ram1')?.gb && part(pc, 'ram2')?.gb) || kitOf(pc)?.ram1 ? 1 : 0.92) * (ramGb(pc) < 16 ? 0.9 : 1);
+  return Math.round(fps * memory * (pc.parts.psu?.other ? 0.45 : 1) * 40 * (1 + (pc.tune || 0) / 100)); // some small PCs hold back when they do not know the brick
 }
 
 // What happens when power is pressed. `light` is the motherboard light that stays on.
@@ -317,12 +347,14 @@ export function boot(pc) {
   const bad = (slot) => !pc.parts[slot] || pc.parts[slot].broken;
   const stop = (light, text) => ({ ok: false, light, text });
   const off = neededCables(pc).filter((c) => !pc.cables[c]);
-  if (bad('psu') || !pc.parts.board || off.includes('main')) return stop('none', 'Nothing. No fans, no lights.');
+  if (bad('psu') || !pc.parts.board || off.includes('main') || (part(pc, 'psu').twin && HALVES.every(bad))) return stop('none', 'Nothing. No fans, no lights.');
+  if (pc.parts.board.asleep) return stop('all', 'The fans spin up and stay up, all of them, as loud as they go. Every light on the board is on, and nothing else happens.');
   if (pc.parts.board.broken) return stop('all', 'Every light flashes once. Then silence.');
   if (bad('cpu') || off.includes('cpu')) return stop('cpu', 'The fans spin. The CPU light stays on.');
-  const sticks = ['ram1', 'ram2'].filter((s) => pc.parts[s]);
+  if (part(pc, 'cpu').home && part(pc, 'cpu').home !== pc.parts.board.id) return stop('cpu', 'The fans spin. The CPU light stays on.');
+  const sticks = ['ram1', 'ram2'].filter((s) => part(pc, s)?.gb); // the ones that only shine do not count
   if (!sticks.length || sticks.some((s) => pc.parts[s].broken)) return stop('dram', 'The fans spin. The CPU light goes out, and the DRAM light stays on.');
-  if (!canDraw(pc) || pc.parts.gpu?.broken || neededCables(pc).some((c) => ['gpu', 'riser'].includes(c) && !pc.cables[c])) return stop('vga', 'It sounds alive, but the screen is black. The VGA light stays on.');
+  if (!canDraw(pc) || (eye(pc) && pc.parts.gpu.broken) || (pc.parts.gpu && !part(pc, 'gpu').blind && neededCables(pc).some((c) => ['gpu', 'riser'].includes(c) && !pc.cables[c]))) return stop('vga', 'It sounds alive, but the screen is black. The VGA light stays on.');
   if (bad('ssd')) return stop('boot', 'White text on a black screen: “No boot device found.” The BOOT light stays on.');
   const cooler = part(pc, 'cooler');
   if (hasLoop(pc) && pc.coolant.level && looseRing(pc)) return stop('leak', 'A coloured drop falls on the graphics card. Everything switches off.');
@@ -341,6 +373,7 @@ export function boot(pc) {
     if (cooler && pc.paste && temperature(pc) > 100) return stop('heat', 'It runs well for ten minutes. By then the tubes are too hot to touch, and the processor passes 105 °C.');
   }
   // Taking the cooler off to add paste unplugs it too. In the same words as missing paste, it would seem that the paste had done nothing.
+  if (pc.parts.cooler?.eaten) return stop('heat', 'It smells of wet coins. The bottom of the cooler crumbles like a biscuit, and the processor passes 105 °C.');
   if (cooler?.still && pc.parts.cooler.broken) return stop('heat', 'A picture appears. The cooler stays stone cold, while the processor under it passes 105 °C and everything switches off.');
   if (cooler?.still && pc.paste && temperature(pc) > 100) return stop('heat', 'It runs for a good while, without a sound. By then the cooler is too hot to touch, the air round it does not move, and the processor passes 105 °C.');
   if (cooler && (pc.parts.cooler.broken || (neededCables(pc).includes('fan') && !pc.cables.fan))) return stop('heat', 'A picture appears, but nothing turns on the cooler. A minute later the processor passes 105 °C and everything switches off.');
@@ -355,11 +388,14 @@ export function boot(pc) {
 // ok, none (it cannot do this at all), off (on the desktop), lost (a card that is not all the way in, so nothing finds it), dead, or bare (nothing on its plug).
 // `rate` is 0 unless it works. With two cards of a kind, the better working one counts. A sound card takes over from the plain sound of the board.
 export function linkOf(pc, kind) {
-  const cards = EXTRA_SLOTS.filter((s) => part(pc, s)?.gives === kind).map((slot) => {
-    const p = pc.parts[slot]; const state = p.crooked ? 'lost' : p.broken ? 'dead' : neededCables(pc).includes(slot) && !pc.cables[slot] ? 'bare' : 'ok';
-    return { slot, id: p.id, state, rate: state === 'ok' ? PARTS[p.id].rate : 0 };
+  const at = wiredTo(pc, 'net') || (pc.wires?.power ? '' : pc.last?.net || ''); const slow = part(pc, 'beside')?.passes || Infinity; const seen = !!pc.wires?.screen || (!pc.wires?.power && pc.last?.screen) || part(pc, 'beside')?.poses; // off the bench, what was seen there still counts
+  const cards = [...EXTRA_SLOTS, 'gpu'].filter((s) => part(pc, s)?.gives === kind).map((slot) => {
+    const p = pc.parts[slot]; const own = PARTS[p.id]; const n = slot.at(-1);
+    const state = p.crooked ? 'lost' : p.broken ? 'dead' : own.asleep && !p.taped ? 'asleep' : (neededCables(pc).includes(slot) && !pc.cables[slot] && slot !== 'gpu') || (own.feed && !pc.cables[`feed${n}`]) || (kind === 'net' && !at) ? 'bare' : kind === 'remote' && !seen ? 'blank' : 'ok';
+    const share = shareOf(pc, own); const rate = kind === 'net' ? Math.min(slow, at.startsWith(slot) ? own.rate : 1000) : own.rate * share;
+    return { slot, id: p.id, state, share, rate: state === 'ok' ? rate : 0 };
   }).sort((a, b) => b.rate - a.rate);
-  const own = kind === 'wifi' ? part(pc, 'board')?.wifi || 0 : GIVES[kind].plain;
+  const own = kind === 'wifi' ? part(pc, 'board')?.wifi || 0 : kind === 'net' ? Math.min(slow, GIVES.net.plain) : GIVES[kind].plain;
   const best = cards.length && !(kind === 'wifi' && own > cards[0].rate) ? cards[0] : { slot: '', id: '', state: own ? 'ok' : 'none', rate: own };
   return pc.off?.[kind] ? { ...best, state: 'off', rate: 0 } : best;
 }
@@ -390,15 +426,15 @@ export const looseScrews = (pc) => SLOT_IDS.filter((s) => pc.parts[s]?.screws.in
 function removeBlock(pc, slot) {
   if (isFixed(pc, slot)) return 'It is part of the kit, and stays where it is.';
   if (slot === 'case' && kitOf(pc)) return SLOT_IDS.some((s) => pc.parts[s] && s !== 'case' && !DESK_SLOTS.includes(s) && (kitOf(pc)[s] !== pc.parts[s].id || pc.parts[s].broken || pc.parts[s].keep)) ? 'Something is still in it.' : '';
-  const onTop = others(slot).filter((s) => pc.parts[s]);
+  const onTop = others(slot).filter((s) => pc.parts[s] && !HALVES.includes(s)); // the halves stay in their frame
   return onTop.length ? 'Something is still attached to it.' : '';
 }
 
 // A sandwich has the card and its plugs on the other side of the wall.
-export const twoSided = (pc) => part(pc, 'case')?.shape === 'sandwich';
-const behind = ({ kind, slot }) => (slot === 'gpu' && kind !== 'pick' && kind !== 'route') || slot === 'riser';
+export const twoSided = (pc) => part(pc, 'case')?.shape === 'sandwich' || !!part(pc, 'board')?.behind;
+const behind = (pc, { kind, slot }) => (part(pc, 'board')?.behind ? kind === 'cable' && ['main', 'cpu', 'fan'].includes(slot) : (slot === 'gpu' && kind !== 'pick' && kind !== 'route') || slot === 'riser');
 // Everything the player can touch right now. The 3D view highlights these and nothing else.
-export const targets = (pc, mode, held) => everything(pc, mode, held).filter((t) => mode === 'back' || !twoSided(pc) || t.slot === 'panel' || behind(t) === !!pc.turned);
+export const targets = (pc, mode, held) => everything(pc, mode, held).filter((t) => mode === 'back' || !twoSided(pc) || t.slot === 'panel' || behind(pc, t) === !!pc.turned);
 function everything(pc, mode, held) {
   const list = [];
   const add = (kind, slot, i, label) => list.push({ kind, slot, i, label });
@@ -409,7 +445,12 @@ function everything(pc, mode, held) {
     return list;
   }
   const screws = (slot, have, want) => have.forEach((tight, i) => tight !== want && add('screw', slot, i, `${want ? 'Tighten' : 'Loosen'} ${slot === 'panel' ? 'side panel' : SLOTS[slot].name} screw`));
+  // A box beside the PC, and whatever has a button, can be reached at any time.
+  const knobs = () => { for (const s of [...GEAR_SLOTS, 'beside']) { const k = knobOf(pc, s); if (k) add('knob', s, 0, k.of[turnOf(pc, s)]); } };
+  const outside = ['beside', ...(part(pc, 'case')?.bays ? BAYS : [])]; // drawers open at the front
   if (pc.panel.on) {
+    for (const s of outside) if (mode === 'remove' && pc.parts[s]) add('part', s, 0, `Take away ${part(pc, s).name}`); else if (mode === 'install' && held?.id && !whyNotFit(pc, held.id, s)) add('slot', s, 0, s === 'beside' ? `Put ${PARTS[held.id].name} beside it` : `Slide ${PARTS[held.id].name} into ${SLOTS[s].name.slice(9)}`);
+    if (mode === 'cable') knobs();
     if (mode === 'remove') {
       screws('panel', pc.panel.screws, false);
       if (!pc.panel.screws.includes(true)) add('part', 'panel', 0, 'Take off the side panel');
@@ -427,7 +468,7 @@ function everything(pc, mode, held) {
   }
   if (mode === 'install') {
     for (const slot of SLOT_IDS) if (pc.parts[slot]) screws(slot, pc.parts[slot].screws, true);
-    if (held === 'paste') { if (pc.parts.cpu && !pc.parts.cooler && !pc.paste) add('paste', 'cpu', 0, 'Spread thermal paste'); }
+    if (held === 'paste' || PARTS[held?.id]?.type === 'paste') { if (pc.parts.cpu && !pc.parts.cooler && !pc.paste) add('paste', 'cpu', 0, held === 'paste' ? 'Spread thermal paste' : `Put on the ${PARTS[held.id].name}`); }
     else if (held === 'panel') { if (pc.parts.case) add('slot', 'panel', 0, 'Fit the side panel'); }
     else if (held?.coolant) { if (canFill(pc)) add('fill', 'cooler', 0, 'Squeeze in coolant'); }
     else if (held) {
@@ -454,10 +495,11 @@ function everything(pc, mode, held) {
     for (const s of looseEnds(pc)) add('end', s, 0, `Start a tube at the ${SLOTS[s].name}`);
     for (const c of neededCables(pc)) if (!pc.cables[c] && !CABLES[c].lead) add('cable', c, 0, `${CABLES[c].tube ? 'Push in' : 'Plug in'} the ${cableName(pc, c)}`);
     for (const s of looseLights(pc)) add('cable', ledKey(s), 0, `Plug in the ${SLOTS[s].name}`);
-    if (!list.length && neededCables(pc).length && !kitOf(pc) && !pc.tidy) {
+    if (!list.length && pc.parts.case && neededCables(pc).length && !kitOf(pc) && !pc.tidy && !part(pc, 'board')?.behind) {
       for (const c of ROUTED) if (pc.cables[c]) add('pick', c, 0, `Move the ${CABLES[c].name}`);
       add('tie', null, 0, 'Tie the cables down');
     } else if (!list.length && pc.tidy && neatness(pc) < 1) add('untie', null, 0, 'Cut the tie');
+    knobs();
   }
   if (mode === 'clean' && hasLoop(pc) && pc.coolant.murky) add('drain', 'cooler', 0, 'Drain the loop');
   if (mode === 'clean') pc.dust.forEach((d, i) => d && add('dust', null, i, 'Blow away dust'));
@@ -494,6 +536,7 @@ export function act(state, pc, target, held) {
   if (kind === 'plug') plugIn(pc, held.wire, slot);
   if (kind === 'pull') pullOut(pc, slot);
   if (['wire', 'plug', 'pull'].includes(kind)) return null; // a PC may run while its wires come and go
+  if (HOT.test(slot || '') || GEAR_SLOTS.includes(slot)) return actHot(state, pc, target, held);
   if (slot !== 'panel') pc.on = false; // nobody works inside a PC with the power on, but the side panel comes and goes as it likes
   // Screws, dust and the side panel cannot change how it runs, so earlier results still count.
   if (slot !== 'panel' && ['part', 'slot', 'paste', 'cable', 'join', 'fill', 'drain'].includes(kind) && !isDecor(slot)) Object.assign(pc, { verified: false, score: 0 });
@@ -507,6 +550,7 @@ export function act(state, pc, target, held) {
     const item = loose(pc.parts[slot]); const { id } = item;
     if (pc.tidy) untie(pc);
     if (slot === 'case' && kitOf(pc)) { item.holds = Object.keys(kitOf(pc)).filter((s) => pc.parts[s]); for (const s of item.holds) delete pc.parts[s]; pc.cables = {}; pc.paste = false; } // it goes as one
+    if (slot === 'psu' && PARTS[id].twin) { item.halves = Object.fromEntries(HALVES.filter((h) => pc.parts[h]).map((h) => [h, pc.parts[h]])); for (const h of HALVES) delete pc.parts[h]; }
     if (pc.parts[slot].screws.length) pc.out = { ...pc.out, [slot]: pc.parts[slot].screws.length };
     delete pc.parts[slot];
     for (const c of Object.keys(CABLES)) if (CABLES[c].from === slot || CABLES[c].to === slot) delete pc.cables[c];
@@ -524,11 +568,12 @@ export function act(state, pc, target, held) {
     state.items.splice(state.items.indexOf(held), 1);
     pc.parts[slot] = { ...held, screws: Array(screwCount(held.id, slot)).fill(false) };
     if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; openKit(pc, held.used, Object.keys(kitOf(pc)).filter((s) => !Array.isArray(held.holds) || held.holds.includes(s))); if (pc.parts.cooler && !pc.parts.cpu) { state.items.push(loose(pc.parts.cooler)); delete pc.parts.cooler; } /* it goes on last, over a chip that is yet to come */ if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
+    if (PARTS[held.id].twin) for (const h of HALVES) { const x = held.halves ? held.halves[h] : fitted('halfbrick', h, held.used); if (x) pc.parts[h] = x; }
     if (PARTS[held.id].rad) pc.parts[slot].at = RAD_AT[slot] || ['top', 'front'][i];
     if (isWet(held.id, slot)) { dryLoop(pc); openRing(pc, slot, false); }
     if (pc.tidy) untie(pc);
   }
-  if (kind === 'paste') pc.paste = true;
+  if (kind === 'paste') { const p = PARTS[held?.id]; pc.paste = p ? p.kind : true; pc.warmed = false; if (p) state.items.splice(state.items.indexOf(held), 1); }
   if (kind === 'cable') {
     for (const c of owns(state, 'cables') ? [...neededCables(pc), ...looseLights(pc).map(ledKey)] : [slot]) pc.cables[c] = true;
     if (owns(state, 'neat') && allPlugged(pc)) runNeatly(pc);
@@ -546,6 +591,25 @@ export function act(state, pc, target, held) {
   return null;
 }
 
+// Things that come and go while the PC runs, or that have nothing to do with it.
+function actHot(state, pc, { kind, slot }, held) {
+  let item = null; const half = HALVES.includes(slot);
+  if (GEAR_SLOTS.includes(slot)) pc.tried = false; if (slot === 'beside') pc.steady = false;
+  if (kind === 'knob') { turnKnob(pc, slot); return null; }
+  if (kind === 'cable') { for (const c of owns(state, 'cables') ? neededCables(pc) : [slot]) pc.cables[c] = true; return null; }
+  if (kind === 'part') {
+    item = loose(pc.parts[slot]); delete item.mate; delete item.until; delete pc.parts[slot]; delete pc.cables[slot]; state.items.push(item);
+    if (half && !HALVES.some((h) => pc.parts[h] && !pc.parts[h].broken)) Object.assign(pc, { on: false, verified: false }); // that was the half that carried it
+  }
+  if (kind === 'slot') { state.items.splice(state.items.indexOf(held), 1); pc.parts[slot] = { ...held, screws: [] }; if (slot === 'beside' && PARTS[held.id].tape) pc.parts.beside.until = tapeReady(state); }
+  if (HENS.includes(slot)) pc.heard = false;
+  if (BAYS.includes(slot)) teamChanged(state, pc);
+  return item;
+}
+// How long the tape machine measures a new tape. Taking it out and putting it back starts all over again.
+export const TAPE_TIME = 110; const tapeReady = (state) => (state.relaxed ? nowOf(state) + 1 : nowOf(state) + TAPE_TIME);
+export const tapeBusy = (state, pc) => pc.parts.beside?.until > nowOf(state);
+
 // The water bench pumps air into a loop and watches the needle. A tight loop passes at once, and needs no night on the shelf.
 export function airTest(state, pc) {
   if (!hasFitting(state, 'wetbench')) return 'You have nothing to test it with.';
@@ -556,12 +620,16 @@ export function airTest(state, pc) {
 // What pressing power does on the bench: the PC may be fine, and nobody can see it.
 export function start(pc) {
   if (!pc.wires?.power) return { ok: false, light: 'none', text: "You press the button. It doesn't even click." };
+  if (CARD_SLOTS.some((s) => part(pc, s)?.pins && !pc.cables[`pins${s.at(-1)}`])) return { ok: false, light: 'none', text: 'You press the button. It clicks under your finger, and that is all it does.' };
   const result = boot(pc); if (signal(pc)) return result;
   const text = result.ok ? 'It hums along, and every light on the board is green. The screen stays black.' : result.light === 'boot' ? 'It sounds alive, but the screen is black. The BOOT light stays on.' : result.text.replace('A picture appears.', 'The screen stays black.').replace('A picture appears, but', 'The screen stays black, and').replace('A picture appears.', '');
   return { ...result, text };
 }
 export function pressPower(pc) {
+  // Bare aluminium does not survive a meeting with liquid metal. It takes one warm minute.
+  if (pc.wires?.power && pc.paste === 'metal' && isAluminium(part(pc, 'cooler')) && !pc.parts.cooler.broken) { pc.parts.cooler.broken = pc.parts.cooler.eaten = true; }
   const result = start(pc);
+  if (result.ok) { pc.warmed = pc.paste === 'pad'; pc.tows = !!part(pc, 'beside')?.tows && setRight(pc, 'beside'); }
   pc.on = result.ok;
   pc.verified = result.ok && signal(pc);
   if (!result.ok && pc.tune) pc.tune = 0; // or a PC tuned until it will not start could never be tuned back
@@ -682,7 +750,7 @@ function dropUnknown(state) {
   state.display = (state.display || []).filter(whole);
   state.fit.owned = state.fit.owned.filter((id) => FITTINGS[id]); if (state.fit.standing) { state.fit.standing = [state.fit.standing].flat().filter((id) => ROOMS.includes(id) && state.fit.owned.includes(id)); if (!state.fit.standing.length) delete state.fit.standing; }
   for (const kind of Object.keys(LOOKS)) if (FITTINGS[state.fit[kind]]?.kind !== kind) state.fit[kind] = newFit()[kind];
-  if (!DAYS[state.event?.id]) state.event = null;
+  if (!DAYS[state.event?.id]) state.event = null; state.brews = !!state.brews;
   if (!(state.school?.by > 0)) state.school = null;
   // A project whose parts have left the game cannot be finished, so it is called off. So are PCs that belong to no project.
   const known = (kit) => !!kit && Object.values(kit).every((id) => PARTS[id]);
@@ -725,7 +793,7 @@ export function upgradeSave(old, rng = Math.random) {
 export const FREE_PCS = 8; // one on each bench and six on the shelf
 // A workshop with everything in it and nobody waiting. It is a shop like any other, so the bench, the room and the files all work the same.
 export function newFree(rng = Math.random) {
-  const state = { ...newGame(rng, true), free: true, xp: LEVELS.at(-1), cash: 0, inbox: [], callers: [], later: [], tools: Object.keys(TREE), notes: [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((s) => `fault:${s}`)] };
+  const state = { ...newGame(rng, true), free: true, xp: LEVELS.at(-1), cash: 0, inbox: [], callers: [], later: [], tools: Object.keys(TREE), notes: [...Object.keys(NOTES), ...Object.keys(SYMPTOMS).map((s) => `fault:${s}`), ...Object.keys(LESSONS).map((s) => `odd:${s}`)] };
   state.fit = { ...newFit(), owned: Object.keys(FITTINGS).filter((id) => FITTINGS[id].price) };
   addFree(state);
   return state;
@@ -783,7 +851,7 @@ export function fromFile(text, rng = Math.random) {
       || !shaped([...state.inbox, ...state.callers.map((c) => c.job)], { subject: 'string', days: 'number', arrived: 'number' })) return null;
     if (!shaped(state.mails.filter((m) => m.offer).map((m) => m.offer), { pcs: 'number', days: 'number', pay: 'number', bonus: 'number' }) || (state.contract && !shaped([state.contract], { done: 'number', total: 'number', by: 'number', bonus: 'number' }))) return null;
     // A scan that makes no sense is forgotten, and can be run again.
-    for (const { pc } of [...state.inbox, ...state.jobs, ...state.market, ...state.callers.map((c) => c.job)]) if (pc.found && !(Array.isArray(pc.found) && shaped(pc.found, { name: 'string', where: 'string', opened: 'string', own: 'boolean' }))) pc.found = null;
+    for (const { pc } of [...state.inbox, ...state.jobs, ...state.market, ...state.callers.map((c) => c.job)]) if (pc.radio && !/^io-\d+-\d+$/.test(pc.radio.loud)) delete pc.radio; else if (pc.found && !(Array.isArray(pc.found) && shaped(pc.found, { name: 'string', where: 'string', opened: 'string', own: 'boolean' }))) pc.found = null;
     for (const key of ['tally', 'today']) for (const part of Object.keys(model[key])) if (typeof state[key][part] !== 'number') return null;
     // Every PC has to be one the game can work with.
     for (const job of [...state.inbox, ...state.jobs, ...state.callers.map((c) => c.job), ...state.later.map((c) => c.job)]) { checklist(job); boot(job.pc); if (typeof job.id !== 'number' || typeof job.pay !== 'number' || typeof job.text !== 'string' || typeof job.name !== 'string') return null; }
@@ -803,8 +871,10 @@ function pay(state, amount, text, kind) {
 function post(state, kind, from, subject, text, more = {}) {
   state.mails = [...state.mails, { id: state.nextId++, day: state.day, kind, from, subject, text, read: false, ...more }].slice(-30);
 }
-function wordsFrom(state, { name, stars, style = 0, finale }) {
+const pick2 = (list, state) => list[state.ratings.length % list.length];
+function wordsFrom(state, { name, stars, style = 0, finale, charge, found, honest }) {
   if (finale) return FINALE[finale - 1].thanks || 'It started. I heard it start.';
+  if (honest) return pick2(HONEST, state); if (found) return pick2(FOUND_OUT, state); if (charge === 'nothing' && stars === 5) return pick2(FOR_NOTHING, state);
   const known = REGULARS[name];
   const list = known ? (stars === 5 ? known.joy : stars === 4 ? known.fine : known.cross) : style >= 75 && stars === 5 ? REACTIONS.style : REACTIONS[stars] || REACTIONS[1];
   return list[state.ratings.length % list.length];
@@ -823,12 +893,14 @@ function nightMail(state, rng) {
 // From day 4, about one day in three is special, never two in a row, and never one of the last three again.
 function planDay(state, rng) {
   const quiet = state.event !== null; state.event = null;
+  if (state.brews) { state.brews = false; state.event = { id: 'storm' }; return; }
   if (quiet || rng() > 0.5) return;
   const level = levelOf(state);
   const could = Object.keys(DAYS).filter((id) => state.day >= DAYS[id].from && level >= DAYS[id].level && !state.pastDays.includes(id) && !(id === 'cut' && state.relaxed) && !(id === 'school' && state.school));
   if (!could.length) return;
   const id = pick(could, rng);
-  state.event = { id }; state.pastDays = [...state.pastDays, id].slice(-3);
+  state.pastDays = [...state.pastDays, id].slice(-3); if (id === 'storm') { state.brews = true; return; } // it is only on its way
+  state.event = { id };
   if (id === 'cut') { const from = OPEN + 120 + Math.floor(rng() * 180); Object.assign(state.event, { from, to: from + 75 + Math.floor(rng() * 45) }); }
 }
 // Special days bring their own kind of trouble, most of the time.
@@ -849,7 +921,9 @@ function tooSoon(state, at, n) {
   return list.slice(Math.max(0, i - n), i + n).map((x) => x.type);
 }
 const cameIn = (state, job) => { state.recent = [...state.recent, job.type].slice(-APART); };
-export const powerOut = (state) => state.event?.id === 'cut' && state.time >= state.event.from && state.time < state.event.to;
+export const streetDark = (state) => state.event?.id === 'cut' && state.time >= state.event.from && state.time < state.event.to;
+// A battery box of the shop's own keeps the bench and the computer going. It wears out: see endDay.
+export const powerOut = (state) => streetDark(state) && !hasFitting(state, 'battery');
 // Five small jobs from one customer, and a bonus when all of them are back in time.
 function schoolJobs(state, rng) {
   const types = SCHOOL.types.filter((t) => JOBS[t].level <= levelOf(state));
@@ -884,7 +958,7 @@ export function cleanUp(job, chosen) {
 
 // Everything a shop is known for. An older shop starts from the stars it already has.
 const newName = (ratings = []) => ({
-  event: null, pastDays: [], school: null, contract: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
+  event: null, brews: false, pastDays: [], school: null, contract: null, ledger: [], mails: [], reviews: [], callers: [], pickups: [], goals: [], finale: 0, rep: Math.max(0, ratings.reduce((sum, stars) => sum + REP[stars], 0)),
   tally: { served: ratings.length, streak: 0, best: 0, counter: 0, rush: 0, flips: 0, style: 0, loops: 0, mend: 0, rescue: 0, tune: 0, keys: 0, plumb: 0, neat: 0, contracts: 0 },
 });
 export const rankOf = (state) => RANKS.filter((r) => state.rep >= r.at).length - 1;
@@ -995,6 +1069,8 @@ export function accept(state, id) {
   const [job] = state.inbox.splice(i, 1);
   job.due = job.contract || state.day + jobDays(state, job);
   nameParts(job);
+  const lesson = Object.keys(LESSONS).find((k) => LESSONS[k].job.includes(job.type) && (k !== 'desk' || job.goals.tried)); if (lesson && !state.notes.includes(`odd:${lesson}`)) state.notes.push(`odd:${lesson}`);
+  if (job.pc.parts.beside?.until) job.pc.parts.beside.until = tapeReady(state);
   if (job.goals.kit) state.boxes.push({ id: state.nextId++, shop: job.name, parts: Object.values(job.goals.kit), keep: job.id }); // their parts come with it
   pay(state, job.deposit, `Deposit from ${job.name}`, 'jobs'); // customers pay for parts up front, so big builds are always affordable
   state.jobs.push(job);
@@ -1055,6 +1131,7 @@ export function upgrade(state, id) {
 
 // Buys everything that goes into one, and puts it together. In free build it lands on the bench at once.
 export function buildKeyboard(state, kb) {
+  if (!KB.goesIn(kb, kb.switch)) return 'Those switches do not go into that board.';
   const cost = KB.costOf(kb); const item = { id: 'custom', broken: false, used: false, kb: { ...kb, mods: [...kb.mods] } };
   if (!state.free) { if (state.cash - cost < OVERDRAFT) return `That would take you past your ${-OVERDRAFT} dollar overdraft.`; pay(state, -cost, 'Keyboard parts', 'parts'); }
   state.items.push(item);
@@ -1182,7 +1259,7 @@ function rate(state, job, stars, text) {
 }
 
 // Sends a PC back. An emailed job is paid at once. Somebody who came in person comes back for it, and pays at the counter.
-export function finish(state, job) {
+export function finish(state, job, charge = 'all') {
   const list = checklist(job);
   if (list.some((c) => c.must && !c.ok)) return null;
   if (job.type === 'flip') { dropJob(state, job); return sellPc(state, job.pc, job.paid, job.xp); }
@@ -1191,7 +1268,10 @@ export function finish(state, job) {
   const missed = rushMissed(state, job);
   const stars = Math.max(1, (list.every((c) => c.ok) ? 5 : 4) - late - (missed ? 1 : 0) - (job.lost ? 1 : 0));
   const fond = REGULARS[job.name] && (state.regulars[job.name]?.last || 0) >= 4;
-  const tip = stars === 5 ? Math.round((job.pay - job.deposit) * (fond ? 0.3 : 0.15) * (owns(state, 'charm') ? 1.5 : 1) * (job.inPerson && DAYS[state.event?.id]?.tips || 1)) : 0;
+  // Nothing was broken, so what it costs is a question of character. Whoever pays in full for a flick of a switch sometimes hears about it.
+  if (job.nothing) job.pay = round5(job.pay * CHARGES[charge][1]);
+  const found = !!job.nothing && charge === 'all' && job.id % 5 < 2;
+  const tip = stars === 5 && !(job.nothing && charge === 'nothing') ? Math.round((job.pay - job.deposit) * (fond ? 0.3 : 0.15) * (owns(state, 'charm') ? 1.5 : 1) * (job.inPerson && DAYS[state.event?.id]?.tips || 1)) : 0;
   const extra = job.rush && !missed ? job.rush.extra : 0;
   const style = job.goals.style ? styleOf(job.pc, job.goals.style).total : 0;
   const xp = Math.round((job.xp * stars * (style >= 90 ? 1.5 : 1)) / 5);
@@ -1199,7 +1279,7 @@ export function finish(state, job) {
   const neat = job.messy && neatness(job.pc) === 1 ? Math.round((job.pay - job.deposit) * 0.1) : 0; // only for cables you have put right yourself
   const bent = job.goals.hard ? craft(job.pc) : 0; const glass = bent >= FINE ? Math.round((job.pay - job.deposit) * (bent >= 90 ? 0.3 : 0.15)) : 0;
   dropJob(state, job);
-  const done = { type: job.type, name: job.name, stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise + neat + glass, neat, glass, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0, school: job.school };
+  const done = { ...(job.nothing ? { charge, found } : {}), type: job.type, name: job.name, stars: found ? Math.max(1, stars - 2) : stars, pay: job.pay, due: job.pay - job.deposit + job.refund + tip + extra + praise + neat + glass, neat, glass, refund: job.refund, tip, extra, style, praise, missed, late, lost: job.lost?.length || 0, xp, loop: !!job.goals.loop, finale: job.finale || 0, school: job.school };
   if (!job.inPerson) return settle(state, done);
   state.pickups.push({ ...done, at: state.time + COLLECT_IN, came: false, inPerson: true, box: job.pc.parts.case.id });
   return { waiting: true, name: job.name };
@@ -1213,6 +1293,7 @@ function settle(state, done) {
   rate(state, done, done.stars, done.words);
   state.today.done += 1;
   tally.served += 1;
+  if (done.charge === 'nothing') state.rep += 3; // people talk about a shop like that
   if (done.inPerson) tally.counter += 1;
   if (done.extra) tally.rush += 1;
   if (done.loop) tally.loops += 1;
@@ -1285,14 +1366,39 @@ export function giveUp(state, job) {
   dropJob(state, job);
 }
 
+// Telling somebody that it cannot be done. For a shop that is right about it, that is a day's work like any other.
+// With a PC in the window that can do it, they may take that one instead, if they have the money with them.
+export const purseOf = (job) => 400 + ((job.id * 377) % 2600);
+export const instead = (state, job) => (job.cannot ? state.display.findIndex((d) => ramGb(d.pc) >= (job.goals.ram || 0) && resale(state, d.pc) <= purseOf(job)) : -1);
+export function refuse(state, job, sell = false) {
+  if (!job.cannot) { giveUp(state, job); return null; }
+  const n = sell ? instead(state, job) : -1; const price = n < 0 ? 0 : resale(state, state.display[n].pc); if (n >= 0) state.display.splice(n, 1);
+  dropJob(state, job); const late = Math.max(0, -daysLeft(state, job)); const stars = Math.max(1, 5 - late);
+  return settle(state, { type: job.type, name: job.name, stars, pay: REFUSED + price, due: REFUSED + price, refund: 0, tip: 0, extra: 0, style: 0, praise: 0, neat: 0, glass: 0, missed: false, late, lost: 0, xp: job.xp, loop: false, finale: 0, honest: true, inPerson: job.inPerson });
+}
+// Everything on the desk, switched on and tried.
+export function tryDesk(pc) { const rows = tryOut(pc); pc.tried = rows.length > 0 && rows.every((r) => r.ok); return rows; }
+// Drives in a team and the tape machine get on with it while the clock runs.
+export const passTime = (state) => state.jobs.filter(({ pc }) => teamWorks(state, pc)).map((j) => j.name);
+// A storm is seen coming the day before. Whatever is still plugged in on the bench that night takes the hit, or the strip does.
+function strike(state) {
+  if (hasFitting(state, 'surge')) { state.fit.owned.splice(state.fit.owned.indexOf('surge'), 1); return 'strip'; }
+  const job = state.jobs.find((j) => j.id === state.bench); const { pc } = job || {}; if (!pc?.wires?.power || !pc.parts.psu) return '';
+  if (shielded(pc)) { pc.parts.beside.spent = true; return 'strip'; }
+  pc.parts.psu.broken = true; Object.assign(pc, { on: false, verified: false }); return job.name;
+}
+
 export function endDay(state, rng = Math.random) {
   // Anyone still waiting for a finished PC gets it at the door on the way out.
   // R. comes back in the morning instead, because what he says at the counter is the end of the story.
   const levelBefore = levelOf(state); const handed = state.pickups.filter((p) => !p.finale).map((p) => handOver(state, p));
   for (const p of state.pickups) Object.assign(p, { at: OPEN, came: false });
   const news = { handed, level: levelOf(state) > levelBefore ? levelOf(state) : 0, done: state.today.done, delivered: state.orders.flat().length, mail: 0, bill: 0, collected: [] };
+  // The shop's own battery box is worn out after the second time it had to do its work.
+  if (state.event?.id === 'cut' && hasFitting(state, 'battery') && (state.fit.worn = (state.fit.worn || 0) + 1) >= 2) { state.fit.owned.splice(state.fit.owned.indexOf('battery'), 1); delete state.fit.worn; news.flat = true; }
   state.day += 1;
   state.time = OPEN;
+  passTime(state);
   // Nobody waits for ever. The deposit goes back, and so does the price of anything missing.
   for (const job of state.jobs.filter((j) => j.type !== 'flip' && -daysLeft(state, j) >= COLLECT_AFTER)) {
     const { cash } = state;
@@ -1315,7 +1421,7 @@ export function endDay(state, rng = Math.random) {
   bringMail(state, true); // what would still have come today is there in the morning
   state.inbox = state.inbox.filter((j) => !j.rush && (j.contract ? !!state.contract : j.school ? !!state.school : state.day - j.arrived < 3));
   const level = levelOf(state);
-  planDay(state, rng);
+  planDay(state, rng); if (state.event?.id === 'storm') news.struck = strike(state);
   const open = openJobs(state);
   // Newer job types are listed more than once, so a growing shop sees fewer chores and more of what its gear is for.
   const pool = [...open, ...open.filter((t) => JOBS[t].level >= 2), ...open.filter((t) => JOBS[t].level >= 3), ...open.filter((t) => JOBS[t].gear), ...open.filter((t) => JOBS[t].mail), ...open.filter((t) => JOBS[t].mail)]; // some only ever come by mail

@@ -89,7 +89,7 @@ function mini(cube) {
   return {
     ...base, mini: true, midZ,
     slots: {
-      ...base.slots, ...desk, psu: { at: [midX - 1.95, bottom - 0.04, midZ + 0.95], size: [1.4, 0.36, 0.56], screws: [] },
+      ...base.slots, ...desk, psu: { at: [midX - 2.05, bottom - 0.04, midZ + 0.5], size: [1.4, 0.36, 0.56], screws: [] },
       board: { at: [left + w / 180, high - h / 180, BOARD_Z], size: [w / 90, h / 90, 0.06], screws: [[-bw, bh, 0.07], [bw, bh, 0.07], [-bw, -bh, 0.07], [bw, -bh, 0.07]] },
       cpu: { ...base.slots.cpu, at: on(...(cube ? [64, 54] : [60, 30]), 0.09) },
       cooler: { ...base.slots.cooler, at: on(...(cube ? [64, 54] : [60, 30]), 0.15), ...(cube ? { size: [1.1, 1.1, 0.5], mid: [0, 0, 0.25] } : { size: [0.96, 0.58, 0.28], mid: [0, 0, 0.14], screws: [[-0.42, -0.23, 0.06], [0.42, 0.23, 0.06]] }) },

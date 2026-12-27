@@ -17,7 +17,7 @@ function rowsOf(board) {
   const own = board.wifi ? [...rows.slice(0, -1), 'aa', rows.at(-1)] : rows;
   return ['F3', 'A1'].includes(board.socket) ? own.map((r) => r.replace(/[dhv]/g, 'u')) : own; // those processors cannot draw
 }
-const cardRow = (card) => (card.speed < 90 ? 'dh' : 'dddh');
+const cardRow = (card) => (card.blind ? '' : card.speed < 90 ? 'dh' : 'dddh');
 
 // Everything on the back of this PC. `id` says where a socket is: io- on the board, gpu- on the graphics card, card1 and card2 on the cards under it.
 export function portsOf(pc) {
@@ -33,6 +33,9 @@ export function portsOf(pc) {
     const card = part(slot); if (!card || !at[slot] || L.slim) continue; const [, y, z] = at[slot].at; const on = `on ${card.name}`;
     if (card.gives === 'wifi') add(slot, 'a', y + 0.02, z + 0.42, { fits: 'antenna', name: `the two gold posts ${on}` });
     if (card.gives === 'sound') ['g', 'b', 'p'].forEach((kind, k) => add(k ? `${slot}-${k}` : slot, kind, y + 0.02, z + 0.25 + k * 0.2, { name: `${KINDS[kind].name} ${on}` }));
+    if (['net', 'remote'].includes(card.gives)) add(slot === 'card1' ? 'card1-n' : 'card2-n', 'l', y + 0.02, z + 0.3, { name: `the network socket ${on}` });
+    if (card.gives === 'remote') add(`${slot}-h`, 'h', y + 0.02, z + 0.66, { fits: undefined, name: `a small screen socket ${on}` });
+    if (card.gives === 'usb') (card.pins ? ['c', 'c', 'd'] : ['u', 'u', 'u', 'u']).forEach((kind, k) => add(`${slot}-${k}`, kind, y + 0.02, z + 0.2 + k * 0.21, { ...(kind === 'd' ? { fits: undefined } : {}), name: `${KINDS[kind].name} ${on}` }));
     if (card.gives === 'capture') [0, 1].forEach((k) => add(`${slot}-${k}`, 'h', y + 0.02, z + 0.25 + k * 0.34, { name: `a screen socket ${on}` }));
   }
   return list;

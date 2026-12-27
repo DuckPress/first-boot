@@ -1,5 +1,5 @@
 // The old owner's notebook: real paper, two pages at a time. The faults somebody has met come first, and then the notes he left around the shop.
-import { NOTES, SYMPTOMS } from './people.js';
+import { NOTES, SYMPTOMS, LESSONS } from './people.js';
 
 const PER = 2; // things on one page, so that a page never has to scroll on a laptop
 const chapter = (head, set, key, notes, none) => {
@@ -9,6 +9,7 @@ const chapter = (head, set, key, notes, none) => {
 };
 export const leaves = (notes) => [
   ...chapter('Faults you have met', SYMPTOMS, (id) => `fault:${id}`, notes),
+  ...chapter('Stranger things', LESSONS, (id) => `odd:${id}`, notes),
   ...chapter(`His notes, ${Object.keys(NOTES).filter((id) => notes.includes(id)).length} of ${Object.keys(NOTES).length}`, NOTES, (id) => id, notes, 'Empty. He used to stick them everywhere.'),
 ];
 // The left page of the pair that something is written on.

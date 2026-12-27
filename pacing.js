@@ -5,7 +5,7 @@ import { PARTS } from './src/parts.js';
 import { TREE } from './src/tree.js';
 import { FITTINGS } from './src/fittings.js';
 import { RANKS, FINALE } from './src/goals.js';
-import { robot } from './robot.js';
+import { sendHome, robot } from './robot.js';
 
 // `slow` stretches every move. `think` is seconds spent working out one fault. `slip` is how often a job goes back with a star missing,
 // and `wrong` how often a good part is bought first. `extras` is money kept back before buying things for the shop.
@@ -72,7 +72,7 @@ function game(kind, seed) {
     if (rng() < who.slip && job.type !== 'flip' && !job.goals.clean) job.pc.dust[0] = true;
     if (job.type !== 'flip' && job.due < s.day) log.late++;
     log.types[job.type] = (log.types[job.type] || 0) + 1;
-    if (R.finish(s, job) === null) throw new Error(`${job.type} would not go back`);
+    if (sendHome(s, job) === null) throw new Error(`${job.type} would not go back`);
     ready.delete(job.id); spend(5);
   }
   function improve() {
@@ -98,7 +98,7 @@ function game(kind, seed) {
     log.real += (Math.min(s.time, R.CLOSE + 60) - R.OPEN - gone * 0.75) / R.MINUTES_PER_SECOND + 25; // most people skip some of the waiting
     log.idle.push(gone / (R.CLOSE - R.OPEN)); log.low = Math.min(log.low, s.cash); if (s.cash < 0) log.broke++;
     log.jobs.push(s.tally.served + s.tally.flips - served); log.cash.push(Math.round(s.cash));
-    log.fame.push(R.popularity(s)); R.endDay(s, rng); mark(); log.projects = s.tally.contracts;
+    log.fame.push(R.popularity(s)); (s.brews && s.jobs.forEach((j) => R.leaveBench(j.pc)), R.endDay)(s, rng); mark(); log.projects = s.tally.contracts;
     if (!log.tools && Object.keys(TREE).every((id) => !TREE[id].price || R.owns(s, id))) log.tools = s.day;
     if (!log.room && s.fit.owned.length >= 9) log.room = s.day;
     if (!log.annex && R.hasFitting(s, 'annex')) log.annex = s.day;

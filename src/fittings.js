@@ -25,6 +25,8 @@ export const FITTINGS = {
   black:    { kind: 'sleeves', name: 'Smart black shirt', tone: 0x25282c, price: 80, level: 3, appeal: 0 },
 
   dock:     { kind: 'extra', name: 'Bench dock', text: 'A small box on the bench with one plug on it. Power, screen, keyboard and mouse go in together.', price: 250, level: 3, appeal: 0 },
+  surge:    { kind: 'extra', name: 'Surge strip for the bench', text: 'Six sockets with a green light. If lightning strikes, the strip dies and the PC does not. One storm, and you need another.', price: 35, level: 2, appeal: 0 },
+  battery:  { kind: 'extra', name: 'Battery box for the shop', text: 'Under the bench, with a wire to the shop computer. When the street goes dark, you do not. Good for two power cuts.', price: 240, level: 5, appeal: 0 },
   bench2:   { kind: 'extra', name: 'Second bench', text: 'Room for one more PC, by the back wall.', price: 1200, level: 3, appeal: 0 },
   front:    { kind: 'extra', name: 'Clean shop front', text: 'Down with the boards and the old newspaper. Clean glass from floor to ceiling, a long shelf behind it with six places for whatever you like, and a sign with your own name.', price: 300, level: 2, appeal: 1 },
   window:   { kind: 'extra', name: 'Display window', text: 'Lamps over the window and in the sign, and two stands for PCs of your own. The better they look, the more people notice.', price: 1800, level: 4, appeal: 1, needs: 'front' },
@@ -42,6 +44,9 @@ export const FITTINGS = {
   rig:      { kind: 'gear', name: 'Rescue rig', text: 'It reads drives that nothing else can read, one at a time, and it will not be hurried. People will bring you the ones with their whole life on them.', price: 1500, level: 5, appeal: 0 },
   tuner:    { kind: 'gear', name: 'Tuning kit', text: 'Makes a chip run faster than it says on the box, up to a point. The people who want that will want it from you.', price: 2400, level: 6, appeal: 0 },
   keymat:   { kind: 'gear', name: 'Keyboard mat', text: 'A mat, tweezers, and drawers full of switches. Build keyboards for yourself, and for people who can hear the difference.', price: 350, level: 2, appeal: 0 },
+  copier:   { kind: 'gear', name: 'Double Boiler', text: 'Two bays and one button. It copies the drive on the left over the one on the right, and it never asks whether you are sure.', price: 450, level: 4, appeal: 0, special: true },
+  heatcam:  { kind: 'gear', name: "Cat's Eyes", text: 'A camera that sees warmth. Hold it over an open PC, and whatever is too hot glows.', price: 650, level: 6, appeal: 0, special: true },
+  waker:    { kind: 'gear', name: 'Smelling Salts', text: 'A clip with eight teeth, for boards that fell asleep in the middle of an update.', price: 700, level: 7, appeal: 0, special: true },
   wetbench: { kind: 'gear', name: 'Water bench', text: 'A steel top with a drain, and a hand pump with a needle on it. People who want a loop of separate parts will come to you, and a loop can be tested at once instead of overnight.', price: 1600, level: 8, appeal: 0, needs: 'backroom' },
   // Rooms. The wall is still there when you have paid, and comes down under your own hammer: see `standing` in rules.js.
   backroom: { kind: 'room', name: 'The back room', text: 'There is a store room behind the back wall, and nobody remembers what is in it. Break through for room for two more PCs, and for a bench that can get wet. It adds $150 a week to the rent.', price: 3800, level: 5, appeal: 1, rent: 150, jobs: 2 },

@@ -16,6 +16,7 @@ import { openApp, visit as browse, goBack, closeApp, toggleApp, stretchApp, clos
 import { clientHtml, deskOf, freshClient, framesOf } from './client.js';
 import { createFrameMark } from './framemark.js';
 import { solderHtml } from './solder.js';
+import * as G from './gearmat.js';
 import * as B from './bending.js';
 import { tubeLine } from './loop.js';
 import * as KB from './keyboards.js';
@@ -188,17 +189,17 @@ function doTarget(t) {
   const { held } = ui;
   if (t.kind === 'join' && PARTS[pc.parts.tube.id].hard && held.grade === undefined) return bend(t);
   const at = scene.where(t);
-  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', wire: 'grab', plug: 'push', pull: 'grab', tie: 'grab', pick: 'grab', route: 'push', end: 'grab', join: 'push', untie: 'twist', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
+  if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', wire: 'grab', plug: 'push', pull: 'grab', tie: 'grab', pick: 'grab', route: 'push', knob: 'push', end: 'grab', join: 'push', untie: 'twist', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
   if (t.kind === 'part') scene.slide(t.slot, true);
   const out = R.act(state, pc, t, held);
-  SOUNDS[t.kind]();
+  SOUNDS[t.kind === 'knob' ? 'click' : t.kind](); ui.trial = null;
   if (!pc.on) quiet(); else if (['plug', 'pull'].includes(t.kind)) ui.screen = '';
   if (['wire', 'pull'].includes(t.kind)) ui.held = { wire: t.slot };
   if (t.kind === 'plug') ui.held = null;
   if (t.kind === 'slot') {
     ui.held = null;
     // Memory and fans usually go in several at a time, so pick up the next matching one, but never one that is known to be faulty.
-    if (held.id && !PARTS[held.id].rad && !['card', 'hdd', 'screen'].includes(PARTS[held.id].type)) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && !R.isElses(i, job()) && !R.whyNowhere(pc, i.id)) || null;
+    if (held.id && !PARTS[held.id].rad && !['card', 'hdd', 'screen', 'beside', 'paste', 'half', 'hen'].includes(PARTS[held.id].type)) ui.held = state.items.find((i) => i.id === held.id && i.used === held.used && !(i.broken && R.owns(state, 'tester')) && !R.isElses(i, job()) && !R.whyNowhere(pc, i.id)) || null;
   }
   if (t.kind === 'pick') ui.held = { cable: t.slot };
   if (t.kind === 'end') ui.held = held?.tube ? null : { tube: t.slot };
@@ -256,7 +257,7 @@ function draw() {
   if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); if (state) scene.setFront(state.front); scene.setBenchtop({ shows: 'desk|#1f5f63|#ffc83d|', lit: true }); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
   const j = job();
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
-  const back = ui.view === 'bench' && ui.mode === 'back'; const mat = !!(j?.goals.desk || j?.goals.keys); const { pc } = j || {};
+  const back = ui.view === 'bench' && ui.mode === 'back'; const mat = !!j && R.goalsWithoutPc(j); const { pc } = j || {};
   scene.setPc(pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus, back);
   const mini = PARTS[pc?.parts.case?.id]?.mini; scene.stand(mat ? 'mat' : back ? (mini ? 'smallback' : 'back') : pc && (pc.on || ui.busy) ? 'screen' : mini ? 'small' : 'bench');
   const { wall } = pc ? deskOf(j) : {}; const { shows } = ui.cl;
@@ -423,7 +424,7 @@ function renderJob() {
     <details ${ui.jobShut ? '' : 'open'}><summary><small>Repair ticket ${j.id}</small>${j.subject}</summary>
     <p class="soft">${flip ? '' : `From ${j.name}. `}<span class="${(!flip && R.daysLeft(state, j) < 0) || R.rushMissed(state, j) ? 'bad' : ''}">${dueText(j)}</span> ${payText(j)}</p><p class="letter">${j.text}</p>
     ${j.goals.style ? styleHtml(j) : ''}<ul class="check">${list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><i aria-hidden="true">${c.ok ? TICK : ''}</i>${c.text}<span class="sr">${c.ok ? ' (done)' : ' (not done)'}</span></li>`).join('')}</ul>
-    <div class="row"><button class="main" data-act="finish" data-key="finish" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>${flip ? 'Sell it' : j.inPerson ? 'It is ready' : j.contract ? 'Ship it' : 'Send it back'}</button><button data-act="giveup" data-key="giveup">${flip ? 'Break for parts' : j.contract ? 'Put it aside' : 'Give up'}</button>${flip && R.canDisplay(state) ? `<button data-act="show" data-key="show" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>Put it in the window</button>` : ''}</div></details>`;
+    <div class="row"><button class="main" data-act="finish" data-key="finish" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>${flip ? 'Sell it' : j.inPerson ? 'It is ready' : j.contract ? 'Ship it' : 'Send it back'}</button>${flip || j.contract || R.goalsWithoutPc(j) || !Object.keys(j.before).length ? '' : '<button data-act="refuse" data-key="refuse">It cannot be done</button>'}<button data-act="giveup" data-key="giveup">${flip ? 'Break for parts' : j.contract ? 'Put it aside' : 'Give up'}</button>${flip && R.canDisplay(state) ? `<button data-act="show" data-key="show" ${list.some((c) => c.must && !c.ok) ? 'disabled' : ''}>Put it in the window</button>` : ''}</div></details>`;
 }
 
 function styleHtml(j) {
@@ -437,19 +438,21 @@ const whoseTag = (i) => `<span class="whose ${whose(i) ? 'theirs' : ''}">${whose
 const condition = (i) => (i.keep ? 'Goes back to its owner' : !i.used ? 'New' : R.owns(state, 'tester') ? (i.broken ? 'Used, faulty' : 'Used, works') : 'Used, untested');
 const inRig = (i) => (R.reading(state, i) ? `In the rescue rig${state.relaxed ? '' : ` until ${R.clockText(i.until)}`}` : '');
 function trayHtml(pc) {
-  if (pc.panel.on) return '<p class="soft">The side panel is on.</p>';
+  const shut = pc.panel.on; const drawers = PARTS[pc.parts.case?.id]?.bays; const outside = (i) => PARTS[i.id].type === 'beside' || (drawers && PARTS[i.id].type === 'hdd'); // these go in with the side panel on
+  if (shut && !state.items.some(outside)) return '<p class="soft">The side panel is on.</p>';
   const row = (key, title, note, on, why) => `<button class="item" data-act="hold" data-id="${key}" data-key="hold-${key}" aria-pressed="${on}" ${why ? 'aria-disabled="true"' : ''}><b>${title}</b><small>${why || note}</small></button>`;
   let html = '';
-  if (pc.parts.case) html += row('panel', 'Side panel', 'Leaning on the bench', ui.held === 'panel', '');
-  if (pc.parts.cpu && !pc.parts.cooler && !pc.paste) html += row('paste', 'Grey tube', 'Thermal paste', ui.held === 'paste', '');
-  if (R.canFill(pc)) for (const [k, name] of Object.entries(R.COOLANTS)) html += row(`coolant-${k}`, `${name} coolant`, `Squeeze ${pc.coolant.level} of ${R.FULL}`, ui.held?.coolant === k, '');
+  if (pc.parts.case && !shut) html += row('panel', 'Side panel', 'Leaning on the bench', ui.held === 'panel', '');
+  if (pc.parts.cpu && !pc.parts.cooler && !pc.paste && !shut) html += row('paste', 'Grey tube', 'Thermal paste', ui.held === 'paste', '');
+  if (R.canFill(pc) && !shut) for (const [k, name] of Object.entries(R.COOLANTS)) html += row(`coolant-${k}`, `${name} coolant`, `Squeeze ${pc.coolant.level} of ${R.FULL}`, ui.held?.coolant === k, '');
   if (R.hasFitting(state, 'keymat') && !pc.parts.keyboard && (state.free || job().goals.keys)) html += '<button class="gear" data-act="keymat" data-key="keymat">Open the keyboard mat</button>';
   if (state.free) return html + partsHtml({ pc, type: ui.dept || nextType(pc), held: ui.held, photo });
-  const rows = state.items.map((i, n) => ({ i, n, why: inRig(i) || (R.isElses(i, job()) ? 'It belongs to another PC.' : '') || R.whyNowhere(pc, i.id) })).sort((a, b) => !!a.why - !!b.why);
+  const rows = state.items.map((i, n) => ({ i, n })).filter(({ i }) => !shut || outside(i)).map(({ i, n }) => ({ i, n, why: inRig(i) || (R.isElses(i, job()) ? 'It belongs to another PC.' : '') || R.whyNowhere(pc, i.id) })).sort((a, b) => !!a.why - !!b.why);
   const use = (act, n, text) => `<button class="gear" data-act="${act}" data-id="${n}" data-key="${act}-${n}">${text}</button>`;
   const part = ({ i, n, why }) => `<button class="item pictured ${why ? 'cannot' : 'fits'}" data-act="hold" data-id="${n}" data-key="hold-${n}" aria-pressed="${ui.held === i}" ${why ? 'aria-disabled="true"' : ''}><img src="${photo(i.id)}" alt="" draggable="false"><span><b>${PARTS[i.id].name}</b>${whoseTag(i)}<small>${why || `<em>Fits.</em> ${condition(i)}. ${specs(PARTS[i.id])}`}</small></span></button>`;
   html += rows.map(({ i, n, why }) => part({ i, n, why })
-    + (R.isBurnt(i) && R.hasFitting(state, 'solder') ? use('solder', n, 'Lay it on the soldering mat') : '') + (R.isDeadDrive(i) && i.until === undefined && R.hasFitting(state, 'rig') ? use('rig', n, 'Put it in the rescue rig') : '')).join('');
+    + (R.isBurnt(i) && R.hasFitting(state, 'solder') ? use('solder', n, 'Lay it on the soldering mat') : '') + (R.isDeadDrive(i) && i.until === undefined && R.hasFitting(state, 'rig') ? use('rig', n, 'Put it in the rescue rig') : '')
+    + (R.hasFitting(state, 'copier') && i.keep && PARTS[i.id].type === 'ssd' && !i.broken ? use('copier', n, 'Open the copier') : '') + (i.asleep && R.hasFitting(state, 'waker') ? use('waker', n, 'Lay it out and get the clip') : '') + (ui.held === i ? use('closer', n, 'Look closer') : '')).join('');
   html += state.boxes.flatMap((b) => b.parts).map((id) => `<div class="item pictured cannot"><img src="${photo(id)}" alt=""><span><b>${PARTS[id].name}</b><small>In a box that is still taped up.</small></span></div>`).join('');
   return html + (state.items.length || state.boxes.length ? '' : '<p class="soft">No parts in stock.</p>');
 }
@@ -479,9 +482,24 @@ function renderPanel() {
   $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${pc.parts.case ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
     <div class="tray">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
     <div class="test">${leftToPlug(pc).length ? `<div class="row"><button data-act="dock" data-key="dock" ${ui.busy ? 'disabled' : ''}>${mouse ? 'Plug in the dock' : 'Plug everything in'}</button></div>` : ''}
-    <p class="heard" role="status">${ui.busy === 'boot' ? '…' : ui.screen || (pc.on ? `Under load: ${R.temperature(pc)} °C${pc.parts.gpu ? `, graphics card ${R.cardHeat(pc)} °C` : ''}, ${R.noise(pc)} dB.` : 'Switched off.')}</p>
+    ${G.lampsHtml(pc)}${R.goalsWithoutPc(j) ? `<div class="row"><button class="main" data-act="trydesk" data-key="trydesk">Switch everything on</button></div>${G.trialHtml(ui.trial)}` : ''}
+    <p class="heard" role="status" ${R.goalsWithoutPc(j) ? 'hidden' : ''}>${ui.busy === 'boot' ? '…' : ui.screen || (pc.on ? `Under load: ${R.temperature(pc)} °C${pc.parts.gpu ? `, graphics card ${R.cardHeat(pc)} °C` : ''}, ${R.noise(pc)} dB.${oddities(pc)}` : 'Switched off.')}</p>${pc.parts.beside?.until ? '<p class="readout">c</p>' : ''}
     <div class="row"><button class="power" data-act="power" data-key="power" ${ui.busy || !pc.parts.board ? 'disabled' : ''}>${pc.on ? 'Turn off' : 'Power'}</button>
-    ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${!pc.panel.on && R.hasLoop(pc) && R.hasFitting(state, 'wetbench') && !pc.coolant.tested ? '<div class="row"><button data-act="airtest" data-key="airtest">Test the loop with air</button></div>' : ''}${pc.on ? waterHtml(pc) + faceHtml(pc) + lightsHtml(pc) : ''}</div>`;
+    ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${pc.on && pc.parts.case ? `<div class="row"><button data-act="boardpage" data-key="boardpage">Start again, into the settings</button>${pc.parts.beside && PARTS[pc.parts.beside.id].battery ? '<button data-act="mains" data-key="mains">Pull the plug out of the wall</button>' : ''}</div>` : ''}${pc.on && !pc.panel.on && R.hasFitting(state, 'heatcam') ? '<div class="row"><button data-act="heatcam" data-key="heatcam">Get the heat camera</button></div>' : ''}${!pc.panel.on && R.hasLoop(pc) && R.hasFitting(state, 'wetbench') && !pc.coolant.tested ? '<div class="row"><button data-act="airtest" data-key="airtest">Test the loop with air</button></div>' : ''}${pc.on ? waterHtml(pc) + faceHtml(pc) + lightsHtml(pc) : ''}</div>`;
+}
+// Things somebody notices about a PC that runs well enough. As everywhere, only what can be heard and seen.
+function oddities(pc) {
+  const has = (s) => PARTS[pc.parts[s]?.id]; const say = [];
+  if (pc.sings && !pc.cap) say.push('Over it all sings one thin note, like a wet finger on a glass.');
+  if (has('psu')?.twin && !['half1', 'half2'].every((h) => pc.parts[h] && !pc.parts[h].broken)) say.push('Every ten seconds it beeps. One of two small lamps at the back is out.');
+  if (R.stifled(pc).length) say.push(`After a minute ${PARTS[pc.parts[R.stifled(pc)[0]].id].name} is too hot to touch, and everything crawls.`);
+  if (R.stutters(pc)) say.push('The pointer of the wireless mouse stops, and jumps.');
+  if (pc.parts.psu?.other) say.push('It takes its time over everything.');
+  if (has('case')?.hens) say.push(`${R.HENS.filter((h) => pc.parts[h] && !pc.parts[h].broken && !pc.parts[h].crooked).length} of 4 small lamps blink.`);
+  if (has('beside')?.tows) say.push(R.setRight(pc, 'beside') ? (pc.tows ? 'It has found the big card outside.' : 'The dock is on. The PC has not noticed.') : 'The dock next to it is dark.');
+  if (has('beside')?.surge) say.push(pc.parts.beside.spent ? 'The green light on the strip is out.' : '');
+  if (pc.hot) say.push('There is a warm smell, and no number to go with it.');
+  return say.filter(Boolean).length ? `<br>${say.filter(Boolean).join(' ')}` : '';
 }
 // What the water does while the PC runs. The words describe, and leave the thinking to the player.
 function waterHtml(pc) {
@@ -645,6 +663,7 @@ function tick(dt) {
   shownMinute = minute;
   electricity();
   visit();
+  if (!state.relaxed) for (const name of R.passTime(state)) { SOUNDS.bell(); toast(`Something at ${name}'s PC has gone green.`); render(); }
   const mail = R.bringMail(state); if (mail.length) { SOUNDS.page(); toast(`New email from ${mail[0].name}: ${mail[0].subject}`); render(); }
   for (const i of state.items) if (i.until && !R.reading(state, i)) { i.until = 0; SOUNDS.bell(); toast('The rescue rig beeps. It has read the whole drive.'); render(); }
   // Without a clock, the day never moves on and the wall shows the real time.
@@ -702,7 +721,7 @@ async function closeShop() {
   await play(0.6);
   const late = state.jobs.filter((j) => j.type !== 'flip' && R.daysLeft(state, j) <= 0);
   $('night').innerHTML = `<div><p class="soft">${forced ? 'Closing time' : 'You lock up'}</p><h2>Day ${day}</h2><p class="big ${news.earned < 0 ? 'low' : ''}">${news.earned < 0 ? '' : '+'}${money(news.earned)} <small>in the till</small></p>
-    <ul><li>${many(news.done, 'PC')} finished</li>${news.handed.map((d) => `<li>${d.name} collected a PC at the door: ${money(d.due)}, ${d.stars} ★</li>`).join('')}${news.level ? `<li>You reached level ${news.level}</li>` : ''}${news.contract ? `<li class="low">${news.contract} could not wait any longer, and took the project back</li>` : ''}${news.puddles ? '<li class="low">There is a puddle on the shelf. A loop has run dry.</li>' : ''}${(news.walls || []).map((id) => `<li>The builders have taken the wall down: ${FITTINGS[id].name.toLowerCase()}</li>`).join('')}${news.collected.map((c) => `<li class="low">${c.name} got tired of waiting and took the PC back${c.cost > 0 ? `: ${money(-c.cost)}` : ''}</li>`).join('')}${news.bill ? `<li>Rent and power: ${money(-news.bill)}</li>` : ''}<li>${many(news.mail, 'new email')} for the morning</li>${news.delivered ? `<li>${many(news.delivered, 'part')} delivered, by the window</li>` : ''}${late.map((j) => `<li class="low">${owner(j)}: ${dueText(j).replace(/^./, (c) => c.toLowerCase())}</li>`).join('')}</ul>
+    <ul><li>${many(news.done, 'PC')} finished</li>${news.handed.map((d) => `<li>${d.name} collected a PC at the door: ${money(d.due)}, ${d.stars} ★</li>`).join('')}${news.level ? `<li>You reached level ${news.level}</li>` : ''}${news.contract ? `<li class="low">${news.contract} could not wait any longer, and took the project back</li>` : ''}${news.struck === 'strip' ? '<li>Lightning struck. The surge strip took it, and its light has gone out</li>' : news.struck ? `<li class="low">Lightning struck. The PC of ${news.struck} was still plugged in, and its power supply is dead</li>` : ''}${news.flat ? '<li class="low">The battery box for the shop is worn out</li>' : ''}${news.puddles ? '<li class="low">There is a puddle on the shelf. A loop has run dry.</li>' : ''}${(news.walls || []).map((id) => `<li>The builders have taken the wall down: ${FITTINGS[id].name.toLowerCase()}</li>`).join('')}${news.collected.map((c) => `<li class="low">${c.name} got tired of waiting and took the PC back${c.cost > 0 ? `: ${money(-c.cost)}` : ''}</li>`).join('')}${news.bill ? `<li>Rent and power: ${money(-news.bill)}</li>` : ''}<li>${many(news.mail, 'new email')} for the morning</li>${news.delivered ? `<li>${many(news.delivered, 'part')} delivered, by the window</li>` : ''}${late.map((j) => `<li class="low">${owner(j)}: ${dueText(j).replace(/^./, (c) => c.toLowerCase())}</li>`).join('')}</ul>
     <button class="main" id="morning">Open up on day ${state.day}</button></div>`;
   $('night').classList.add('on');
   $('morning').focus({ preventScroll: true });
@@ -712,7 +731,7 @@ async function closeShop() {
     await wait(450);
     $('night').classList.remove('on');
     openShop();
-    if (state.event) ui.cheers.unshift(DAYS[state.event.id].say);
+    if (state.event) ui.cheers.unshift(DAYS[state.event.id].say); if (state.brews) ui.cheers.unshift('The sky over the roofs is the colour of a bruise. It has not started yet.');
     await wait(80);
     $('fade').classList.remove('on');
     SOUNDS.bell();
@@ -870,6 +889,9 @@ async function power() {
   if (!result.ok && !state.notes.includes(`fault:${result.light}`)) { state.notes.push(`fault:${result.light}`); ui.leaf = leafOf(state.notes, `fault:${result.light}`); toast('A new page in your notebook.'); }
   render();
 }
+// The mat in the open pop-up is drawn again, and the button that was used keeps the focus.
+function drawGear(html) { const key = document.activeElement?.dataset?.key; $('mat').innerHTML = html; ($('mat').querySelector(`[data-key="${key}"]:not(:disabled)`) || $('mat').querySelector('button:not(:disabled)'))?.focus(); }
+const closeUp = () => G.closerHtml(ui.gear.item, ui.gear.side, scene.closeup(ui.gear.item.id, ui.gear.side));
 const appSeconds = () => (R.owns(state, 'prep') ? 1 : 2);
 async function scan() {
   const { pc } = job(); const { cl } = ui;
@@ -910,8 +932,10 @@ async function mark() {
   render();
 }
 
-function finish() {
-  const d = R.finish(state, job());
+async function finish() {
+  const j = job(); let charge = 'all';
+  if (j.nothing) { charge = await dialog(`<h2>What do you ask for it?</h2><p>Nothing in it was broken. ${j.name} does not know that yet.</p>`, [...G.chargeButtons(money, j.pay, R.round5), ['', 'Not yet']]); if (!charge) return; }
+  const d = R.finish(state, j, charge);
   if (!d) return;
   toBench(state.bench);
   if (!state.jobs.length) go('room'); else render();
@@ -959,7 +983,7 @@ const ACTIONS = {
   snoop: () => toast('Best not. It is not your folder.'),
   sweep, skip() { ui.cl.skip = true; }, restore, keymat, listen: (id) => listen(PARTS[id].kb),
   kbtab(id) { ui.mat.tab = id; drawMat(); },
-  kbpick(id) { const { mat } = ui; const { kb, tab } = mat; mat.kb = tab === 'mods' ? { ...kb, mods: kb.mods.includes(id) ? kb.mods.filter((m) => m !== id) : [...kb.mods, id] } : { ...kb, [tab]: id }; mat.note = ''; drawMat(); if (tab !== 'colour') { strike(mat.kb, 'KeyA'); setTimeout(() => ui.mat && strike(ui.mat.kb, 'KeyA', true), 90); } },
+  kbpick(id) { const { mat } = ui; const { kb, tab } = mat; mat.kb = tab === 'mods' ? { ...kb, mods: kb.mods.includes(id) ? kb.mods.filter((m) => m !== id) : [...kb.mods, id] } : KB.choose(kb, tab, id); mat.note = ''; drawMat(); if (tab !== 'colour') { strike(mat.kb, 'KeyA'); setTimeout(() => ui.mat && strike(ui.mat.kb, 'KeyA', true), 90); } },
   kbbuild() {
     const why = R.buildKeyboard(state, ui.mat.kb); if (why) { ui.mat.note = why; return drawMat(); }
     if (state.free) { const item = state.items.pop(); job().pc.parts.keyboard = { ...item, screws: [] }; } SOUNDS.good(); listen(ui.mat.kb); ui.mat.note = state.free ? 'It is on the bench.' : 'Built. It is in your stock.'; store(); drawMat();
@@ -1013,6 +1037,29 @@ const ACTIONS = {
   spotat: (id) => { fillSpot(Number(id)); }, signedit: () => { editSign(); },
   spotput(id) { if (R.setSpot(state, spotNow, choices[id] || null)) SOUNDS.slot(); if (ui.held && !state.items.includes(ui.held)) ui.held = null; $('dialog').close('put'); },
   board(id) { ui.sign.board = id; drawSignBox(); }, ink(id) { ui.sign.ink = id; drawSignBox(); }, letters(id) { ui.sign.letters = id; drawSignBox(); }, signlit() { ui.sign.lit = !ui.sign.lit; drawSignBox(); },
+  async refuse() {
+    const j = job(); const n = R.instead(state, j); const other = n < 0 ? null : state.display[n];
+    const say = await dialog(`<h2>Tell ${j.name} that it cannot be done?</h2><p>If that is true, they will want to know why, and pay for your time. If it is not, they will hear that from somebody else.</p>`, [['', 'Not yet'], ['no', 'It cannot be done'], ...(j.cannot && other ? [['sell', `It cannot, but ${other.subject} in the window can, for ${money(R.resale(state, other.pc))}`]] : [])]);
+    if (!say) return; const d = R.refuse(state, j, say === 'sell'); toBench(state.bench); if (!state.jobs.length) go('room'); else render();
+    if (d) showResult(d, '', ''); else { SOUNDS.bad(); toast(`${j.name} takes the PC to somebody who can. It was possible after all.`); }
+  },
+  trydesk() { ui.trial = R.tryDesk(job().pc); SOUNDS[job().pc.tried ? 'good' : 'bad'](); render(); },
+  mains() { const { pc } = job(); const text = R.pullMains(pc); if (!pc.on) quiet(); ui.screen = pc.on ? '' : text; SOUNDS[pc.on ? 'good' : 'bad'](); toast(text); render(); },
+  async boardpage() { const { pc } = job(); SOUNDS.beep(0); await dialog(`<div id="mat">${G.boardHtml(pc)}</div>`, [['ok', 'Leave the settings']], 'settings-page'); quiet(); render(); },
+  boardset(id) { const [key, v] = id.split(':'); const { pc } = job(); R.setBoard(pc, key, v === 'true' ? true : v === 'false' ? false : Number(v)); SOUNDS.tap(); drawGear(G.boardHtml(pc)); },
+  async closer(n) { ui.gear = { item: state.items[n], side: 0 }; await dialog(`<div id="mat">${closeUp()}</div>`, [['ok', 'Put it down']], 'solder'); render(); },
+  closerturn(by) { ui.gear.side = (ui.gear.side + Number(by) + 4) % 4; SOUNDS.tap(); drawGear(closeUp()); },
+  tape() { R.tape(ui.gear.item); SOUNDS.cable(); drawGear(closeUp()); },
+  async copier() { if (R.powerOut(state)) return toast('The copier needs electricity.'); ui.held = null; ui.gear = { left: null, right: null, note: '', drives: state.items.filter((i) => PARTS[i.id].type === 'ssd' && !R.isElses(i, job()) && !inRig(i)) }; await dialog(`<div id="mat">${G.copierHtml(ui.gear.drives, ui.gear)}</div>`, [['ok', 'Close the lid']], 'solder'); render(); },
+  copyleft(i) { Object.assign(ui.gear, { left: ui.gear.left === Number(i) ? null : Number(i), note: '' }); SOUNDS.slot(); drawGear(G.copierHtml(ui.gear.drives, ui.gear)); }, copyright(i) { Object.assign(ui.gear, { right: ui.gear.right === Number(i) ? null : Number(i), note: '' }); SOUNDS.slot(); drawGear(G.copierHtml(ui.gear.drives, ui.gear)); },
+  copygo() { const { drives, left, right } = ui.gear; const { ok, text } = R.copyDrive(drives[left], drives[right]); Object.assign(ui.gear, { ok, note: text }); SOUNDS[ok ? 'good' : 'bad'](); store(); drawGear(G.copierHtml(drives, ui.gear)); },
+  async heatcam() { ui.held = null; ui.gear = { x: 0, y: 0, note: '' }; const { pc } = job(); await dialog(`<div id="mat">${G.heatHtml(pc, ui.gear)}</div>`, [['ok', 'Put it down']], 'solder'); render(); },
+  heatat(id) { const [x, y] = id.split(',').map(Number); Object.assign(ui.gear, { x, y, note: '' }); SOUNDS.tap(); drawGear(G.heatHtml(job().pc, ui.gear)); },
+  heatpad() { const { pc } = job(); const was = !!pc.hot; const hit = R.padAt(pc, ...G.spotOf(ui.gear.x, ui.gear.y)); ui.gear.note = hit ? 'It cools down while you watch.' : was ? 'The pad does nothing here. You peel it off again.' : 'There is nothing here that needs one.'; SOUNDS[hit ? 'good' : 'cable'](); store(); drawGear(G.heatHtml(pc, ui.gear)); },
+  async waker(n) { if (R.powerOut(state)) return toast('The clip needs electricity.'); const item = state.items[n]; item.dot ??= Math.random() < 0.5; ui.held = null; ui.gear = { item, chip: null, turned: false, note: '' }; await dialog(`<div id="mat">${G.wakerHtml(item, ui.gear)}</div>`, [['ok', 'Put it down']], 'solder'); render(); },
+  chipat(i) { Object.assign(ui.gear, { chip: Number(i), note: '' }); SOUNDS.tap(); drawGear(G.wakerHtml(ui.gear.item, ui.gear)); }, clipturn() { Object.assign(ui.gear, { turned: !ui.gear.turned, note: '' }); SOUNDS.tap(); drawGear(G.wakerHtml(ui.gear.item, ui.gear)); },
+  clipgo() { const { item, chip, turned } = ui.gear; const { ok, text } = R.clipOn(item, chip, !G.redAtDot(item, turned)); ui.gear.note = text; SOUNDS[ok ? 'good' : 'bad'](); store(); drawGear(G.wakerHtml(item, ui.gear)); },
+  cap60() { const { pc } = job(); pc.cap = !pc.cap; SOUNDS.click(); render(); },
   async giveup() {
     const j = job(); const flip = j.type === 'flip';
     if (j.contract) { if (await dialog('<h2>Put this one aside?</h2><p>Everything goes back in its box, and it waits in your mail until you want it again. The project still has to be done in time.</p>', [['yes', 'Put it aside'], ['', 'Keep working']])) { R.giveUp(state, j); toBench(state.bench); if (state.jobs.length) render(); else go('room'); } return; }

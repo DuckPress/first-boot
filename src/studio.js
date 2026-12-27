@@ -48,6 +48,12 @@ export function createStudio(renderer, reflections) {
     }
     return album.get(id);
   }
+  // The same part held up to the light, a quarter turn at a time.
+  function closeup(id, side) {
+    const key = `${id}@${side}`; if (album.has(key)) return album.get(key); const g = new THREE.Group(); const inner = new THREE.Group(); drawItem(inner, id); const tall = PARTS[id].type;
+    if (tall === 'ram') { inner.rotation.y = Math.PI / 2; } else if (tall === 'gpu' || tall === 'card') inner.rotation.x = side === 2 ? 1.2 : -0.9; else if (tall === 'hdd' || tall === 'ssd') inner.rotation.x = side === 2 ? -1.2 : 0.9; else if (tall === 'cooler' && side === 2) inner.rotation.x = -0.5;
+    g.add(inner); g.rotation.y = (side * Math.PI) / 2; scene.add(g); frame(g, 640, 420); album.set(key, snap(scene, camera, 640, 420, PAPER)); scene.remove(g); free(g); return album.get(key);
+  }
   function photoPc(owner, pc, w = 440, h = 372) {
     if (!pcs.has(owner)) {
       pcView.set({ ...pc, on: false }); frame(pcView.group, w, h); pcs.set(owner, snap(scene, camera, w, h, PAPER)); pcView.set(null);
@@ -56,5 +62,5 @@ export function createStudio(renderer, reflections) {
   }
   // Everything a picture of a part needs from the graphics card, asked for before the first one.
   const warm = (g) => renderer.compile?.(g, camera, scene);
-  return { warm, photo, has: (id) => album.has(id), photoPc, snap };
+  return { warm, photo, closeup, has: (id) => album.has(id), photoPc, snap };
 }

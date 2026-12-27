@@ -291,7 +291,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
     const hit = (t, v, w, h, d) => { const c = local(v); addHit(t, c.x, c.y, c.z, w, h, d); };
     wiresFor(pc).forEach((wire, i) => {
       const at = wiredTo(pc, wire); const socket = sockets.find((s) => s.id === at); const fits = wire.startsWith('card') ? (PARTS[pc.parts[wire].id].gives === 'wifi' ? 'antenna' : 'sound') : { power: 'power', screen: 'screen', net: 'net' }[wire] || 'usb';
-      const t = find(socket ? 'pull' : 'wire', wire); const end = ends[wire] || ends[fits]; const long = plugLong(fits);
+      const t = find(socket ? 'pull' : 'wire', wire); const end = ends[wire] || ends[fits] || ends.mouse; const long = plugLong(fits);
       if (socket && at === wire) { if (t) { const s = V(...socket.at).applyMatrix4(inn).addScaledVector(away, 0.2); hit(t, s, 0.34, 0.22, fits === 'antenna' ? 0.44 : 0.2); } return; } // a card's own wire, in its own socket, is drawn with the card
       const plug = drawPlug(fits, socket?.up); const tip = socket ? V(...socket.at).applyMatrix4(inn).addScaledVector(away, fits === 'power' ? 0 : 0.05) : back ? V(1.62 + (i % 2) * 0.86, -2.24, 1.15 - Math.floor(i / 2) * 0.68) : V(-3.3 - (i % 2) * 0.62, -2.24, 1.05 - Math.floor(i / 2) * 0.62);
       // The tail points away from the PC when it is in, and to the nearest side of the table when it lies there.
@@ -302,9 +302,11 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         : socket ? [from, from.clone().add(V(-0.28, -0.12, 0)), V(from.x - 0.4 - i * 0.03, Math.max(floor + 0.3, from.y - 1.2), from.z - 0.1), V(-3.45 - i * 0.05, floor, from.z - 0.5)]
           : back ? [from, from.clone().add(V(0.16, 0, -0.16)), V(3.1 + i * 0.05, floor, -1.1 - i * 0.05), V(1.5, floor, -3.55)] : [from, from.clone().add(V(-0.2, 0, -0.18)), V(-4.05 + i * 0.06, floor, -0.9)];
       if (wire === 'keys' || wire === 'mouse') way.splice(socket ? (back ? 4 : 3) : 2, 9, ...(back ? (socket ? [V(-1.9 - i * 0.1, floor, 1.45)] : [V(3.1, floor, 1.5 + i * 0.05), V(1.2, floor, 2.2 + i * 0.04), V(-1.6, floor, 1.9)]) : [V(-3.1, floor, 1.35 + i * 0.04)]));
-      if (fits !== 'antenna') { const m = drawWire(fits, [...way, goal.clone().setY(Math.max(goal.y, floor))]); if (m) yard.add(m); }
+      if (fits !== 'antenna' && wire !== 'radio') { const m = drawWire(fits, [...way, goal.clone().setY(Math.max(goal.y, floor))]); if (m) yard.add(m); }
       if (t) { if (!socket || chosen(t)) plug.traverse((o) => { if (o.material?.emissive) glow(o, t); }); const mid = tip.clone().addScaledVector(tail, long / 2 + (socket ? 0.08 : 0)); if (socket) hit(t, mid, long, 0.17, 0.2); else hit(t, mid, 0.62, 0.4, 0.62); }
     });
+    // A fast drive of the customer's, plugged in for good. It drowns out the receiver of a mouse beside it.
+    const loud = pc.radio && sockets.find((s) => s.id === pc.radio.loud); if (loud) { const plug = drawPlug('usb'); const tip = V(...loud.at).applyMatrix4(inn).addScaledVector(away, 0.05); plug.position.copy(tip); plug.rotation.y = Math.atan2(away.z, -away.x); yard.add(plug); const m = drawWire('usb', [tip.clone().addScaledVector(away, plugLong('usb')), tip.clone().addScaledVector(away, 0.7).add(V(0, -0.25, 0)), V(tip.x, -2.26, tip.z).addScaledVector(away, 0.8)]); if (m) yard.add(m); }
     // Every socket that the wire in your hand would go into.
     for (const s of sockets) { const t = find('plug', s.id); if (!t) continue; const [x, y, z] = s.at; const tall = s.fits === 'power' ? 0.34 : s.fits === 'sound' ? 0.15 : 0.17; const wide = { power: 0.44, sound: 0.15, antenna: 0.5 }[s.fits] || 0.22; const [h, w] = s.up ? [wide, tall] : [tall, wide];
       const rim = 0.022; for (const k of [-1, 1]) { glow(box(pcGroup, 0.03, rim, w, HIGHLIGHT, x - 0.02, y + (k * h) / 2, z, { round: 0 }), t); glow(box(pcGroup, 0.03, h, rim, HIGHLIGHT, x - 0.02, y, z + (k * w) / 2, { round: 0 }), t); } addHit(t, x - 0.06, y, z, 0.16, h, w); }

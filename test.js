@@ -6,7 +6,7 @@ import { TREE, BRANCHES } from './src/tree.js';
 import { FITTINGS, LOOKS } from './src/fittings.js';
 import { DAYS, SCHOOL } from './src/days.js';
 import * as R from './src/rules.js';
-import { robot as play } from './robot.js';
+import { sendHome, robot as play } from './robot.js';
 import { ROUTED, HOLES, holesOf, routeOf, bestRoute, neatness } from './src/cables.js';
 import * as B from './src/bending.js';
 import * as KB from './src/keyboards.js';
@@ -15,6 +15,7 @@ import { RANKS, GOALS, FINALE } from './src/goals.js';
 import { REGULARS, LETTERS, EMAILS } from './src/people.js';
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
+Object.assign(PARTS, (await import('./src/specialty.js')).SPECIALTY); // their rules are ready, and their models are not
 const rng = seeded(7);
 
 const robot = (state, job) => play(state, job, { overnight: () => R.endDay(state, rng) });
@@ -34,7 +35,7 @@ for (const [l, xp] of R.LEVELS.entries()) {
       if (job.type === type) same++;
       const start = R.boot(job.pc);
       if (job.type === 'diagnose') lights.add(start.light);
-      if (job.type !== 'build') assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge', 'broadcast'].includes(job.type), job.type);
+      if (!['build', 'blindcard'].includes(job.type)) assert.equal(start.ok, !['diagnose', 'replace', 'double', 'loopfix', 'mend', 'rescue', 'desk', 'keys', 'letters', 'lounge', 'broadcast', 'deskfix', 'blindcard', 'sleeper', 'usedchip'].includes(job.type), job.type);
       assert(!/[{}<>"`]|undefined|null/.test(job.subject + job.text), `unfinished email: ${job.text}`);
       if (start.ok) { R.plugAll(job.pc); R.pressPower(job.pc); }
       assert(R.checklist(job).some((c) => c.must && !c.ok), `${job.type} arrives already finished`);
@@ -43,12 +44,12 @@ for (const [l, xp] of R.LEVELS.entries()) {
       const before = state.cash;
       assert.equal(R.accept(state, job.id), '');
       robot(state, job);
-      const done = R.finish(state, job);
+      const done = sendHome(state, job);
       assert.equal(done.stars, 5);
       profit += (state.cash - before) / runs;
     }
     assert(profit > 0, `${type} loses money at ${xp} xp`);
-    if (xp === R.LEVELS[8]) { console.log(`${type}: average profit $${Math.round(profit)}`); assert(same > runs * 0.6, `${type} hardly ever appears`); }
+    if (xp === R.LEVELS[8]) { console.log(`${type}: average profit $${Math.round(profit)}`); assert(same > runs * 0.6 || R.JOBS[type].able?.(9) === false, `${type} hardly ever appears`); }
   }
 }
 for (let i = 0; i < 600 && lights.size < 7; i++) lights.add(R.boot(R.makeJob(stateAt(R.LEVELS[i % R.LEVELS.length]), 'diagnose', rng).pc).light); // a small share of the levels has not met them all
@@ -301,7 +302,7 @@ for (let run = 0; run < 25; run++) {
 {
   const came = new Set(); const night = () => { for (const m of state.mails) came.add(m.kind); R.endDay(state, rng); for (const m of state.mails) came.add(m.kind); }; const state = R.newGame(rng); let start = state.cash; const sum = () => state.ledger.reduce((n, l) => n + l.amount, 0); state.xp = TOP;
   for (let d = 0; d < 25; d++) {
-    for (const j of [...state.inbox]) if (state.inbox.includes(j) && state.jobs.length < R.maxJobs(state) && j.type !== 'loop' && !R.accept(state, j.id)) { const was = state.cash; if (d % 5 === 4) R.giveUp(state, j); else { state.cash += 5000; start += 5000; robot(state, j); R.finish(state, j); } assert(Number.isFinite(was)); }
+    for (const j of [...state.inbox]) if (state.inbox.includes(j) && state.jobs.length < R.maxJobs(state) && j.type !== 'loop' && !R.accept(state, j.id)) { const was = state.cash; if (d % 5 === 4) R.giveUp(state, j); else { state.cash += 5000; start += 5000; robot(state, j); sendHome(state, j); } assert(Number.isFinite(was)); }
     if (state.market[0] && state.cash > state.market[0].price) { R.buyUsed(state, state.market[0].id); const own = state.jobs.find((j) => j.type === 'flip'); if (own) { state.cash += 5000; start += 5000; robot(state, own); R.finish(state, own); } }
     R.award(state); R.upgrade(state, 'quick'); R.fitOut(state, 'cream'); if (state.items.length) R.sell(state, state.items[0]);
     assert.equal(state.ledger.length < 200 ? start + sum() : state.cash, state.cash, 'money moved without the bank knowing'); if (state.ledger.length >= 200) break;
@@ -442,10 +443,39 @@ for (const late of [false, true]) {
   assert.equal(make({ board: 'perchm', cpu: 'kestrel5', cooler: 'tower', gpu: null }), null, 'a picture from nowhere');
 }
 
+// The strange parts, and the ways to lose something with them. Each loss had something to see beforehand.
+{
+  const s = stateAt(TOP, { cash: 50000 }); const get = (type, ok = () => true, more) => { let j; do j = R.makeJob(s, type, rng); while (j.type !== type || !ok(j)); s.inbox.push(j); R.accept(s, j.id); R.setBench(s, j.id); return Object.assign(j, more); };
+  const step = (pc, mode, held, want) => { const t = R.targets(pc, mode, held).find(want); assert(t, `nothing to do: ${mode}`); return R.act(s, pc, t, held); };
+  // Four drives: one may go, and two may not. The box runs on while they are changed.
+  for (const wrong of [false, true]) {
+    const job = get('redlight'); const { pc } = job; R.plugAll(pc, true); assert(R.pressPower(pc).ok); const red = R.BAYS.find((b) => R.lampOf(pc, b) === 'red'); const other = R.BAYS.find((b) => b !== red);
+    step(pc, 'remove', null, (t) => t.slot === (wrong ? other : red)); assert(pc.on, 'pulling a drawer switched it off'); assert.equal(R.teamOf(pc).lost, wrong); if (wrong) { assert(!R.checklist(job).find((c) => c.text === 'Nothing lost').ok); continue; }
+    s.items.push({ id: job.plan[red], broken: false, used: false }); step(pc, 'install', s.items.at(-1), (t) => t.slot === red); assert.equal(R.lampOf(pc, red), 'amber'); step(pc, 'remove', null, (t) => t.slot === other); assert(R.teamOf(pc).lost, 'a second drive came out while the first was being filled');
+  }
+  { const { pc } = get('slowteam'); const bay = R.BAYS.find((b) => R.lampOf(pc, b) === 'amber'); s.time += R.REBUILD * 2; R.passTime(s); assert.equal(R.lampOf(pc, bay), 'amber', 'overlapping tracks were quick'); s.time = R.OPEN; }
+  // Liquid metal: harmless on a plated cooler, and the end of one of bare aluminium.
+  for (const cooler of ['tower', 'puck']) { const pc = R.withParts(R.randomPc(5, rng, false), { cooler: 'puck', gpu: 'pika40', cpu: 'ember3', board: 'slate', case: 'gust', psu: 'brick450', ram1: 'swift16', ram2: null, fan1: 'gale', fan2: null, fan3: null, card1: null, card2: null, hdd: null, screen: null }) || R.randomPc(1, rng, false); if (cooler === 'tower') pc.parts.cooler = { id: 'geyser', broken: false, used: false, screws: [true, true] }; pc.paste = 'metal'; R.plugAll(pc, true); R.pressPower(pc); assert.equal(!!pc.parts.cooler.broken, R.isAluminium(PARTS[pc.parts.cooler.id])); }
+  assert(R.isAluminium(PARTS.puck) && !R.isAluminium(PARTS.geyser) && R.printOf({ id: 'puck' }).includes('Al'), 'nothing on it warns about the metal');
+  // The copier writes from left to right, whatever that does. The clip burns a chip the second time it is on the wrong way round.
+  const old = { id: 'dash500', keep: 7, used: true, broken: false }; const fresh = { id: 'dash1000', used: false, broken: false }; assert(R.copyDrive({ ...old }, { ...fresh }).ok); const dog = { ...old }; assert(!R.copyDrive({ id: 'dash250', used: false, broken: false }, dog).ok); assert(dog.wiped && !R.copyDrive(dog, { ...fresh }).ok, 'the files came back from nowhere');
+  const board = { id: 'slate', asleep: true }; assert(!R.clipOn(board, 0, false).ok && !board.singed); R.clipOn(board, 2, true); assert(!board.broken); R.clipOn(board, 2, true); assert(board.broken && !R.clipOn(board, 2, false).ok); const lucky = { id: 'slate', asleep: true }; assert(R.clipOn(lucky, 2, false).ok && !lucky.asleep);
+  // What is asked for a flick of a switch, and an honest no.
+  const paid = {}; for (const charge of ['nothing', 'little', 'all']) for (let i = 0; i < 20; i++) { const job = get('whine'); robot(s, job); const rep = s.rep; const d = R.finish(s, job, charge); const p = s.pickups.pop(); const done = p ? R.handOver(s, (s.pickups.push(p), p)) : d; (paid[charge] ??= []).push([done.pay, done.stars, s.rep - rep]); }
+  assert(paid.nothing.every(([pay, stars]) => pay === 0 && stars === 5) && paid.little.every(([pay, stars]) => pay > 0 && stars === 5) && paid.all.some(([, stars]) => stars === 3) && paid.all.some(([, stars]) => stars === 5) && paid.nothing[0][2] > paid.little[0][2]);
+  { const job = get('soldered'); const { ratings: [...was] } = s; const d = R.refuse(s, job); assert.equal(d.stars, 5); assert.equal(s.ratings.length, was.length + 1); const sure = get('ram'); assert.equal(R.refuse(s, sure), null); assert.equal(s.ratings.at(-1), 1, 'a wrong no went unnoticed'); }
+  // Lightning takes what is plugged in on the bench, unless a strip does.
+  for (const how of ['plugged', 'pulled', 'strip', 'shop']) { const day = stateAt(R.LEVELS[4], { brews: true }); const job = R.makeJob(day, 'dust', rng); day.inbox.push(job); R.accept(day, job.id); R.setBench(day, job.id); job.pc.parts.psu.broken = false; R.plugAll(job.pc); if (how === 'pulled') job.pc.wires = {}; if (how === 'strip') job.pc.parts.beside = { id: 'sandbag', broken: false, used: true, screws: [] }; if (how === 'shop') day.fit.owned.push('surge'); const news = R.endDay(day, rng);
+    assert.equal(day.event.id, 'storm'); assert.equal(job.pc.parts.psu.broken, how === 'plugged', how); assert.equal(news.struck === 'strip', ['strip', 'shop'].includes(how)); if (how === 'strip') assert(job.pc.parts.beside.spent); if (how === 'shop') assert(!R.hasFitting(day, 'surge')); }
+  { const day = stateAt(R.LEVELS[6]); day.event = { id: 'cut', from: 700, to: 800 }; day.time = 750; assert(R.powerOut(day)); day.fit.owned.push('battery'); assert(!R.powerOut(day) && R.streetDark(day)); for (let i = 0; i < 2; i++) { day.event = { id: 'cut', from: 700, to: 800 }; assert(R.hasFitting(day, 'battery')); R.endDay(day, rng); } assert(!R.hasFitting(day, 'battery'), 'a battery that never wears out'); }
+  // A shop full of all this can be saved and opened again.
+  const again = R.fromFile(R.toFile(s)); assert(again && again.jobs.length === s.jobs.length);
+}
+
 // Keyboards: every choice changes something you can hear, every order can be built, and what you build is worth what it cost.
 {
   const base = { size: 'k65', case: 'aluminium', mount: 'tray', plate: 'steel', switch: 'custard', caps: 'thin', colour: 'milk', mods: [] }; const v = KB.voice(base);
-  for (const [key, list] of Object.entries(KB.PARTS_OF)) for (const id of Object.keys(list)) { const kb = { ...base, [key]: id }; const x = KB.voice(kb); for (const n of [x.pitch, x.loud, x.clean]) assert(n >= 0 && n <= 100); assert(KB.costOf(kb) > 20 && KB.heard(kb)); if (!['size', 'colour'].includes(key) && id !== base[key]) assert.notDeepEqual(x, v, `${key} ${id} cannot be heard`); }
+  for (const [key, list] of Object.entries(KB.PARTS_OF)) for (const id of Object.keys(list)) { const kb = { ...base, [key]: id }; const x = KB.voice(kb); for (const n of [x.pitch, x.loud, x.clean]) assert(n >= 0 && n <= 100); assert(KB.costOf(kb) > 20 && KB.heard(kb)); if (!['size', 'colour', 'deep'].includes(key) && id !== base[key]) assert.notDeepEqual(x, v, `${key} ${id} cannot be heard`); }
   for (const m of Object.keys(KB.MODS)) assert.notDeepEqual(KB.voice({ ...base, mods: [m] }), v, `${m} does nothing`);
   assert.deepEqual(Object.fromEntries(['full', 'tkl', 'k75', 'k65', 'k60'].map((s) => [s, KB.keysOf(s).keys.length])), { full: 104, tkl: 87, k75: 84, k65: 68, k60: 61 });
   { const { keys } = KB.keysOf('full'); const right = keys.filter((x) => x.x > 18.5); const fill = right.reduce((n, x) => n + x.w * x.h, 0); assert.equal(fill, 20, 'there is a hole in the number pad'); assert.deepEqual(right.filter((x) => x.h === 2).map((x) => x.code), ['NumpadAdd', 'NumpadEnter']); }
@@ -758,11 +788,11 @@ for (const theme of Object.keys(THEMES)) {
     const out = (slot) => { for (let t; (t = R.targets(pc, 'remove').find((x) => x.slot === slot));) { const item = R.act(s, pc, t); if (item) return item; } assert.fail(`${slot} of ${box} is stuck`); };
     put(box, 'case'); const inside = { case: box, ...kit }; if (!kit.cpu) delete inside.cooler; assert.deepEqual(R.partIds(pc), inside); assert.equal(s.items.some((i) => i.id === kit.cooler), !!kit.cooler && !kit.cpu); const { socket, ram } = PARTS[kit.board];
     if (!kit.cpu) { put({ E1: 'ember5g', K1: 'kestrel5g' }[socket], 'cpu'); R.act(s, pc, R.targets(pc, 'install', 'paste')[0], 'paste'); const loose = s.items.findIndex((i) => i.id === kit.cooler); if (loose >= 0) s.items.splice(loose, 1); put(kit.cooler || 'puck', 'cooler'); }
-    put(ram.startsWith('DDR4') ? 'swift16s' : 'flux16s', 'ram1'); put('dash500', 'ssd'); for (let t; (t = R.targets(pc, 'cable')[0]);) R.act(s, pc, t);
+    if (!kit.ram1) put(ram.startsWith('DDR4') ? 'swift16s' : 'flux16s', 'ram1'); put('dash500', 'ssd'); for (let t; (t = R.targets(pc, 'cable')[0]);) R.act(s, pc, t);
     assert(R.boot(pc).ok, `${box} does not start: ${R.boot(pc).text}`); assert.equal(R.neatness(pc), 1); R.plugAll(pc); assert(R.pressPower(pc).ok && R.usable(pc), `${box} cannot be used`);
     for (const id of ['pika40', 'whiff', 'glowline', 'hub', 'sleeveb', 'slatei', 'brick450s', 'swift16', 'tower']) assert(R.whyNowhere(pc, id) && !R.suits(pc, id), `${id} goes in ${box}`);
     assert(R.whyNotTouch({ ...pc, panel: { on: false } }, 'remove', 'board').includes('kit')); assert(!R.targets(pc, 'remove').some((t) => ['case', 'board'].includes(t.slot)));
-    out('ram1'); out('ssd'); if (!kit.cpu) { out('cooler'); out('cpu'); } const brick = out('psu'); assert.equal(brick.id, kit.psu); const empty = out('case'); assert.deepEqual(R.partIds(pc), {}); assert.deepEqual(pc.cables, {});
+    if (!kit.ram1) out('ram1'); out('ssd'); if (!kit.cpu) { out('cooler'); out('cpu'); } const brick = out('psu'); assert.equal(brick.id, kit.psu); const empty = out('case'); assert.deepEqual(R.partIds(pc), {}); assert.deepEqual(pc.cables, {});
     R.act(s, pc, R.targets(pc, 'install', empty).find((t) => t.slot === 'case'), empty); assert(!pc.parts.psu && pc.parts.board && !pc.parts.case.holds, `${box} grew a new brick`); assert.equal(R.whyNotFit(pc, brick.id, 'psu'), '');
     const file = R.fromFile(R.toFile(s), rng); assert(file && file.items.length === s.items.length);
   }

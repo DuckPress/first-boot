@@ -7,18 +7,21 @@ import { RAD_AT, joinAll, craft } from './loop.js';
 import { DAYS } from './days.js';
 import { NAMES, REGULARS, LETTERS, EMAILS, RUSH } from './people.js';
 import { COLOURS, FACES, faceOf, THEMES, WISHES, STRIPS, styleScore, lighting, ledSlots, ledKey, whyNoPlug } from './style.js';
-import { isFixed, canDraw, linkOf, flipLink, bestRate, SLOTS, SLOT_IDS, FAN_SLOTS, EXTRA_SLOTS, screenLit, FULL, DUST_SPOTS, pick, part, emptyPc, neededCables, looseLights, allPlugged, RAD_DEPTH, radiatorSpots, rank, whyNotFit, hasLoop, RAD_SLOTS, ramGb, load, temperature, noise, benchmark, boot, looseScrews, burn, levelOf, APPEAL_PAY, hasFitting, appeal } from './rules.js';
+import { ODD } from './oddjobs.js';
+import { GEAR_SLOTS, backedUp, shielded, setRight, allWell } from './desk.js';
+import { teamOf, stifled, shareOf, HENS, HALVES, pasteOf } from './special.js';
+import { stutters, isFixed, canDraw, linkOf, flipLink, bestRate, SLOTS, SLOT_IDS, FAN_SLOTS, EXTRA_SLOTS, screenLit, FULL, DUST_SPOTS, pick, part, emptyPc, neededCables, looseLights, allPlugged, RAD_DEPTH, radiatorSpots, rank, whyNotFit, hasLoop, RAD_SLOTS, ramGb, load, temperature, noise, benchmark, boot, looseScrews, burn, levelOf, APPEAL_PAY, hasFitting, appeal } from './rules.js';
 
-const idsOf = (type, level) => Object.keys(PARTS).filter((id) => PARTS[id].type === type && PARTS[id].level <= level && !PARTS[id].made);
+export const idsOf = (type, level) => Object.keys(PARTS).filter((id) => PARTS[id].type === type && PARTS[id].level <= level && !PARTS[id].made);
 // A radiator adds two screws, a loop adds a fitting at each tube end that matters.
 export const screwCount = (id, slot) => PARTS[id].brick ? 0 : SLOTS[slot].screws + (PARTS[id].loop ? 5 : RAD_SLOTS.includes(slot) && PARTS[id].rad ? 2 : 0);
-export const fitted = (id, slot, used, at = RAD_AT[slot]) => ({ id, broken: false, used, screws: Array(screwCount(id, slot)).fill(true), ...(at ? { at } : {}) });
-const everyday = (id) => !PARTS[id].loop && !PARTS[id].water && !PARTS[id].waterblock && !PARTS[id].vram && !PARTS[id].work; // loops, what hangs on them, and cards for work are only ever asked for by name
-const idsFor = (gives, level) => Object.keys(PARTS).filter((id) => PARTS[id].gives === gives && PARTS[id].level <= level);
-const cardSpot = (pc, id) => EXTRA_SLOTS.find((s) => !whyNotFit(pc, id, s));
+export const fitted = (id, slot, used, at = RAD_AT[slot]) => ({ id, broken: false, used, ...(used && PARTS[id].asleep ? { taped: true } : {}), screws: Array(screwCount(id, slot)).fill(true), ...(at ? { at } : {}) });
+export const everyday = (id) => PARTS[id].gb !== 0 && !PARTS[id].loop && !PARTS[id].water && !PARTS[id].waterblock && !PARTS[id].vram && !PARTS[id].work; // loops, what hangs on them, and cards for work are only ever asked for by name
+export const idsFor = (gives, level) => Object.keys(PARTS).filter((id) => PARTS[id].gives === gives && PARTS[id].type !== 'gpu' && (!PARTS[id].work || gives === 'team') && PARTS[id].level <= level);
+export const cardSpot = (pc, id) => EXTRA_SLOTS.find((s) => !whyNotFit(pc, id, s));
 // What comes with the case of a mini PC.
 export function openKit(pc, used, slots = Object.keys(part(pc, 'case').kit || {})) { for (const s of slots) pc.parts[s] = fitted(part(pc, 'case').kit[s], s, used); }
-const plugAll = (pc) => { for (const c of [...neededCables(pc), ...looseLights(pc).map(ledKey)]) pc.cables[c] = true; if (pc.parts.tube) pc.joins = joinAll(pc); };
+export const plugAll = (pc) => { for (const c of [...neededCables(pc), ...looseLights(pc).map(ledKey)]) pc.cables[c] = true; if (pc.parts.tube) pc.joins = joinAll(pc); };
 
 export const WHOLE = ['case', 'psu', 'board', 'cpu', 'cooler', 'ram1', 'ssd', 'gpu']; // what every PC that comes in has, except that some can do without a card
 const APU = 20; // graphics good enough for a light game
@@ -49,6 +52,8 @@ export function randomPc(level, rng, used = true) {
     pc.glow = { color: pick(Object.keys(COLOURS).filter((c) => c !== 'Off'), rng), effect: pick(['static', 'static', 'rainbow', 'cycle'], rng), fault: '' };
     pc.panel = { on: true, screws: [true, true] };
     pc.paste = true;
+    if (part(pc, 'gpu')?.split) pc.bios = { split: part(pc, 'gpu').split, wake: false, logo: true };
+    if (part(pc, 'ssd').breeze && stifled(pc).length) continue;
     plugAll(pc);
     if (used) pc.dust = pc.dust.map(() => rng() < 0.3);
     if (boot({ ...pc, dust: Array(DUST_SPOTS).fill(true) }).ok) return pc;
@@ -78,7 +83,7 @@ export function withParts(pc, plan) {
   const next = { ...pc, parts: {}, cables: {}, joins: {}, paste: true };
   const want = (slot) => (slot in plan ? plan[slot] : pc.parts[slot]?.id);
   for (const slot of SLOT_IDS) {
-    const id = want(slot);
+    const twin = HALVES.includes(slot) && part(next, 'psu')?.twin; const id = HALVES.includes(slot) ? twin && (want(slot) || 'halfbrick') : want(slot);
     if (!id) continue;
     if (whyNotFit(next, id, slot)) return null;
     const old = pc.parts[slot];
@@ -158,7 +163,7 @@ export function addFaults(pc, count, level, rng) {
 }
 export const priceOf = (item) => (item.kb ? KB.costOf(item.kb) : PARTS[item.id].price); // a keyboard you built is worth what went into it
 export const partsCost = (pc) => SLOT_IDS.reduce((sum, s) => sum + (pc.parts[s] && part(pc, 'case')?.kit?.[s] !== pc.parts[s].id ? priceOf(pc.parts[s]) : 0), 0);
-const planCost = (plan) => Object.entries(plan).reduce((sum, [s, id]) => sum + (PARTS[plan.case]?.kit?.[s] === id ? 0 : PARTS[id]?.price || 0), 0); // a kit has its own things in it
+export const planCost = (plan) => Object.entries(plan).reduce((sum, [s, id]) => sum + (PARTS[plan.case]?.kit?.[s] === id ? 0 : PARTS[id]?.price || 0), 0); // a kit has its own things in it
 export const round5 = (n) => Math.ceil(n / 5) * 5;
 const specsGb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
 
@@ -193,7 +198,7 @@ function newChip(pc, level, rng, key, goal, more) {
   return { words: { goal: PARTS[plan.cpu][key], name: now.name }, pay: 120 + (plan.board ? 70 : 0) + planCost(plan) * 1.06, plan, goals: { [goal]: PARTS[plan.cpu][key] } };
 }
 // Something the PC could not do before, or not well, and that takes a card in a spare slot, or a big drive.
-function newCard(pc, level, rng, gives, pay) {
+export function newCard(pc, level, rng, gives, pay) {
   if (linkOf(pc, gives).slot || (gives === 'wifi' && part(pc, 'board').wifi)) return null; // they have it already
   const options = idsFor(gives, level).map((id) => [id, EXTRA_SLOTS.find((s) => !pc.parts[s] && withParts(pc, { [s]: id }))]).filter(([, slot]) => slot);
   if (!options.length) return null;
@@ -207,12 +212,12 @@ export const JOBS = {
   virus: { level: 1, xp: 40, days: 2, make(pc) { pc.virus = true; return { pay: 70, goals: { virus: true } }; } },
   dust: { level: 1, xp: 45, days: 2, make(pc) { pc.dust.fill(true); return { pay: 80, goals: { clean: true } }; } },
   ram: { level: 1, xp: 55, days: 3, make(pc) {
-    delete pc.parts.ram2;
+    if (part(pc, 'case').kit?.ram1) return null; delete pc.parts.ram2;
     const now = part(pc, 'ram1');
     return { words: { now: now.gb, goal: now.gb * 2 }, pay: 60 + now.price * 1.2, plan: { ram2: pc.parts.ram1.id }, goals: { ram: now.gb * 2 } };
   } },
   storage: { level: 2, xp: 60, days: 3, make(pc, level, rng) {
-    const bigger = idsOf('ssd', level).filter((id) => PARTS[id].gb > part(pc, 'ssd').gb && PARTS[id].mbs >= part(pc, 'ssd').mbs);
+    const bigger = idsOf('ssd', level).filter((id) => everyday(id) && PARTS[id].gb > part(pc, 'ssd').gb && PARTS[id].mbs >= part(pc, 'ssd').mbs);
     if (!bigger.length) return null;
     const id = pick(bigger, rng);
     return { words: { goal: specsGb(PARTS[id].gb) }, pay: 65 + PARTS[id].price * 1.1, plan: { ssd: id }, goals: { storage: PARTS[id].gb } };
@@ -294,6 +299,12 @@ export const DESK_WISHES = {
   hush: { slot: 'keyboard', name: 'A keyboard nobody else can hear', text: "a keyboard that won't wake a baby", ok: (p) => KB.voice(p.kb).loud <= 28 }, clicky: { slot: 'keyboard', name: 'A keyboard that clicks', text: 'a keyboard that answers back', ok: (p) => KB.voice(p.kb).kind === 'click' },
   numbers: { slot: 'keyboard', name: 'A keyboard with a number pad', text: 'a keyboard for somebody who adds things up', ok: (p) => p.kb.size === 'full' }, little: { slot: 'keyboard', name: 'A keyboard of 75% or smaller', text: 'a keyboard that leaves room for a plate', ok: (p) => ['k75', 'k65', 'k60', 'k40', 'g40'].includes(p.kb.size) }, tiny: { slot: 'keyboard', name: 'A 40% keyboard', text: 'a 40% keyboard, and yes, I know how small that is', ok: (p) => ['k40', 'g40'].includes(p.kb.size) },
   feather: { slot: 'mouse', name: 'A mouse of 60 g or less', text: "a mouse I'll forget I'm holding", ok: (p) => p.grams <= 60 }, wrist: { slot: 'mouse', name: 'A mouse that is kind to the wrist', text: "a mouse that doesn't hurt", ok: (p) => p.upright }, silent: { slot: 'mouse', name: 'A mouse with quiet buttons', text: 'a mouse for the library', ok: (p) => p.quiet }, loose: { slot: 'mouse', name: 'A mouse without a wire', text: "a mouse the cat can't pull off the desk", ok: (p) => p.wireless },
+  lefty: { slot: 'mouse', name: 'A mouse for the left hand', text: "a mouse for my left hand, because that's the one I've got", ok: (p) => p.left }, large: { slot: 'keyboard', name: 'A keyboard with large letters', text: "a keyboard I can read without my other glasses", ok: (p) => p.large }, sink: { slot: 'keyboard', name: 'A keyboard that can be washed', text: 'a keyboard that survives jam', ok: (p) => p.wash }, till: { slot: 'keyboard', name: 'A keyboard for a shop till', text: 'a keyboard for the till, with a key for everything we sell', ok: (p) => p.till },
+  flat: { slot: 'keyboard', name: 'A keyboard as flat as a laptop', text: 'a keyboard as flat as the one on my laptop', ok: (p) => KB.familyOf(p.kb) === 'flat' }, magnet: { slot: 'keyboard', name: 'A keyboard with magnets in the keys', text: 'a keyboard where I decide how far down is down', ok: (p) => KB.familyOf(p.kb) === 'magnet' && !KB.typesAlone(p.kb) },
+  page: { slot: 'monitor', name: 'A screen that shows a whole page', text: 'a screen that shows a whole page without scrolling', ok: (p) => p.tall }, paper: { slot: 'monitor', name: 'A screen that does not glow', text: "a screen that doesn't shine in my face", ok: (p) => p.paper }, broad: { slot: 'monitor', name: 'A screen two screens wide', text: 'one screen as wide as my two old ones', ok: (p) => p.broad }, bag: { slot: 'monitor', name: 'A screen for a bag', text: 'a second screen I can take on the train', ok: (p) => p.slim }, nodesk: { slot: 'monitor', name: 'A screen to wear', text: "a big screen, and no desk to put it on", ok: (p) => p.worn }, bendy: { slot: 'monitor', name: 'A screen that bends', text: 'a screen that is flat in the week and curved on Saturdays', ok: (p) => p.bends },
+  air: { slot: 'arm', name: 'An arm for the screen', text: 'something to get the screen up off the desk', ok: (p) => p.lifts }, radio: { slot: 'mic', name: 'A microphone that sounds like the radio', text: 'a microphone that makes me sound like the late news', ok: (p) => p.radio }, proper: { slot: 'amp', name: 'A box for a proper microphone', text: 'a box to plug a real microphone into', ok: (p) => p.knob },
+  face4k: { slot: 'camera', name: 'A camera with a very good picture', text: "a camera that doesn't make me look like a potato", ok: (p) => p.sharp }, follow: { slot: 'camera', name: 'A camera that follows', text: 'a camera that keeps up with me when I walk about', ok: (p) => p.follows }, hifi: { slot: 'speakers', name: 'Speakers that tune themselves', text: "small speakers for a room that echoes", ok: (p) => p.tuned },
+  parcels: { slot: 'gadget', name: 'A printer for parcel labels', text: 'something to print parcel labels, we send forty a day', ok: (p) => p.labels }, pictures: { slot: 'gadget', name: 'Keys with pictures on them', text: 'those keys with little pictures on, for when I stream', ok: (p) => p.buttons }, twist: { slot: 'gadget', name: 'A knob to turn 3D models', text: 'the knob that architects have', ok: (p) => p.spin }, onecable: { slot: 'gadget', name: 'One cable for everything', text: 'one cable for the laptop, instead of nine', ok: (p) => p.dock }, reach: { slot: 'gadget', name: 'Buttons within reach', text: 'big buttons for my daughter, who plays with her elbows', ok: (p) => p.reach },
   talk: { slot: 'headset', name: 'Headphones with a microphone', text: 'headphones I can shout at my friends with', ok: (p) => p.mic }, alone: { slot: 'headset', name: 'Headphones that keep the world out', text: 'headphones that make the office go away', ok: (p) => p.block }, airy: { slot: 'headset', name: 'Open headphones', text: 'headphones that sound like sitting in the room with the band', ok: (p) => p.open }, light: { slot: 'headset', name: 'Headphones of 260 g or less', text: 'headphones I can wear until midnight', ok: (p) => p.grams <= 260 },
 };
 const styleWords = (theme, wish) => ({ theme: THEMES[theme].name, words: THEMES[theme].words, wish: WISHES[wish]?.text || 'something nice inside' });
@@ -383,9 +394,11 @@ Object.assign(JOBS, {
   desk: { level: 2, xp: 60, days: 3, mail: true, make(pc, level, rng) {
     const all = Object.entries(DESK_WISHES).filter(([, w]) => idsOf(w.slot, level).some((id) => w.ok(PARTS[id]))).map(([id]) => id); const want = {}; const plan = {};
     for (let n = 1 + Math.floor(rng() * 3); n > 0; n--) { const id = pick(all, rng); want[DESK_WISHES[id].slot] = id; }
+    if (want.arm && !want.monitor) want.monitor = pick(all.filter((id) => DESK_WISHES[id].slot === 'monitor' && !['nodesk', 'bag'].includes(id)), rng); if (want.arm && ['nodesk', 'bag'].includes(want.monitor)) delete want.arm;
     for (const [slot, id] of Object.entries(want)) [plan[slot]] = idsOf(slot, level).filter((x) => DESK_WISHES[id].ok(PARTS[x])).sort((a, b) => PARTS[a].price - PARTS[b].price);
+    if (PARTS[plan.mic]?.faint && !plan.amp) plan.amp = 'parlour'; // it does nothing by itself
     const list = Object.values(want).map((id) => DESK_WISHES[id].text);
-    return { words: { list: list.length > 1 ? `${list.slice(0, -1).join(', ')}, and ${list.at(-1)}` : list[0] }, pay: 65 + 20 * list.length + planCost(plan) * 1.12, plan, goals: { desk: want }, fresh: true };
+    return { words: { list: list.length > 1 ? `${list.slice(0, -1).join(', ')}, and ${list.at(-1)}` : list[0] }, pay: 65 + 20 * list.length + planCost(plan) * 1.12, plan, goals: { desk: want, ...(Object.keys(plan).some((s) => GEAR_SLOTS.includes(s)) ? { tried: true } : {}) }, fresh: true };
   } },
   keys: { level: 2, gear: 'keymat', xp: 110, days: 5, mail: true, make(pc, level, rng) {
     const [sound, feel] = pick([['deep', 'smooth'], ['deep', 'smooth'], ['deep', 'bump'], ['deep', 'click'], ['bright', 'smooth'], ['bright', 'bump'], ['bright', 'click'], ['quiet', 'smooth'], ['quiet', 'bump'], ['loud', 'click']], rng);
@@ -415,7 +428,7 @@ Object.assign(JOBS, {
   // Somebody who works with pictures. A power supply comes with it when the old one cannot feed the card.
   render: { level: 6, xp: 150, days: 4, make(pc, level, rng) {
     if (!pc.parts.gpu) return null;
-    const options = idsOf('gpu', level).filter((id) => PARTS[id].vram).flatMap((gpu) => { const psu = [null, ...idsOf('psu', level).filter((id) => PARTS[id].price >= part(pc, 'psu').price).sort((a, b) => PARTS[a].price - PARTS[b].price)].find((id) => withParts(pc, { gpu, ...(id ? { psu: id } : {}) })); return psu === undefined ? [] : [{ gpu, ...(psu ? { psu } : {}) }]; });
+    const options = idsOf('gpu', level).filter((id) => PARTS[id].vram && !PARTS[id].blind).flatMap((gpu) => { const psu = [null, ...idsOf('psu', level).filter((id) => everyday(id) && PARTS[id].price >= part(pc, 'psu').price).sort((a, b) => PARTS[a].price - PARTS[b].price)].find((id) => withParts(pc, { gpu, ...(id ? { psu: id } : {}) })); return psu === undefined ? [] : [{ gpu, ...(psu ? { psu } : {}) }]; });
     if (!options.length) return null;
     const plan = pick(options, rng); const goal = PARTS[plan.gpu].vram;
     return { words: { goal, name: part(pc, 'gpu').name }, pay: 150 + planCost(plan) * 1.07, plan, goals: { vram: goal } };
@@ -441,7 +454,7 @@ Object.assign(JOBS, {
   hifi: { level: 4, xp: 85, days: 3, make: (pc, level, rng) => newCard(pc, level, rng, 'sound', 90) },
   archive: { level: 3, xp: 75, days: 3, make: (pc, level, rng) => newCard(pc, level, rng, 'space', 75) },
   sluggish: { level: 4, xp: 75, days: 3, make(pc, level, rng) {
-    const now = part(pc, 'ssd'); const options = idsOf('ssd', level).filter((id) => PARTS[id].mbs >= now.mbs * 1.9 && PARTS[id].gb >= now.gb);
+    const now = part(pc, 'ssd'); const options = idsOf('ssd', level).filter((id) => everyday(id) && PARTS[id].mbs >= now.mbs * 1.9 && PARTS[id].gb >= now.gb);
     if (!options.length) return null;
     const id = pick(options, rng); const { mbs, price } = PARTS[id];
     return { words: { goal: `${mbs.toLocaleString('en-US')} MB/s` }, pay: 75 + price * 1.1, plan: { ssd: id }, goals: { mbs } };
@@ -456,6 +469,7 @@ Object.assign(JOBS, {
   complaint: { level: 3, often: true, xp: 100, days: 3, make(pc, level, rng) {
     const gives = pick(['wifi', 'sound', 'space'], rng); if (gives === 'wifi' && part(pc, 'board').wifi) return null;
     let { slot } = linkOf(pc, gives);
+    if (slot === 'gpu') return null; // a drive in the pocket of a card is another story
     if (!slot) {
       const id = pick(idsFor(gives, level), rng); slot = id && cardSpot(pc, id); if (!slot) return null;
       pc.parts[slot] = fitted(id, slot, true); pc.cables[slot] = true;
@@ -496,9 +510,10 @@ Object.assign(JOBS, {
     return { words: { goal: goals.score.toLocaleString('en-US'), temp: goals.temp }, pay: 250 + planCost(plan) * 1.15, plan, goals };
   } },
 });
+for (const [type, odd] of Object.entries(ODD)) JOBS[type] = { ...odd, make: (pc, level, rng) => (!odd.able || odd.able(level) ? odd.make(pc, level, rng) : null) };
 export const JOB_TYPES = Object.keys(JOBS);
 // The jobs people bring to a shop of this level, with this gear.
-export const openJobs = (state) => JOB_TYPES.filter((t) => JOBS[t].level <= levelOf(state) && (!JOBS[t].gear || hasFitting(state, JOBS[t].gear)));
+export const openJobs = (state) => JOB_TYPES.filter((t) => JOBS[t].level <= levelOf(state) && (!JOBS[t].able || JOBS[t].able(levelOf(state))) && (!JOBS[t].gear || hasFitting(state, JOBS[t].gear)));
 const CAN_RUSH = ['virus', 'dust', 'tuneup', 'diagnose', 'replace'];
 
 function chooseCustomer(state, type, rng) {
@@ -508,7 +523,7 @@ function chooseCustomer(state, type, rng) {
   return pick(NAMES.filter((n) => !around.includes(n)), rng);
 }
 
-const goalsWithoutPc = ({ goals }) => !!(goals.desk || goals.keys);
+export const goalsWithoutPc = ({ goals }) => !!(goals.desk || goals.keys || goals.tried);
 export const brokenSlots = (pc) => SLOT_IDS.filter((s) => pc.parts[s]?.broken);
 
 export function makeJob(state, type, rng = Math.random, canRush = false, inPerson = false, from = '') {
@@ -516,9 +531,8 @@ export function makeJob(state, type, rng = Math.random, canRush = false, inPerso
   for (;;) {
     const pc = randomPc(level, rng);
     const made = JOBS[type].make(pc, level, rng);
-    if (!made) { if (rng() < 0.01) type = 'virus'; continue; } // nothing suitable at this level: fall back
-    const { fresh, words = {}, mail = type, keep, upfront = 0, ...rest } = made;
-    const work = fresh ? emptyPc() : pc;
+    if (!made) { if (rng() < 0.01 || (JOBS[type].able && !JOBS[type].able(level))) type = 'virus'; continue; } // nothing suitable at this level: fall back
+    const { fresh, words = {}, mail = type, keep, upfront = 0, work = fresh ? emptyPc() : pc, ...rest } = made;
     for (const p of Object.values(work.parts)) p.used = true;
     const before = Object.fromEntries(SLOT_IDS.filter((s) => work.parts[s]).map((s) => [s, work.parts[s].id]));
     const name = from || chooseCustomer(state, type, rng);
@@ -558,9 +572,9 @@ function keptValue({ pc, before, goals }) {
   const now = (s) => part(pc, s);
   const atLeast = (key, ...slots) => sum(now, key, slots) >= sum(old, key, slots);
   return (goals.style || (atLeast('price', 'strip1', 'strip2', 'strip3') && atLeast('price', 'hub') && atLeast('price', 'sleeves')))
-    && atLeast('speed', 'cpu') && (goals.letters || goals.vram || atLeast('speed', 'gpu')) && (before.gpu || pc.parts.gpu || atLeast('graphics', 'cpu')) && atLeast('gb', 'ssd') && atLeast('mbs', 'ssd') && (goals.size || atLeast('price', 'screen')) && atLeast('gb', 'ram1', 'ram2')
+    && atLeast('speed', 'cpu') && (goals.letters || goals.vram || goals.eyes || atLeast('speed', 'gpu')) && (before.gpu || pc.parts.gpu || atLeast('graphics', 'cpu')) && atLeast('gb', 'ssd') && atLeast('mbs', 'ssd') && (goals.size || atLeast('price', 'screen')) && atLeast('gb', 'ram1', 'ram2')
     && (goals.noise || goals.style || goals.size || atLeast('price', 'psu'))
-    && (goals.noise || goals.temp || goals.cpu || goals.cores || change || atLeast('price', 'cooler'))
+    && (goals.noise || goals.temp || goals.cpu || goals.cores || goals.paste || change || atLeast('price', 'cooler'))
     && atLeast('price', 'rad1', 'rad2') && atLeast('price', 'pump') && atLeast('price', 'tank', 'fits', 'tube')
     && (goals.cpu || goals.cores || goals.size || atLeast('price', 'board'))
     && (goals.look || goals.style || goals.size || atLeast('price', 'case'))
@@ -575,7 +589,8 @@ export function checklist(job) {
   const must = (text, ok) => list.push({ text, ok: !!ok, must: true });
   if (goals.desk) for (const [slot, id] of Object.entries(goals.desk)) must(DESK_WISHES[id].name, pc.parts[slot] && !pc.parts[slot].broken && DESK_WISHES[id].ok({ ...part(pc, slot), ...pc.parts[slot] }));
   if (goals.keys) for (const [text, ok] of KB.wishes(pc.parts.keyboard?.kb, goals.keys)) must(text, ok);
-  if (goals.desk || goals.keys) return list; // there is no PC to look at
+  if (goals.tried) must('Everything plugged in, tried, and working', pc.tried && allWell(pc));
+  if (goalsWithoutPc(job)) return list; // there is no PC to look at
   if (goals.virus) must('No viruses', !pc.virus);
   if (goals.clean) must('No dust', !pc.dust.includes(true));
   if (goals.ram) must(`At least ${goals.ram} GB of memory`, ramGb(pc) >= goals.ram);
@@ -588,16 +603,34 @@ export function checklist(job) {
   if (goals.size) must(goals.size === 'ITX' ? 'In an ITX case' : 'In a case smaller than ATX', part(pc, 'case') && rank(part(pc, 'case')) <= SIZES.indexOf(goals.size));
   if (goals.score) must(`FrameMark score of ${goals.score.toLocaleString('en-US')} or more`, pc.score >= goals.score);
   if (goals.style) { const s = styleOf(pc, goals.style).total; must(`${THEMES[goals.style.theme].name} style of 60 or more (now ${s})`, s >= 60); }
-  if (goals.vram) must(`A workstation card with ${goals.vram} GB or more`, (part(pc, 'gpu')?.vram || 0) >= goals.vram);
+  if (goals.vram) must(`A workstation card with ${goals.vram} GB or more`, (part(pc, 'gpu')?.vram || 0) * shareOf(pc, part(pc, 'gpu')) >= goals.vram);
   if (goals.kit) { must('Their parts, all of them, and nothing else', sameParts(partIds(pc), goals.kit)); must('Every cable out of sight and tied', pc.parts.case && neatness(pc) === 1); }
   if (goals.nocard) must('No graphics card in it', !pc.parts.gpu);
   if (goals.letters) must('Good enough for writing letters', pc.verified && canDraw(pc));
   if (goals.mend) must(`Their own ${SLOTS[goals.mend].name}, working again`, pc.parts[goals.mend]?.keep === job.id && !pc.parts[goals.mend].broken);
   if (goals.files) must('All their files, on a drive that works', pc.parts.ssd?.files === job.id && !pc.parts.ssd.broken);
   for (const [kind, { name, say }] of Object.entries(GIVES)) {
-    const had = bestRate(Object.values(before), kind); const want = goals.cards?.[kind] || had;
+    const had = bestRate(EXTRA_SLOTS.map((s) => before[s]).filter(Boolean), kind); const want = goals.cards?.[kind] || had;
     if (want) must(`${name}${goals.cards?.[kind] ? '' : ' still'} working, at ${say(want)} or better`, pc.verified && linkOf(pc, kind).rate >= want);
   }
+  if (goals.shield) must('A strip that still takes the hit when lightning strikes', shielded(pc));
+  if (goals.steady) must('Stays on when the electricity goes, and somebody has tried it', pc.steady && backedUp(pc));
+  if (goals.poses) must('Can be looked at from far away with no screen on it', part(pc, 'beside')?.poses);
+  if (goals.eyes) must('A graphics card that shows a picture', pc.parts.gpu && !part(pc, 'gpu').blind && pc.verified);
+  if (goals.ownbrick) must('Runs as fast as it did when it was new', pc.parts.psu && !pc.parts.psu.other && pc.verified);
+  if (goals.calm) must('It does not sing any more', !pc.sings || pc.cap);
+  if (goals.smooth) must('The mouse goes where it is told', !stutters(pc));
+  if (goals.whole) must('All of the graphics card found', pc.verified && part(pc, 'gpu') && shareOf(pc, part(pc, 'gpu')) === 1);
+  if (goals.paste) must(goals.paste === 'pad' ? 'A melting pad under the cooler, warmed through once' : 'Liquid metal under the cooler', pasteOf(pc) === goals.paste && pc.parts.cooler && pc.verified && (goals.paste !== 'pad' || pc.warmed));
+  if (goals.nowires) must('Not one power cable to be seen', part(pc, 'board')?.behind);
+  if (goals.breeze) must('Nothing in it slows down once it is warm', pc.verified && !stifled(pc).length);
+  if (goals.team) { const { good, lamps, lost } = teamOf(pc); must(`Every drive with a green light (${good} of ${lamps.length})`, good === lamps.length); must('Nothing lost', !lost); }
+  if (goals.halves) must('Both halves of the power supply at work', HALVES.every((h) => pc.parts[h] && !pc.parts[h].broken));
+  if (goals.tape) must('The tape machine ready to write', part(pc, 'beside')?.tape && !pc.parts.beside.until);
+  if (goals.towed) must('The big card outside found', pc.verified && pc.tows && setRight(pc, 'beside'));
+  if (goals.hens) must('All four little computers awake', HENS.every((h) => pc.parts[h] && !pc.parts[h].broken && !pc.parts[h].crooked));
+  if (goals.evenheat) must('No spot hotter than everything round it', !pc.hot);
+  if (goals.woken) must('Their own motherboard, awake again', pc.parts.board?.keep === job.id && !pc.parts.board.asleep);
   if (goals.same) must('The same processor and graphics card', ['cpu', 'gpu'].every((s) => pc.parts[s]?.id === before[s]));
   if (goals.lights) must('Every light working, and in step', !pc.glow.fault && !lighting(pc).dark && lighting(pc).lit.length);
   if (goals.liquid) must('Liquid cooling fitted', part(pc, 'cooler')?.rad || part(pc, 'cooler')?.waterblock);
@@ -611,6 +644,6 @@ export function checklist(job) {
   if (Object.keys(before).length) must('No part swapped for a weaker one', keptValue(job));
   must('Every screw tight', !looseScrews(pc));
   must('Side panel on', pc.panel.on);
-  if (!goals.clean && Object.keys(before).length) list.push({ text: 'Extra star: leave it free of dust', ok: !pc.dust.includes(true), must: false });
+  if (!goals.clean && !job.cannot && Object.keys(before).length) list.push({ text: 'Extra star: leave it free of dust', ok: !pc.dust.includes(true), must: false });
   return list;
 }

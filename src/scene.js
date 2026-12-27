@@ -497,7 +497,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     // How loud the PC on the bench is from here, from 0 to 1.
     // The size of the monitor's glass on screen, once you are sitting down. It is always in the middle.
     glass() { const high = canvas.clientHeight / (2 * deskDistance() * HALF_DESK); return { w: GLASS.w * high, h: GLASS.h * high }; },
-    hasPhoto: studio.has, photo: shot(studio.photo), photoPc: shot(studio.photoPc),
+    hasPhoto: studio.has, photo: shot(studio.photo), closeup: shot(studio.closeup), photoPc: shot(studio.photoPc),
     // The PC on the bench as you see it now, without your hands in the way, and sharp enough to keep.
     picture() {
       const ratio = renderer.getPixelRatio(); const sharp = Math.min(3, Math.max(ratio, 1920 / canvas.clientWidth)); const size = (k) => { renderer.setPixelRatio(k); composer.setPixelRatio(k); };

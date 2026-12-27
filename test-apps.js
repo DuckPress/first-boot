@@ -103,7 +103,7 @@ assert.equal(new Set(Object.values(at).map((p) => `${p.x} ${p.y}`)).size, Object
 
 // The keyboard mat: every tab, for every size and with everything chosen once, with and without an order.
 for (const tab of ['size', 'case', 'mount', 'plate', 'switch', 'caps', 'colour', 'mods']) for (const id of Object.keys(tab === 'mods' ? KB.MODS : KB.PARTS_OF[tab])) {
-  const kb = { ...KB.plainBoard(), ...(tab === 'mods' ? { mods: [id] } : { [tab]: id }) }; const html = keymatHtml({ mat: { kb, tab, note: '' }, want: id.length % 2 ? { sizes: ['k65'], sound: 'deep', feel: 'smooth', colour: 'milk' } : null, money: (n) => `$${n}`, free: id.length % 3 === 0 }); look(html, `keyboard mat, ${tab} ${id}`);
+  const kb = { ...KB.plainBoard(), ...(tab === 'mods' ? { mods: [id] } : { [tab]: id }) }; const kin = tab === 'switch' && Object.keys(KB.CASES).find((c) => (KB.CASES[c].family || '') === (KB.SWITCHES[id].family || '')); if (kin) kb.case = kin; const html = keymatHtml({ mat: { kb, tab, note: '' }, want: id.length % 2 ? { sizes: ['k65'], sound: 'deep', feel: 'smooth', colour: 'milk' } : null, money: (n) => `$${n}`, free: id.length % 3 === 0 }); look(html, `keyboard mat, ${tab} ${id}`);
   assert.equal(html.split('class="cap"').length - 1, KB.keysOf(kb.size).keys.length); assert.equal(html.includes(`data-id="${id}"`), !(tab === 'mods' ? KB.MODS : KB.PARTS_OF[tab])[id].shop, `${id} should ${KB.PARTS_OF[tab]?.[id]?.shop ? 'not ' : ''}be for sale`);
 }
 { // The soldering mat, with every kind of capacitor on it, before and after.

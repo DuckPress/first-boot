@@ -15,6 +15,12 @@ export const GIVES = {
   sound: { name: 'Sound', plain: 90, say: (n) => `${n} dB clean` },
   capture: { name: 'Video capture', plain: 0, say: (n) => `${n}p` },
   space: { name: 'Big drive', plain: 0, say: (n) => tb(n) }, // not a card, but it can fail in the same ways
+  net: { name: 'Network cable', plain: 1000, say: (n) => `${n.toLocaleString('en-US')} Mbit/s` },
+  remote: { name: 'Help from far away', plain: 0, say: (n) => `${n}p` },
+  usb: { name: 'More USB', plain: 0, say: (n) => `${n} Gbit/s` },
+  think: { name: 'Helper that thinks', plain: 0, say: (n) => `${n} trillion guesses a second` },
+  memory: { name: 'Memory on a card', plain: 0, say: (n) => `${n} GB` },
+  team: { name: 'Drives in a team', plain: 0, say: (n) => `up to ${n} drives` },
 };
 // Processors: `cores` do heavy work, `speed` is what games feel, and one with `graphics` can draw a picture by itself.
 // The Sketch ones only just can, which is enough for a desktop. The G ones are fit for a light game: see APU in jobs.js.
@@ -417,7 +423,7 @@ export const PARTS = {
 };
 
 // The shapes of the mice are in models/parts.blend.
-export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', rad: 'Radiators', pump: 'Water pumps', tank: 'Water tanks', fits: 'Tube fittings', tube: 'Water tube', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', hdd: 'Big drives', gpu: 'Graphics cards', card: 'Expansion cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', screen: 'Small screens', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones' };
+export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', rad: 'Radiators', pump: 'Water pumps', tank: 'Water tanks', fits: 'Tube fittings', tube: 'Water tube', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', hdd: 'Big drives', gpu: 'Graphics cards', card: 'Expansion cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', screen: 'Small screens', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones', monitor: 'Big screens', arm: 'Screen arms', camera: 'Cameras', mic: 'Microphones', amp: 'Sound boxes', speakers: 'Speakers', gadget: 'Desk helpers', beside: 'Beside the PC', paste: 'Pads and paste', half: 'Spare halves', hen: 'Tiny computers' };
 
 const tb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
 const colours = (p) => (p.tones ? `, ${p.tones.join(' and ')}` : '');
@@ -428,8 +434,8 @@ export function specs(p) {
     case 'board': if (p.mini) return `Part of a kit, socket ${p.socket}, ${p.ram}${p.wifi ? ', wireless built in' : ''}`;
       return `${sizeOf(p)}, socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, ${['no spare card slot', 'one spare card slot', 'two spare card slots'][spareSlots(p).length]}${p.wifi ? ', wireless built in' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
     case 'ram': return `${p.ram}, one stick, ${p.tall} mm tall${colours(p)}${lights(p)}`;
-    case 'gpu': return `${p.vram ? `For workstations, ${p.vram} GB of memory, speed` : 'Speed'} ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : p.rad ? `. Brings its own ${p.rad} mm radiator` : ''}`;
-    case 'card': return `${GIVES[p.gives].name}, ${GIVES[p.gives].say(p.rate)}${{ wifi: ', with an antenna', sound: ', takes over the speakers', capture: ', records what is on the screen' }[p.gives]}${colours(p)}`;
+    case 'gpu': return `${p.vram ? `For workstations, ${p.vram} GB of memory, speed` : 'Speed'} ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : p.rad ? `. Brings its own ${p.rad} mm radiator` : p.about ? `. ${p.about[0].toUpperCase()}${p.about.slice(1)}` : ''}`;
+    case 'card': return `${GIVES[p.gives].name}, ${GIVES[p.gives].say(p.rate)}${{ wifi: ', with an antenna', sound: ', takes over the speakers', capture: ', records what is on the screen', net: ', for a cable', remote: ', shows the screen to somebody far away and presses the button for them', usb: `, ${p.pins ? 'one socket for everything' : 'four more sockets'}`, think: ', tells one thing from another', memory: ', for when the board is full', space: `, ${p.about}`, team: ', needs a breeze' }[p.gives]}${p.feed ? ', wants a power plug of its own' : ''}${p.pins ? ', with a thin wire to the board' : ''}${colours(p)}`;
     case 'psu': if (p.brick) return `${p.watts} W, lies next to a mini PC, silent`;
       return `${p.small ? 'Small, ' : ''}${p.watts} W, ${p.noise ? `${p.noise} dB` : 'no fan, no sound'}${p.flat ? ', as thin as they come' : ''}, ${{ bare: 'loose coloured wires', black: 'black cables', white: 'white', best: 'socket panel', copper: 'copper', pink: 'pink' }[p.grade]}`;
     case 'cooler': if (p.waterblock) return `${p.metal[0].toUpperCase()}${p.metal.slice(1)} water block, ${p.resist < 0.1 ? 'best' : 'strong'} cooling${p.wide ? ', covers the largest chips' : ''}. Needs a pump, a tank, a radiator, fittings and tube${colours(p)}${lights(p)}`;
@@ -450,6 +456,8 @@ export function specs(p) {
     case 'keyboard': return p.made ? 'Built by you' : `${KB.SIZES[p.kb.size].name}, ${KB.SWITCHES[p.kb.switch].kind === 'click' ? 'clicks' : KB.SWITCHES[p.kb.switch].kind === 'bump' ? 'a bump in every key' : 'smooth keys'}, ${KB.voice(p.kb).loud <= 28 ? 'quiet' : KB.voice(p.kb).loud >= 72 ? 'loud' : 'neither loud nor quiet'}${colours(p)}`;
     case 'mouse': return `${p.grams} g${p.wireless ? ', no wire' : ', with a wire'}${p.upright ? ', kind to the wrist' : ''}${p.quiet ? ', quiet buttons' : ''}${p.ball ? ', stays still and rolls a ball' : ''}${p.bar ? ', a bar to roll under the keyboard' : ''}${p.pad ? ', a pad to stroke in place of a mouse' : ''}${colours(p)}`;
     case 'headset': return `${p.grams} g${p.wireless ? ', no wire' : ', with a wire'}${p.mic ? ', with a microphone' : ''}${p.block ? ', keeps the world out' : ''}${p.bone ? ', plays through the cheekbones and leaves the ears free' : p.open ? ', open at the back, sounds like a room' : ''}${colours(p)}`;
+    case 'monitor': return `${p.inch > 1 ? `${p.inch} inch, ${p.kg} kg, ` : ''}${p.about}${colours(p)}`;
+    case 'arm': case 'camera': case 'mic': case 'amp': case 'speakers': case 'gadget': case 'beside': case 'paste': case 'half': case 'hen': return `${p.about[0].toUpperCase()}${p.about.slice(1)}${p.type === 'paste' ? '' : colours(p)}`;
     case 'sleeve': return `Dresses the power cables${colours(p)}${lights(p)}`;
   }
 }
