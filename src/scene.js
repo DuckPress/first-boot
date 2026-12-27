@@ -225,7 +225,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
 
   // ---------- Camera ----------
-  const VIEWS = { bench: [[1.9, 1.9, 11.2], [0, 0.42, 0]], mat: [[0.7, 3.4, 8.4], [-0.3, -1.75, 1.3]], back: [[1.5, 2.6, 10.6], [0.35, 0, 0]], screen: [[1.1, 2.7, 14.6], [0, 1.35, -0.5]], desk: [[-8.6, 0.2, 5], [-11, -0.9, -0.8]], door: [[13.4, 2.1, 9.6], [-5, -0.6, 0.6]], title: [[7.8, 2, 11.2], [-2.2, 0.7, 0]] };
+  const VIEWS = { small: [[0.8, -0.05, 5.9], [-0.3, -1.2, 0]], smallback: [[0.8, 0.3, 6.1], [0.35, -1.25, 0]], bench: [[1.9, 1.9, 11.2], [0, 0.42, 0]], mat: [[0.7, 3.4, 8.4], [-0.3, -1.75, 1.3]], back: [[1.5, 2.6, 10.6], [0.35, 0, 0]], screen: [[1.1, 2.7, 14.6], [0, 1.35, -0.5]], desk: [[-8.6, 0.2, 5], [-11, -0.9, -0.8]], door: [[13.4, 2.1, 9.6], [-5, -0.6, 0.6]], title: [[7.8, 2, 11.2], [-2.2, 0.7, 0]] };
   const GLASS = { w: 3.5, h: 2.05 }; const HALF_DESK = Math.tan((42 * Math.PI) / 360);
   const deskDistance = () => Math.max(GLASS.h / 0.8, GLASS.w / 0.94 / camera.aspect) / (2 * HALF_DESK);
   let view = 'room'; let stance = 'bench'; // where you stand at the bench: it can be a PC, its back, the screen above it, or something lying on the mat

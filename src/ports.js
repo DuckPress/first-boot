@@ -7,10 +7,12 @@ const mm = (n) => n / 90; const OUT = -2.6; // just outside the back wall
 export const KINDS = {
   u: { fits: 'usb', name: 'a USB socket' }, c: { name: 'a small USB socket' }, k: { name: 'an old round socket' }, v: { name: 'an old blue socket' },
   h: { fits: 'screen', name: 'a screen socket' }, d: { fits: 'screen', name: 'a screen socket' }, l: { fits: 'net', name: 'the network socket' }, a: { name: 'an antenna' },
+  j: { name: 'the socket of the power brick' },
   g: { fits: 'sound', name: 'the green socket' }, b: { fits: 'sound', name: 'the blue socket' }, p: { fits: 'sound', name: 'the pink socket' },
 };
 // The rows on a motherboard, from the top down. A cheap one has little, and old sockets among it.
 function rowsOf(board) {
+  if (board.rows) return board.rows;
   const rows = board.price < 100 ? ['kv', 'uu', 'h', 'uu', 'l', 'gbp'] : board.price < 200 ? ['kd', 'uu', 'h', 'uu', 'uc', 'l', 'gbp'] : board.price < 300 ? ['uu', 'dh', 'uu', 'uc', 'uu', 'l', 'gbp'] : ['uu', 'dh', 'uu', 'uu', 'cc', 'uu', 'll', 'gbp'];
   const own = board.wifi ? [...rows.slice(0, -1), 'aa', rows.at(-1)] : rows;
   return board.socket === 'F3' ? own.map((r) => r.replace(/[dhv]/g, 'u')) : own; // those processors cannot draw
@@ -22,9 +24,9 @@ export function portsOf(pc) {
   const L = layoutOf(pc); const at = L.slots; const part = (slot) => PARTS[pc.parts[slot]?.id]; const list = []; if (!pc.parts.case) return list;
   const add = (id, kind, y, z, more) => list.push({ id, kind, at: [OUT, y, z], ...KINDS[kind], ...more });
   const psu = part('psu');
-  if (psu) list.push({ id: 'inlet', kind: 'inlet', fits: 'power', name: 'the power supply', at: L.slim ? [OUT, 1.9, -0.17] : [OUT, at.psu.at[1] + (0.17 * at.psu.size[1]) / 0.96, at.psu.at[2] - (0.5 * at.psu.size[2]) / 1.67] });
+  if (psu) list.push({ id: 'inlet', kind: 'inlet', fits: 'power', name: psu.brick ? 'the power brick' : 'the power supply', at: psu.brick ? [at.psu.at[0] - at.psu.size[0] / 2, at.psu.at[1], at.psu.at[2]] : L.slim ? [OUT, 1.9, -0.17] : [OUT, at.psu.at[1] + (0.17 * at.psu.size[1]) / 0.96, at.psu.at[2] - (0.5 * at.psu.size[2]) / 1.67] });
   const board = part('board');
-  if (board) { const top = at.board.at[1] + at.board.size[1] / 2; const rows = rowsOf(board); rows.forEach((row, i) => [...row].forEach((kind, k) => add(`io-${i}-${k}`, kind, top - mm(13 + (i * 132) / (rows.length - 1)), at.board.at[2] + 0.24 + (k - (row.length - 1) / 2) * (row.length > 2 ? 0.16 : 0.23)))); }
+  if (board) { const top = at.board.at[1] + at.board.size[1] / 2; const rows = rowsOf(board); const span = L.mini ? at.board.size[1] * 90 - 26 : 132; const mid = L.mini ? L.midZ : at.board.at[2] + 0.24; rows.forEach((row, i) => [...row].forEach((kind, k) => add(`io-${i}-${k}`, kind, top - mm(13 + (i * span) / (rows.length - 1)), mid + (k - (row.length - 1) / 2) * (row.length > 2 ? 0.16 : 0.23)))); }
   const gpu = part('gpu');
   if (gpu) { const row = [...cardRow(gpu)]; row.forEach((kind, k) => { const s = (k - (row.length - 1) / 2) * 0.31; const [, y, z] = at.gpu.at; const name = `${KINDS[kind].name} on the graphics card`; if (L.slim) add(`gpu-${k}`, kind, y + (L.sandwich ? -0.58 : 0.58) + s, z + (L.sandwich ? 0.02 : -0.02), { name, up: true }); else add(`gpu-${k}`, kind, y + 0.02, -0.24 + s, { name }); }); }
   for (const slot of ['card1', 'card2']) {

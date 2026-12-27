@@ -18,6 +18,7 @@ function drawSocket(g, { kind, at: [x, y, z], up }) {
   if (kind === 'v') { plate(0.21, 0.1, 0xc9d1d6, STEEL); plate(0.17, 0.075, 0x2f5fb0, plain, 2); for (let r = 0; r < 2; r++) for (let i = 0; i < 5; i++) plate(0.012, 0.012, BLACK, plain, 3, (i - 2) * 0.03, r * 0.03 - 0.015); }
   if (kind === 'l') { plate(0.18, 0.15, 0xc9d1d6, STEEL); plate(0.135, 0.1, BLACK, plain, 2, 0, -0.01); plate(0.03, 0.02, 0x43d17c, plain, 2, -0.055, 0.058); plate(0.03, 0.02, 0xe0a52e, plain, 2, 0.055, 0.058); }
   if (kind === 'k') { ring(0.065, 0xc9d1d6, STEEL); ring(0.052, 0x7a4fb0, plain, 2); ring(0.016, BLACK, plain, 3); }
+  if (kind === 'j') { ring(0.062, 0x15181b); ring(0.036, 0xc9d1d6, STEEL, 2); ring(0.028, BLACK, plain, 3); }
   if (kind === 'a') ring(0.035, 0xc9a54a, GOLD, 1, 0.07);
   if (JACKS[kind]) { ring(0.055, JACKS[kind], { rough: 0.5 }); ring(0.026, BLACK, plain, 2); }
 }
@@ -26,7 +27,8 @@ export function drawBackOf(pc) {
   const L = layoutOf(pc); const ports = portsOf(pc); const whole = new THREE.Group();
   for (const s of ['board', 'gpu', 'card1', 'card2']) if (pc.parts[s] && L.slots[s]) whole.add(cast(`back ${s} ${pc.parts[s].id} ${L.key}`, (g) => {
     const sheet = (y, z, h, w) => box(g, 0.02, h, w, 0xb6bfc5, -2.598, y, z, { ...STEEL, round: 0 }); const [, y, z] = L.slots[s].at;
-    if (s === 'board') sheet(y + L.slots.board.size[1] / 2 - 0.867, z + 0.24, 1.766, 0.494);
+    if (L.mini) sheet(y, L.midZ, L.slots.board.size[1] - 0.06, 0.494);
+    else if (s === 'board') sheet(y + L.slots.board.size[1] / 2 - 0.867, z + 0.24, 1.766, 0.494);
     else if (s === 'gpu' && L.slim) sheet(y + (L.sandwich ? -0.58 : 0.58), z + (L.sandwich ? 0.02 : -0.02), 1.33, 0.2);
     else { sheet(y + 0.02, -0.24, 0.2, 1.33); if (s === 'gpu' && PARTS[pc.parts.gpu.id].thick > 42) { sheet(y - 0.206, -0.24, 0.2, 1.33); for (let i = 0; i < 9; i++) box(g, 0.02, 0.13, 0.07, BLACK, -2.602, y - 0.206, -0.78 + i * 0.135, plain); } }
     for (const p of ports) if (p.id.startsWith(s === 'board' ? 'io-' : s) && p.kind !== 'inlet') drawSocket(g, p);

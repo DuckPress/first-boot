@@ -14,6 +14,7 @@ const plugged = (pc) => ROUTED.filter((c) => pc.cables[c]);
 export const hidden = (pc) => plugged(pc).filter((c) => routeOf(pc, c) === bestRoute(pc, c)).length;
 // From 0, everything hanging loose, to 1: every cable out of sight and tied. A cable that takes the long way round counts for half.
 export function neatness(pc) {
+  if (PARTS[pc.parts.case?.id]?.kit) return 1; // its only lead is outside
   const list = plugged(pc);
   if (!list.length) return 0;
   const run = list.reduce((sum, c) => sum + (routeOf(pc, c) === bestRoute(pc, c) ? 1 : routeOf(pc, c) === 'loose' ? 0 : 0.5), 0) / list.length;

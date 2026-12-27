@@ -31,7 +31,7 @@ export class Surface extends THREE.MeshStandardMaterial {
 const RELIEF = {
   wood: [1.5, (v, c) => 0.8 - v * 0.9 + c * 0.16], floor: [2.4, (v, c) => 0.84 - v * 0.8 + c * 0.22], herringbone: [2, (v, c) => 0.76 - v * 0.9 + c * 0.26],
   plaster: [1.6, (v, c) => 0.92 + c * 0.08], concrete: [1, (v, c) => 0.72 + c * 0.4 - v * 0.5], lino: [0.9, (v, c) => 0.74 + c * 0.32], metal: [0.5, (v, c) => 0.76 - v * 2.2 + c * 0.3],
-  rubber: [1.1, (v, c) => 0.88 + c * 0.12], card: [1.4, () => 0.95], board: [1.7, (v, c) => 0.74 - v * 0.8 + c * 0.1], fins: [2.6, (v) => 0.8 - v * 0.4],
+  rubber: [1.1, (v, c) => 0.88 + c * 0.12], card: [1.4, () => 0.95], board: [1.7, (v, c) => 0.74 - v * 0.8 + c * 0.1], fins: [2.6, (v) => 0.8 - v * 0.4], holes: [1.2, (v) => 0.8 - v * 0.2],
 };
 export const EVEN = 0.8; // the middle of those shares
 

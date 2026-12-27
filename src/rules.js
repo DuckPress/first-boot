@@ -12,7 +12,7 @@ import { CONTRACTS, OFFER_DAYS, CLIENT_WORDS } from './contracts.js';
 import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
 import { NOTES, SYMPTOMS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS } from './people.js';
 import { THEMES, ledSlots, ledKey, whyNoPlug } from './style.js';
-import { assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
+import { openKit, assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
 export * from './jobs.js';
 export { stops, joinsOf, looseEnds, closed, joinAll, craft, flowOf, airIn, bleed, rock, SPEEDS, speedOf, CARRIES, CARRIES_UP } from './loop.js';
 
@@ -96,10 +96,15 @@ export function emptyPc() {
 }
 
 const LEADS = { wifi: 'antenna', sound: 'speakers' };
+// Mini PCs come as a kit, and the board in one stays where it is. So does a soldered chip.
+const KIT_SLOTS = ['psu', 'board', 'cpu', 'cooler', 'ram1', 'ram2', 'ssd', ...DESK_SLOTS];
+const kitOf = (pc) => part(pc, 'case')?.kit;
+export const isFixed = (pc, slot) => ['board', 'cpu'].includes(slot) && !!kitOf(pc)?.[slot];
+
 export const cableName = (pc, c) => (CABLES[c].lead ? LEADS[part(pc, c).gives] : CABLES[c].name);
 export function neededCables(pc) {
   const loop = part(pc, 'cooler')?.loop; const wet = part(pc, 'gpu')?.water;
-  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'fan' || !(part(pc, 'cooler').waterblock || part(pc, 'cooler').still)) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].lead || LEADS[part(pc, c).gives]) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
+  return Object.keys(CABLES).filter((c) => pc.parts[CABLES[c].from] && pc.parts[CABLES[c].to] && !(CABLES[c].from === 'psu' && part(pc, 'psu').brick) && (c !== 'gpu' || part(pc, 'gpu').watts > 75) && (c !== 'fan' || !(part(pc, 'cooler').waterblock || part(pc, 'cooler').still)) && (c !== 'riser' || part(pc, 'case')?.shape) && (!CABLES[c].lead || LEADS[part(pc, c).gives]) && (!CABLES[c].tube || (loop && (c !== 'tube4' || wet))));
 }
 
 // ---------- The wires on the back ----------
@@ -184,7 +189,11 @@ export function whyNotFit(pc, id, slot) {
   if (p.type !== SLOTS[slot].type) return `That is not a ${SLOTS[slot].name}.`;
   if (pc.parts[slot]) return `There is already a ${SLOTS[slot].name} fitted.`;
   if (SLOTS[slot].needs && !pc.parts[SLOTS[slot].needs]) return `There is no ${SLOTS[SLOTS[slot].needs].name} to hold it.`;
-  const board = part(pc, 'board'); const box = part(pc, 'case');
+  const board = part(pc, 'board'); const box = part(pc, 'case'); const kit = box?.kit;
+  if (kit && !KIT_SLOTS.includes(slot)) return `${box.name} has no room for ${p.name}.`;
+  if (slot === 'psu' && !!p.brick !== !!kit) return kit ? `${box.name} runs on a power brick.` : `${p.name} is for mini PCs.`;
+  if (isFixed(pc, slot) ? kit[slot] !== id : p.made && ['board', 'cpu'].includes(slot)) return kit ? `${box.name} has its own ${SLOTS[slot].name}.` : `${p.name} belongs in its kit.`;
+  if (slot === 'cooler' && (kit?.cooler ? kit.cooler !== id : p.only)) return kit?.cooler ? `${p.name} does not fit over the chip of ${box.name}.` : `${p.name} only fits the ${p.only}.`;
   if (slot === 'board' && rank(p) > rank(box)) return `${p.name} is an ${sizeOf(p)} board. ${box.name} only has room for ${sizeOf(box)}.`;
   if (slot === 'psu' && box.small && !p.small) return `${box.name} only takes small power supplies.`;
   const chip = slot === 'cpu' ? p : part(pc, 'cpu'); const lid = slot === 'cooler' ? p : part(pc, 'cooler');
@@ -240,6 +249,7 @@ export function whyNowhere(pc, id) {
 // Would this part suit the PC if its current one came out first? Used by the shop filter.
 export function suits(pc, id) {
   const slot = { ram: 'ram1', fan: 'fan1', strip: 'strip1', sleeve: 'sleeves', card: 'card1', rad: 'rad1' }[PARTS[id].type] || PARTS[id].type;
+  if (kitOf(pc) && slot !== 'case' && !KIT_SLOTS.includes(slot)) return false;
   if (slot === 'strip1') return !pc.parts.board || !whyNoPlug({ ...pc, parts: { ...pc.parts, strip1: { id } } }, 'strip1');
   if (slot === 'fan1') return part(pc, 'case')?.places?.length !== 0; // a fan can always take the place of another, but the slimmest cases have none
   if (SLOTS[slot].needs && !pc.parts[SLOTS[slot].needs]) return true;
@@ -263,7 +273,7 @@ export const canDraw = (pc) => !!pc.parts.gpu || !!part(pc, 'cpu')?.graphics;
 export const ramGb = (pc) => ['ram1', 'ram2'].reduce((sum, s) => sum + (part(pc, s)?.gb || 0), 0);
 // A PC that is tuned to run 5% faster draws 10% more power.
 const eats = (pc, slot) => (part(pc, slot)?.watts || 0) * (1 + (pc.tune || 0) * 0.02);
-export const load = (pc) => eats(pc, 'cpu') + eats(pc, 'gpu') + 100;
+export const load = (pc) => eats(pc, 'cpu') + eats(pc, 'gpu') + (kitOf(pc) ? 20 : 100);
 // Fans beyond what the motherboard can run stay still.
 const spinning = (pc) => FAN_SLOTS.filter((s) => pc.parts[s] && !pc.parts[s].broken).slice(0, part(pc, 'board').fans).map((s) => part(pc, s));
 const dustiness = (pc) => pc.dust.filter(Boolean).length;
@@ -301,9 +311,10 @@ export function benchmark(pc) {
 export function boot(pc) {
   const bad = (slot) => !pc.parts[slot] || pc.parts[slot].broken;
   const stop = (light, text) => ({ ok: false, light, text });
-  if (bad('psu') || !pc.parts.board || !pc.cables.main) return stop('none', 'Nothing. No fans, no lights.');
+  const off = neededCables(pc).filter((c) => !pc.cables[c]);
+  if (bad('psu') || !pc.parts.board || off.includes('main')) return stop('none', 'Nothing. No fans, no lights.');
   if (pc.parts.board.broken) return stop('all', 'Every light flashes once. Then silence.');
-  if (bad('cpu') || !pc.cables.cpu) return stop('cpu', 'The fans spin. The CPU light stays on.');
+  if (bad('cpu') || off.includes('cpu')) return stop('cpu', 'The fans spin. The CPU light stays on.');
   const sticks = ['ram1', 'ram2'].filter((s) => pc.parts[s]);
   if (!sticks.length || sticks.some((s) => pc.parts[s].broken)) return stop('dram', 'The fans spin. The CPU light goes out, and the DRAM light stays on.');
   if (!canDraw(pc) || pc.parts.gpu?.broken || neededCables(pc).some((c) => ['gpu', 'riser'].includes(c) && !pc.cables[c])) return stop('vga', 'It sounds alive, but the screen is black. The VGA light stays on.');
@@ -372,6 +383,8 @@ export const looseScrews = (pc) => SLOT_IDS.filter((s) => pc.parts[s]?.screws.in
 // ---------- Working on it by hand ----------
 
 function removeBlock(pc, slot) {
+  if (isFixed(pc, slot)) return 'It is part of the kit, and stays where it is.';
+  if (slot === 'case' && kitOf(pc)) return SLOT_IDS.some((s) => pc.parts[s] && s !== 'case' && !DESK_SLOTS.includes(s) && (kitOf(pc)[s] !== pc.parts[s].id || pc.parts[s].broken || pc.parts[s].keep)) ? 'Something is still in it.' : '';
   const onTop = others(slot).filter((s) => pc.parts[s]);
   return onTop.length ? 'Something is still attached to it.' : '';
 }
@@ -436,7 +449,7 @@ function everything(pc, mode, held) {
     for (const s of looseEnds(pc)) add('end', s, 0, `Start a tube at the ${SLOTS[s].name}`);
     for (const c of neededCables(pc)) if (!pc.cables[c] && !CABLES[c].lead) add('cable', c, 0, `${CABLES[c].tube ? 'Push in' : 'Plug in'} the ${cableName(pc, c)}`);
     for (const s of looseLights(pc)) add('cable', ledKey(s), 0, `Plug in the ${SLOTS[s].name}`);
-    if (!list.length && neededCables(pc).length && !pc.tidy) {
+    if (!list.length && neededCables(pc).length && !kitOf(pc) && !pc.tidy) {
       for (const c of ROUTED) if (pc.cables[c]) add('pick', c, 0, `Move the ${CABLES[c].name}`);
       add('tie', null, 0, 'Tie the cables down');
     } else if (!list.length && pc.tidy && neatness(pc) < 1) add('untie', null, 0, 'Cut the tie');
@@ -488,6 +501,7 @@ export function act(state, pc, target, held) {
   else if (kind === 'part') {
     const item = loose(pc.parts[slot]); const { id } = item;
     if (pc.tidy) untie(pc);
+    if (slot === 'case' && kitOf(pc)) { item.holds = Object.keys(kitOf(pc)).filter((s) => pc.parts[s]); for (const s of item.holds) delete pc.parts[s]; pc.cables = {}; pc.paste = false; } // it goes as one
     if (pc.parts[slot].screws.length) pc.out = { ...pc.out, [slot]: pc.parts[slot].screws.length };
     delete pc.parts[slot];
     for (const c of Object.keys(CABLES)) if (CABLES[c].from === slot || CABLES[c].to === slot) delete pc.cables[c];
@@ -504,6 +518,7 @@ export function act(state, pc, target, held) {
   else if (kind === 'slot') {
     state.items.splice(state.items.indexOf(held), 1);
     pc.parts[slot] = { ...held, screws: Array(screwCount(held.id, slot)).fill(false) };
+    if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; openKit(pc, held.used, Object.keys(kitOf(pc)).filter((s) => !Array.isArray(held.holds) || held.holds.includes(s))); if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
     if (PARTS[held.id].rad) pc.parts[slot].at = RAD_AT[slot] || ['top', 'front'][i];
     if (isWet(held.id, slot)) { dryLoop(pc); openRing(pc, slot, false); }
     if (pc.tidy) untie(pc);

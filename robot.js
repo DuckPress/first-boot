@@ -53,7 +53,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   }
   if (kit) for (const s of R.SLOT_IDS) if (kit[s]) fit(s, state.items.find((i) => i.keep === job.id && i.id === kit[s])); // the parts came with it
   // Follow the plan stored with the job, in one order with one delivery fee.
-  const wanted = R.SLOT_IDS.filter((s) => plan[s] && (pc.parts[s]?.id !== plan[s] || pc.parts[s].broken));
+  const wanted = R.SLOT_IDS.filter((s) => plan[s] && PARTS[plan.case]?.kit?.[s] !== plan[s] && (pc.parts[s]?.id !== plan[s] || pc.parts[s].broken));
   for (const s of R.SLOT_IDS) if (pc.parts[s]?.broken && !wanted.includes(s)) wanted.push(s);
   if (wanted.length) {
     const ids = Object.fromEntries(wanted.map((s) => [s, plan[s] || pc.parts[s].id]));

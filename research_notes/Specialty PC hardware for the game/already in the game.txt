@@ -1,0 +1,23 @@
+Processors: Ember 2, Ember 3, Ember 5, Ember 5X, Ember 7, Volt 3, Volt 5, Volt 7, Volt 7 Cool, Volt 9, Volt 9X, Volt 10X, Kestrel 3G, Kestrel 5G, Kestrel 5, Kestrel 7 Cache, Kestrel 9, Kestrel 7G, Ember 3 Sketch, Ember 5G, Volt 5 Sketch, Volt 7G, Forge 16, Forge 32, Forge 64, Pip 3 chip, Pip 5 chip, Pip 7 chip, Sugarlump chip, Sugarlump Still chip
+Motherboards: Moss E1, Slate E1, Slate Pro E1, Flint V2, Basalt V2, Basalt Pro V2, Veil V2, Anvil V2, Anvil Max V2, Flint M V2, Basalt M V2, Slate I E1, Flint I V2, Veil I V2, Perch M K1, Perch K1, Perch White K1, Perch I K1, Bastion F3, Bastion Max F3, Bento E1 board, Bento K1 board, Pip board, Sugarlump board
+Memory: Swift 8 GB, Swift 16 GB, Swift Glow 16 GB, Swift 32 GB, Flux 16 GB, Flux 32 GB, Flux Glow 32 GB, Flux 64 GB, Swift S 8 GB, Swift S 16 GB, Flux S 16 GB, Flux S 32 GB, Flux 96 GB
+Graphics cards: Pika 40, Pika 50, Pika 60, Lynx 65, Lynx 70, Lynx 70 Quiet, Lynx 80, Lynx 80 Hydro, Lynx 70 Hydro, Lynx 80 Hybrid, Tiger 90 Hybrid, Tiger 99 Hybrid, Tiger 95 Hydro, Tiger 85, Tiger 90, Tiger 95, Tiger 99, Tiger 90 White, Lynx 80 Blossom, Lynx 70 Mini, Tiger 85 Mini, Yak 16, Yak 24, Yak 48
+Expansion cards: Pigeon, Pigeon White, Pigeon Express, Nightjar, Nightjar Concert, Nightjar Studio, Jam Jar, Jam Jar Extra
+Power supplies: Brick 450, Brick 550, Brick 650, Hush 650, Brick 750, Hush 850, Brick 1000, Brick 1200, Hush 1200, Brick S 450, Hush S 650, Brick S 850, Brick P 90, Brick P 120, Hearth 750, Sorbet 850, Brick 1600, Hush S 850
+Coolers: Puck, Saucer, Petal, Tower, Archway, Whisper Tower, Twin Peak, Drift 240, Glacier, Monolith, Cairn, Wreath, Menhir, Drift 280, Drift 360, Frostbite, Flapjack, Stubby Tower, Frostbite Max, Pip blower, Sugarlump blower, Sugarlump sink, Tidepool loop kit, Barnacle block, Limpet block, Limpet block, white
+Radiators: Weir Light 240, Weir Light 360, Weir 240, Weir 280, Weir 360, Weir 360 White
+Water pumps: Otter pump, Manatee pump
+Water tanks: Pickle Jar tank, Demijohn tank
+Tube fittings: Grip fittings, soft 13, Grip fittings, soft 16, Collar fittings, hard 14
+Water tube: Noodle tube 13, Noodle tube 16, Icicle tube 14
+Storage: Dash 250 GB, Dash 500 GB, Dash 1 TB, Dash 2 TB, Dash 4 TB, Dash 8 TB, Dash 16 TB, Stroll 500 GB, Stroll 1 TB, Stroll 2 TB, Whippet 1 TB, Whippet 2 TB, Whippet 4 TB
+Big drives: Cellar 2 TB, Cellar 4 TB, Cellar 8 TB, Cellar Quiet 8 TB, Cellar 16 TB
+Small screens: Postcard, Postcard White, Billboard
+Cases: Crate, Harbor, Coral, Gust, Cocoon, Walnut, Peony, Arctic, Tangerine, Bramble, Meringue, Lantern, Breadbox, Satchel, Pebble, Thimble, Paperback, Mantel, Toastie, Panino, Domino, Radiogram, Hedgerow, Lagoon, Moonrise, Bento E1, Bento K1, Pip 3, Pip 5, Pip 7, Sugarlump, Sugarlump Still, Midnight Oil
+Case fans: Whiff fan, Breeze fan, Gale fan, Moth fan, Halo fan, Halo fan, white, Prism fan, Blush fan, Tundra fan, Lichen fan, Owl fan, Sparkler fan
+Light strips: Dot strip, Glowline strip, Silk strip, Aurora strip, Candle strip, Milky strip
+Light hubs: Light hub
+Cable sets: Black cable set, White cable set, Red cable set, Pink cable set, Copper cable set, Violet cable set, Green cable set, Sea blue cable set, Lit cable set
+Keyboards: Clatter 104, Murmur 104, Quickstep, Biscuit 60, Rook 75, Harpsichord, Crumb 40, Muffin Tin 40, Custom keyboard
+Mice: Dormouse, Wren, Gnat, Badger, Tortoise, Hornet, Petal mouse
+Headphones: Earmuff, Herald, Conch, Veranda, Switchboard, Cathedral

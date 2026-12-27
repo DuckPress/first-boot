@@ -5,7 +5,7 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 ## Where to begin
 
 - **State:** everything described here is built, passes its tests, and is published. On 26 December 2026 the branch `expansion-cards` went to `main` as `503e4ec`, and the game file on the public page was the same as ours, byte for byte. `git log origin/main..HEAD` shows what has been committed since. Start new work on a new branch.
-- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters` (see "Making it sound less like a machine"), and on top of that stage 1 of the bench and the shop front, on `bench-stage`, and stage 2 on `shop-front`. After those come `desktop-exe` (the Windows program) and `blender-furniture`. Each branch holds the ones before it.
+- **Not published yet:** all customers' mails rewritten, on the branch `regulars-letters` (see "Making it sound less like a machine"), and on top of that stage 1 of the bench and the shop front, on `bench-stage`, and stage 2 on `shop-front`. After those come `desktop-exe` (the Windows program), `blender-furniture` (which also has the new interface) and `blender-cases` (the cases and all the other parts). Each branch holds the ones before it.
 - **Next:** the user plays the bench and the shop front, which they have not done yet, and sends notes. Nothing else is agreed. Before that they were advised to play first, starting with a water loop job (`plumb`), because it is the newest and most complicated part. Expect a list of notes: see "What the user wants". Of the fixes to the models only 36, which the user does not want, and the height of the small towers in 38 are left.
 - **Start the session in this folder**, `Desktop\PC Workshop`. Earlier work was done from `Desktop\Transit Tycoon`, which is another game with its own git repository. Check `git status` here, not there.
 - Before changing anything: read "What the user wants" and "Traps", and run the tests once.
@@ -133,16 +133,15 @@ Browser testing tips:
 | `src/layout.js` | Where everything sits in a PC, for each size of case, board and power supply |
 | `src/ports.js`, `back.js` | The sockets on the back of a PC, and which wire fits in each; how they and the wires look |
 | `src/shopfront.js`, `frontage.js` | The windows, shelf, stands and sign of the shop; which colours, letters and things there are |
-| `src/crafted.js`, `things.js` | Unpacks the things from Blender; the packed things, made by `tools/things.py` |
+| `src/crafted.js`, `things.js`, `casings.js`, `components.js` | Unpacks what was made in Blender; the packed things, PC cases and PC parts, made by `tools/things.py` |
 | `src/benchtop.js` | What stands on the workbench: screen, keyboard, mouse, screw tray, lamp, radio and dock |
 | `src/cables.js` | Which way each power cable runs, and how neat that is |
 | `src/detour.js` | Leads a power cable round the parts in its way |
 | `src/loop.js` | Water loops from separate parts: which tubes may join, whether the ring is closed, heat, metals, and where the tubes run |
-| `src/mice.js` | Computer mice, from measured outlines |
 | `src/glow.js` | The colour and the halo of every lamp |
 | `src/bending.js` | The bending of hard tube, as plain numbers and text |
 | `src/keyboards.js`, `keymat.js` | What keyboards are made of, where the keys are and how they sound; the mat where they are built |
-| `src/deskware.js` | Keyboards, mice and headphones in 3D |
+| `src/deskware.js` | Keyboards in 3D, key by key |
 | `src/solder.js` | The soldering mat with its capacitors |
 | `src/freebuild.js` | The two cards used in free build mode |
 | `src/scene.js` | Camera, walking, mouse, the drawing loop, photos |
@@ -194,7 +193,17 @@ Browser testing tips:
   - The notebook is `notebook.js`: two paper pages at a time, two things on each. It opens where something new was written
   - Every achievement has a drawing in `GOAL_SIGNS` in `icons.js`; a test says so when one is missing
 - **Things from Blender.** `models/shop.blend` holds an armchair, a cat, a telephone, a coat stand, a bowl of sweets, and the furniture: `workbench`, `sidebench` (the second bench), `desk`, `deskchair`, `shelf` (used twice), `counter`, `door` (hangs at the origin, on its hinges) and `radiator`. Each is a collection of its own. The heights of the tops, the shelves and the glass in the door are fixed, because things stand on them. A material with the custom property `tex` = `wood` gets the wood of `textures.js` over the UV map of the object (one repeat is 5 units), and `tint` then holds the paint and the worn edges. `tools/things.py` packs every collection into `src/things.js`, `crafted(name)` in `crafted.js` unpacks one, and `room.js` puts them in their places. One unit in Blender is one unit in the room, about 20 cm, with -y as the front. Colour attributes: `shade` is baked ambient occlusion, `tint` is colour that changes within one material. The user may add things of their own to that file
-- **Parts from Blender, a test.** The user asked to remake everything in Blender. Claude argued that parts gain little, and tested that with the Crate case and the Pika 60, in `models/parts.blend`, which the game does not use. The case came out clearly better, the card a little better from its fans and about the same from its edge, which is the side seen inside a PC. The user has not decided yet
+- **Parts from Blender.** The user asked for this twice, the second time after seeing a test in which a card gained little, so every part that is not a case is now modelled in Blender: `models/parts.blend`, packed into `src/components.js`. It is made by scripts in `tools/parts/`, one for each family (`chips`, `small`, `air`, `cool`, `board`, `card`, `desk`, `kits`) with shared helpers in `kit.py`. `node tools/parts.mjs <blender> [groups]` models them again in about a minute and a half, side by side, and packs them. **That replaces `parts.blend`, so changes made there by hand are lost**: put them in the scripts, or pack the file with `tools/things.py` alone
+  - Some parts are one thing (`ram flux32`, `card tiger99`, `cooler arch`, `mouse hornet`). Others are a kit: a board is a `pcb`, an `io`, a `socket`, slots and plugs that every board shares, and a `metal` for each design, and `drawBoard()` puts them in their places in millimetres. Every fan has blades and a hub of its own. Keyboards have one cap for each style and one case for each material, which `deskware.js` pulls out to size
+  - Still made in code: what glows, what spins (the rotor is a group, its blades come from Blender), printed names, hoses, tubes, cables, and the inside and back wall of the cases
+  - In the scripts, places are those of the game: x to the front, y up, z to the open side, 1 unit is 90 mm. `times(object, n, dx, dy, dz, turn)` stores a fin or a blade once and draws it n times. `CP`, `CD` and so on get their colour from the game
+  - A new card, cooler, memory stick, mouse, headset, screen or fan needs a shape before it can be drawn. Add it to its script. The sizes in `parts.js` decide the size of a card or a cooler
+  - `test-view.js` looks at every part from outside, and says so when a skin is inside out or a piece is broken
+- **Mini PCs.** Seven cases are sold as kits, after the lines of ASRock (Bento), ASUS (Pip) and MSI (Sugarlump), under invented names. Such a case has `kit`, the parts that come with it, and `mini`: `cube` (155 mm) or `palm` (117 mm), each with a layout of its own at the end of `layout.js`. `openKit()` puts the parts in when the case is fitted. The board, and a chip that comes with it, are `made`, cost nothing and stay in the case: ask `isFixed(pc, slot)`
+  - The power supply is a `brick` on the table. It has no screws, and no `main` or `cpu` cable: never look at `pc.cables.main` without asking `neededCables(pc)`. They take memory called `DDR4 SO-DIMM` or `DDR5 SO-DIMM`, coolers with `only` fit one line, and everything outside `KIT_SLOTS` is refused
+  - A kit that is taken out as a whole remembers in `holds` what was still in it, so that nobody gets a new brick for a broken one
+  - About 1 customer PC in 9 is one, and `assemble()` uses them only for a wish with `kits`, because the parts of a project arrive one by one. Their shapes are in `tools/parts/kits.py`: `kit <id>` is the open case, `lid <id>` the side panel
+- **Cases from Blender.** `models/cases.blend` is packed into `src/casings.js` with `blender --background models/cases.blend --python tools/things.py`. It holds a `shell` and a `side` for each of the seven sizes, named after the numbers of `layout()`, and a `front` for each of the 26 cases, designed after its name. Shells and sides have the material property `paint`: the game gives them the colour of the case. `drawOutside()` in `models.js` puts them together, and `pieces()` in `crafted.js` hands them over so that they melt into one with what is drawn in code. The inside, the back wall, the sockets on top and the smoked glass are still drawn in code. A new case needs a front, and a shell if its size is new: `test-view.js` says so. A front has to stay outside x = `front`, because the fans are right behind it
 - Blender 5.3.1 is in `Downloads\blender-5.3.1` on the user's PC, without an installer. Blender Lab's own MCP server is in `blender-mcp` in the home folder, and `.mcp.json` in this folder registers it (kept out of git by `.git/info/exclude`). It needs a Blender that runs with `--online-mode`, either `--background --online-mode --command blender_mcp`, or the window with the server started in the preferences of the add-on. Plain scripts with `--background --python` work without it
 - A PC that nobody works on is melted down to a few shapes: `bake(group, true)`, used for the PCs on display and for the bench seen from the room. The number of shapes on screen matters more than their detail.
 - `setPc()` and `setRoom()` in `scene.js` do nothing when they are asked for what is already there. At the desk only about six pictures a second are drawn.
@@ -267,7 +276,7 @@ Browser testing tips:
 
 ## Where things stand
 
-All of this is built and passes its tests: 238 parts in three sizes and four sockets, 40 kinds of job, 26 achievements, water loops with flow, rooms to break through to, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
+All of this is built and passes its tests: 263 parts in three sizes and four sockets, 40 kinds of job, 26 achievements, water loops with flow, rooms to break through to, lights and styles, the upgrade tree, counter customers, reputation and an ending, working desktops, free build with photos, shop files, special days and the shop next door.
 
 **Added on 25 December 2026, in this order:**
 

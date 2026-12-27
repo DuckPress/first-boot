@@ -76,6 +76,11 @@ export const PARTS = {
   flux32:   { type: 'ram', name: 'Flux 32 GB', price: 150, level: 5, ram: 'DDR5', gb: 32, tall: 44, leds: 12, color: 0x2c3136, tones: ['black', 'grey'] },
   flux32w:  { type: 'ram', name: 'Flux Glow 32 GB', price: 168, level: 5, ram: 'DDR5', gb: 32, tall: 44, leds: 12, color: 0xf2f4f4, tones: ['white'] },
   flux64:   { type: 'ram', name: 'Flux 64 GB', price: 290, level: 8, ram: 'DDR5', gb: 64, tall: 56, leds: 12, color: 0x9aa4ab, tones: ['silver', 'black'] },
+  // Memory for laptops, and for the mini PCs.
+  swift8s:  { type: 'ram', name: 'Swift S 8 GB', price: 28, level: 1, ram: 'DDR4 SO-DIMM', gb: 8, tall: 30, short: true, color: 0x2a6b45, tones: ['green'] },
+  swift16s: { type: 'ram', name: 'Swift S 16 GB', price: 52, level: 1, ram: 'DDR4 SO-DIMM', gb: 16, tall: 30, short: true, color: 0x23272b, tones: ['black'] },
+  flux16s:  { type: 'ram', name: 'Flux S 16 GB', price: 78, level: 3, ram: 'DDR5 SO-DIMM', gb: 16, tall: 30, short: true, color: 0x23272b, tones: ['black'] },
+  flux32s:  { type: 'ram', name: 'Flux S 32 GB', price: 140, level: 5, ram: 'DDR5 SO-DIMM', gb: 32, tall: 30, short: true, color: 0x1f4f7a, tones: ['blue'] },
   flux96:   { type: 'ram', name: 'Flux 96 GB', price: 440, level: 10, ram: 'DDR5', gb: 96, tall: 44, leds: 12, color: 0x1b1f23, tones: ['black', 'brass'] },
 
   // Cards with `vram` are for work: a great deal of memory, and slow at games for what they cost. No everyday customer has one.
@@ -130,6 +135,9 @@ export const PARTS = {
   brick450s:{ type: 'psu', name: 'Brick S 450', price: 65, level: 3, watts: 450, noise: 32, grade: 'black', small: true },
   hush650s: { type: 'psu', name: 'Hush S 650', price: 150, level: 5, watts: 650, noise: 21, grade: 'white', small: true },
   brick850s:{ type: 'psu', name: 'Brick S 850', price: 195, level: 7, watts: 850, noise: 32, grade: 'best', small: true },
+  // These lie next to a mini PC, and come with it.
+  brick90p: { type: 'psu', name: 'Brick P 90', price: 25, level: 1, watts: 90, noise: 0, grade: 'black', brick: true },
+  brick120p: { type: 'psu', name: 'Brick P 120', price: 35, level: 1, watts: 120, noise: 0, grade: 'black', brick: true },
   hearth750: { type: 'psu', name: 'Hearth 750', price: 160, level: 6, watts: 750, noise: 20, grade: 'copper' },
   sorbet850: { type: 'psu', name: 'Sorbet 850', price: 190, level: 6, watts: 850, noise: 18, grade: 'pink' },
   brick1600: { type: 'psu', name: 'Brick 1600', price: 380, level: 9, watts: 1600, noise: 31, grade: 'best' },
@@ -155,6 +163,10 @@ export const PARTS = {
   flapjack: { type: 'cooler', name: 'Flapjack', price: 60, level: 5, resist: 0.32, height: 55, noise: 31, shape: 'flat', tones: ['silver', 'black'] },
   stubby:   { type: 'cooler', name: 'Stubby Tower', price: 65, level: 4, resist: 0.29, height: 128, noise: 29, shape: 'tower', tones: ['silver', 'black'] },
   frostmax: { type: 'cooler', wide: true, name: 'Frostbite Max', price: 190, level: 10, resist: 0.19, height: 168, noise: 22, shape: 'dual', leds: 10, tones: ['black', 'grey'] },
+  // Made for one line of mini PCs each: see `kit` below.
+  pipfan:   { type: 'cooler', name: 'Pip blower', price: 22, level: 1, resist: 1.05, height: 30, noise: 33, shape: 'mini', only: 'Pip', tones: ['black', 'brown'] },
+  lumpfan:  { type: 'cooler', name: 'Sugarlump blower', price: 18, level: 1, resist: 1.3, height: 30, noise: 30, shape: 'mini', only: 'Sugarlump', tones: ['silver', 'black'] },
+  lumpsink: { type: 'cooler', name: 'Sugarlump sink', price: 24, level: 1, resist: 2.4, still: 2.6, height: 30, noise: 0, shape: 'mini', only: 'Sugarlump Still', tones: ['silver'] },
   tidepool: { type: 'cooler', wide: true, name: 'Tidepool loop kit', price: 750, level: 8, resist: 0.18, height: 40, noise: 22, shape: 'loop', rad: 360, loop: true, leds: 14, tones: ['silver', 'black'] },
 
   // A water loop from separate parts, for full-size cases. A `waterblock` sits on the processor and does nothing by itself. `metal` has to be the same
@@ -237,6 +249,25 @@ export const PARTS = {
   hedgerow: { type: 'case', name: 'Hedgerow', price: 170, level: 7, maxGpu: 360, maxCooler: 170, maxRad: 360, look: 3, air: 0.042, hush: 0, front: 'slats', color: 0x2f5d43, tones: ['green', 'brass'] },
   lagoon:   { type: 'case', name: 'Lagoon', price: 215, level: 8, size: 'ITX', room: [2.45, -1.46, 1.3], small: true, thick: 68, places: ['fan1', 'fan3'], maxGpu: 310, maxCooler: 155, maxRad: 240, look: 3, air: 0.056, hush: 0, front: 'slats', color: 0x1f7f86, tones: ['cyan', 'silver'] },
   moonrise: { type: 'case', name: 'Moonrise', price: 265, level: 9, maxGpu: 370, maxCooler: 172, maxRad: 360, look: 3, air: 0.04, hush: 2, front: 'moon', color: 0xeef0f2, tones: ['white', 'silver'] },
+  // Mini PCs, sold as kits. What is in `kit` comes with the case, and a board or a chip that does stays in it. They have a power brick
+  // on the table, take laptop memory, and have no room for a graphics card. `mini` says which of the two sizes it is.
+  bentoe:   { type: 'case', name: 'Bento E1', price: 135, level: 2, size: 'ITX', mini: 'cube', kit: { psu: 'brick120p', board: 'bentoeb' }, places: [], maxGpu: 0, maxCooler: 47, maxRad: 0, look: 2, air: 0.08, hush: 0, front: 'kit', color: 0x23272b, tones: ['black', 'red'] },
+  bentok:   { type: 'case', name: 'Bento K1', price: 210, level: 5, size: 'ITX', mini: 'cube', kit: { psu: 'brick120p', board: 'bentokb' }, places: [], maxGpu: 0, maxCooler: 47, maxRad: 0, look: 3, air: 0.075, hush: 0, front: 'kit', color: 0xeceae2, tones: ['white', 'wood'] },
+  pip3:     { type: 'case', name: 'Pip 3', price: 195, level: 3, size: 'ITX', mini: 'palm', kit: { psu: 'brick90p', board: 'pipb', cpu: 'pipc3', cooler: 'pipfan' }, places: [], maxGpu: 0, maxCooler: 30, maxRad: 0, look: 2, air: 0.12, hush: 0, front: 'kit', color: 0x3a4249, tones: ['grey', 'black'] },
+  pip5:     { type: 'case', name: 'Pip 5', price: 345, level: 5, size: 'ITX', mini: 'palm', kit: { psu: 'brick90p', board: 'pipb', cpu: 'pipc5', cooler: 'pipfan' }, places: [], maxGpu: 0, maxCooler: 30, maxRad: 0, look: 2, air: 0.12, hush: 0, front: 'kit', color: 0xb9c0c3, tones: ['silver', 'black'] },
+  pip7:     { type: 'case', name: 'Pip 7', price: 640, level: 8, size: 'ITX', mini: 'palm', kit: { psu: 'brick90p', board: 'pipb', cpu: 'pipc7', cooler: 'pipfan' }, places: [], maxGpu: 0, maxCooler: 30, maxRad: 0, look: 3, air: 0.11, hush: 0, front: 'kit', color: 0x2f5d43, tones: ['green', 'brass'] },
+  lump:     { type: 'case', name: 'Sugarlump', price: 165, level: 2, size: 'ITX', mini: 'palm', kit: { psu: 'brick90p', board: 'lumpb', cpu: 'lumpc', cooler: 'lumpfan' }, places: [], maxGpu: 0, maxCooler: 30, maxRad: 0, look: 2, air: 0.12, hush: 0, front: 'kit', color: 0xf4f3ee, tones: ['white'] },
+  lumpstill: { type: 'case', name: 'Sugarlump Still', price: 230, level: 4, size: 'ITX', mini: 'palm', kit: { psu: 'brick90p', board: 'lumpb', cpu: 'lumpcs', cooler: 'lumpsink' }, places: [], maxGpu: 0, maxCooler: 30, maxRad: 0, look: 3, air: 0.1, hush: 2, front: 'kit', color: 0x59636b, tones: ['grey', 'silver'] },
+  // What is inside those. None of it is for sale by itself. `rows` are the sockets on the back: see ports.js.
+  bentoeb:  { type: 'board', name: 'Bento E1 board', price: 0, level: 1, made: true, mini: 'cube', socket: 'E1', ram: 'DDR4 SO-DIMM', size: 'ITX', fans: 0, rgb: 0, argb: 0, rows: ['j', 'vh', 'uu', 'uu', 'lg'], color: 0x1b4a34, tones: ['green'], about: 'mini PC board' },
+  bentokb:  { type: 'board', name: 'Bento K1 board', price: 0, level: 1, made: true, mini: 'cube', socket: 'K1', ram: 'DDR5 SO-DIMM', size: 'ITX', fans: 0, rgb: 0, argb: 0, wifi: 1200, rows: ['j', 'dh', 'uu', 'cu', 'lg'], color: 0x1d2125, tones: ['black'], about: 'mini PC board' },
+  pipb:     { type: 'board', name: 'Pip board', price: 0, level: 1, made: true, mini: 'palm', socket: 'soldered', ram: 'DDR5 SO-DIMM', size: 'ITX', fans: 0, rgb: 0, argb: 0, wifi: 1200, rows: ['j', 'dh', 'uu', 'cl'], color: 0x1f3f6b, tones: ['blue'], about: 'mini PC board' },
+  lumpb:    { type: 'board', name: 'Sugarlump board', price: 0, level: 1, made: true, mini: 'palm', socket: 'soldered', ram: 'DDR4 SO-DIMM', size: 'ITX', fans: 0, rgb: 0, argb: 0, wifi: 600, rows: ['j', 'hh', 'uu', 'lu'], color: 0x1d2125, tones: ['black'], about: 'mini PC board' },
+  pipc3:    { type: 'cpu', name: 'Pip 3 chip', price: 0, level: 1, made: true, socket: 'soldered', cores: 4, speed: 105, watts: 15, graphics: 20, about: 'draws its own picture' },
+  pipc5:    { type: 'cpu', name: 'Pip 5 chip', price: 0, level: 1, made: true, socket: 'soldered', cores: 8, speed: 150, watts: 28, graphics: 33, about: 'draws its own picture' },
+  pipc7:    { type: 'cpu', name: 'Pip 7 chip', price: 0, level: 1, made: true, socket: 'soldered', cores: 12, speed: 190, watts: 45, graphics: 48, about: 'draws its own picture, and well' },
+  lumpc:    { type: 'cpu', name: 'Sugarlump chip', price: 0, level: 1, made: true, socket: 'soldered', cores: 4, speed: 95, watts: 15, graphics: 15, about: 'draws a plain picture' },
+  lumpcs:   { type: 'cpu', name: 'Sugarlump Still chip', price: 0, level: 1, made: true, socket: 'soldered', cores: 4, speed: 80, watts: 10, graphics: 12, about: 'draws a plain picture' },
   midnightoil: { type: 'case', name: 'Midnight Oil', price: 340, level: 10, maxGpu: 375, maxCooler: 175, maxRad: 360, look: 3, air: 0.038, hush: 4, front: 'moon', color: 0x1a1c22, tones: ['black', 'brass'] },
 
   whiff:    { type: 'fan', name: 'Whiff fan', price: 10, level: 1, air: 1, noise: 27, blades: 7, color: 0x3a4249, tones: ['black'] },
@@ -299,7 +330,7 @@ export const PARTS = {
   cathedral: { type: 'headset', name: 'Cathedral', price: 390, level: 8, grams: 370, open: true, color: 0xb9c0c3, tones: ['silver', 'black'] },
 };
 
-// The shapes of the mice are in mice.js.
+// The shapes of the mice are in models/parts.blend.
 export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', rad: 'Radiators', pump: 'Water pumps', tank: 'Water tanks', fits: 'Tube fittings', tube: 'Water tube', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', hdd: 'Big drives', gpu: 'Graphics cards', card: 'Expansion cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', screen: 'Small screens', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones' };
 
 const tb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
@@ -308,15 +339,18 @@ const lights = (p) => (p.leds ? ', lit' : '');
 export function specs(p) {
   switch (p.type) {
     case 'cpu': return `Socket ${p.socket}, speed ${p.speed}, ${p.cores} cores, ${p.watts} W${p.about ? `, ${p.about}` : ''}`;
-    case 'board': return `${sizeOf(p)}, socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, ${['no spare card slot', 'one spare card slot', 'two spare card slots'][spareSlots(p).length]}${p.wifi ? ', wireless built in' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
+    case 'board': if (p.mini) return `Part of a kit, socket ${p.socket}, ${p.ram}${p.wifi ? ', wireless built in' : ''}`;
+      return `${sizeOf(p)}, socket ${p.socket}, ${p.ram}, ${p.fans} fan plug${p.fans > 1 ? 's' : ''}, ${['no spare card slot', 'one spare card slot', 'two spare card slots'][spareSlots(p).length]}${p.wifi ? ', wireless built in' : ''}, light plugs: ${[p.rgb && `${p.rgb} × 12 V`, p.argb && `${p.argb} × 5 V`].filter(Boolean).join(', ') || 'none'}. ${p.about[0].toUpperCase()}${p.about.slice(1)}${colours(p)}${lights(p)}`;
     case 'ram': return `${p.ram}, one stick, ${p.tall} mm tall${colours(p)}${lights(p)}`;
     case 'gpu': return `${p.vram ? `For workstations, ${p.vram} GB of memory, speed` : 'Speed'} ${p.speed}, ${p.watts} W, ${p.length} mm long, ${p.thick} mm thick, ${p.noise} dB${colours(p)}${lights(p)}${p.water ? '. Needs a water loop' : p.rad ? `. Brings its own ${p.rad} mm radiator` : ''}`;
     case 'card': return `${GIVES[p.gives].name}, ${GIVES[p.gives].say(p.rate)}${{ wifi: ', with an antenna', sound: ', takes over the speakers', capture: ', records what is on the screen' }[p.gives]}${colours(p)}`;
-    case 'psu': return `${p.small ? 'Small, ' : ''}${p.watts} W, ${p.noise} dB, ${{ bare: 'loose coloured wires', black: 'black cables', white: 'white', best: 'socket panel', copper: 'copper', pink: 'pink' }[p.grade]}`;
+    case 'psu': if (p.brick) return `${p.watts} W, lies next to a mini PC, silent`;
+      return `${p.small ? 'Small, ' : ''}${p.watts} W, ${p.noise} dB, ${{ bare: 'loose coloured wires', black: 'black cables', white: 'white', best: 'socket panel', copper: 'copper', pink: 'pink' }[p.grade]}`;
     case 'cooler': if (p.waterblock) return `${p.metal[0].toUpperCase()}${p.metal.slice(1)} water block, ${p.resist < 0.1 ? 'best' : 'strong'} cooling${p.wide ? ', covers the largest chips' : ''}. Needs a pump, a tank, a radiator, fittings and tube${colours(p)}${lights(p)}`;
-      return `${p.rad ? `${p.rad} mm radiator` : `${p.height} mm tall`}, ${p.resist < 0.24 ? 'best' : p.resist < 0.32 ? 'strong' : 'basic'} cooling, ${p.noise ? `${p.noise} dB` : 'no fan of its own, so it lives on a breeze through the case'}${p.wide ? ', covers the largest chips' : ''}${colours(p)}${lights(p)}`;
+      return `${p.rad ? `${p.rad} mm radiator` : `${p.height} mm tall`}, ${p.resist < 0.24 ? 'best' : p.resist < 0.32 ? 'strong' : 'basic'} cooling, ${p.noise ? `${p.noise} dB` : p.only ? 'no fan' : 'no fan of its own, so it lives on a breeze through the case'}${p.only ? `, only for the ${p.only}` : ''}${p.wide ? ', covers the largest chips' : ''}${colours(p)}${lights(p)}`;
     case 'ssd': return `${tb(p.gb)}, reads ${p.mbs.toLocaleString('en-US')} MB/s${p.sink ? ', with heatsink' : ''}`;
-    case 'case': return `${sizeOf(p)}${p.shape === 'sandwich' ? ', the card sits behind the board' : p.shape ? ', slim as a console' : ''}, looks ${'★'.repeat(p.look)}, ${p.small ? 'small power supplies only, ' : ''}cards to ${p.maxGpu} mm${p.thick ? ` long and ${p.thick} mm thick${p.thickBig ? ` (${p.thickBig} with a standard power supply)` : ''}` : ''}, coolers to ${p.maxCooler} mm${p.wall ? ', less beside a thick card' : ''}, ${p.maxRad ? `radiators to ${p.maxRad} mm` : 'no radiators'}${colours(p)}${p.air < 0.05 ? ', airy' : ''}${p.hush ? ', padded walls' : ''}`;
+    case 'case': if (p.kit) return `Mini PC kit, ${p.mini === 'cube' ? '155 by 155 by 80' : '117 by 117 by 54'} mm, looks ${'★'.repeat(p.look)}. Comes with a board, ${p.kit.cpu ? `a chip (speed ${PARTS[p.kit.cpu].speed}, ${PARTS[p.kit.cpu].cores} cores), a cooler` : `socket ${PARTS[p.kit.board].socket}`} and a power brick. Add ${p.kit.cpu ? '' : `a processor that draws its own picture, a cooler to ${p.maxCooler} mm, `}${PARTS[p.kit.board].ram} memory and storage. No room for a graphics card${colours(p)}`;
+      return `${sizeOf(p)}${p.shape === 'sandwich' ? ', the card sits behind the board' : p.shape ? ', slim as a console' : ''}, looks ${'★'.repeat(p.look)}, ${p.small ? 'small power supplies only, ' : ''}cards to ${p.maxGpu} mm${p.thick ? ` long and ${p.thick} mm thick${p.thickBig ? ` (${p.thickBig} with a standard power supply)` : ''}` : ''}, coolers to ${p.maxCooler} mm${p.wall ? ', less beside a thick card' : ''}, ${p.maxRad ? `radiators to ${p.maxRad} mm` : 'no radiators'}${colours(p)}${p.air < 0.05 ? ', airy' : ''}${p.hush ? ', padded walls' : ''}`;
     case 'rad': return `${p.rad} mm, ${p.metal}, carries off ${Math.round((p.rad / 120) * p.pull)} W for every degree, ${p.noise} dB${colours(p)}`;
     case 'pump': return `Moves the water, ${p.head > 40 ? 'pushes hard' : 'smooth and steady'}, ${p.noise} dB${colours(p)}`;
     case 'tank': return `Feeds the pump, and shows the coolant${colours(p)}${lights(p)}`;

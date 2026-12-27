@@ -84,6 +84,31 @@ function reachable(t) {
   for (const name of names) { const g = crafted(name); const b = new THREE.Box3().setFromObject(g); const s = b.getSize(new THREE.Vector3()); assert(Math.abs(b.min.y) < 0.12, `${name} stands at ${b.min.y}`); assert(Math.max(...s.toArray()) < 11 && Math.min(...s.toArray()) > 0.2, `${name} is ${s.toArray()}`); assert(g.children.length <= 6);
     for (const { geometry: { attributes: { position, normal, color }, index } } of g.children) { assert(Math.max(...index.array) < position.count && index.count % 3 === 0); assert(position.count === normal.count && color.array.every((c) => c >= 0 && c <= 1)); for (let i = 0; i < normal.count; i += 7) assert(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 0.03, `${name} has a corner that faces nowhere`); } }
 }
+{ // Every case has its own front, which stays outside, where the fans are not, and clear of the glass. A closed one is shut.
+  const { isCrafted, pieces } = await import('./src/crafted.js'); const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js');
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) {
+    const { top, bottom, front, depth, back = 0, midX, midY } = layout(PARTS[id]); if (PARTS[id].kit) assert(isCrafted(`kit ${id}`) && isCrafted(`lid ${id}`), `${id} has no case`); else { assert(isCrafted(`front ${id}`), `${id} has no front`); const g = new THREE.Group(); pieces(g, `front ${id}`, 0xffffff); const b = new THREE.Box3().setFromObject(id === 'satchel' ? g.children.reduce((all, m) => { const s = new THREE.Box3().setFromObject(m); if (s.min.x > front - 0.1) all.add(m.clone()); return all; }, new THREE.Group()) : g);
+    assert(b.min.x > front - 0.02 && b.max.x < front + 0.3, `the front of ${id} goes from ${b.min.x} to ${b.max.x}`); assert(b.min.z > -1.25 - back && b.max.z < depth + 0.06, `the front of ${id} is too wide`); assert(b.max.y < top + 0.12 && b.min.y > bottom - 0.12, `the front of ${id} is too high`); }
+    const hit = (slot) => { const m = model(slot, id); m.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(m); const at = slot === 'shelf' ? [0, box.getCenter(new THREE.Vector3()).y, 5] : [midX, midY, 5]; return new THREE.Raycaster(new THREE.Vector3(...at), new THREE.Vector3(0, 0, -1)).intersectObject(m, true)[0].point.z - (slot === 'shelf' ? box.max.z : depth); };
+    assert(hit('shelf') > -0.1, `${id} is open on the shelf`); assert(hit('case') < (PARTS[id].kit ? -0.5 : -1), `${id} is shut on the bench`);
+  }
+}
+{ // Every shape of a PC part comes out of its packing whole, also the pieces that are repeated or turned round.
+  const { shapes } = await import('./src/crafted.js'); const { THINGS } = await import('./src/components.js'); const { model } = await import('./src/models.js'); const names = Object.keys(THINGS); assert(names.length > 150); const [a, b, c, n] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  for (const name of names) for (const mirror of [false, true]) { let all = 0; let wrong = 0; for (const [{ attributes: { position, normal, color }, index }] of shapes(name, 0xffffff, { mirror })) {
+    assert(position.count === normal.count && index.count % 3 === 0 && position.array.every(Number.isFinite) && color.array.every((v) => v >= 0 && v <= 1), `${name} is broken`);
+    for (let i = 0; i < index.count; i += 3) { [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(i + k))); b.sub(a); c.sub(a); b.cross(c); if (b.length() < 1e-6) continue; all++; n.set(0, 0, 0); for (let k = 0; k < 3; k++) n.add(a.fromBufferAttribute(normal, index.getX(i + k))); if (b.dot(n) < 0) wrong++; } }
+    assert(all && wrong / all < 0.04, `the light falls wrong on ${wrong} of ${all} faces of ${name}`); }
+  // Seen from outside, what you meet first looks at you. When a skin is inside out, you look straight through it at the far side.
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type !== 'case')) {
+    const g = model(null, id, PARTS[id].rad ? 'top' : undefined); g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g); const s = box.getSize(new THREE.Vector3()); let met = 0; let through = 0; const side = (k) => g.traverse((o) => { if (o.isMesh) o.material.side = k; });
+    side(THREE.DoubleSide); for (const [k, axis] of ['x', 'y', 'z'].entries()) for (const way of [-1, 1]) for (let i = 0; i < 9; i++) {
+      const at = [0, 0, 0].map((_, m) => box.min.getComponent(m) + s.getComponent(m) * (((m === (k + 1) % 3 ? i % 3 : Math.floor(i / 3)) + 0.47) / 3)); at[k] = way < 0 ? box.max[axis] + 1 : box.min[axis] - 1; const to = new THREE.Vector3().setComponent(k, way);
+      const hit = new THREE.Raycaster(new THREE.Vector3(...at), to).intersectObject(g, true)[0]; if (!hit) continue; met++; if (hit.face.normal.clone().transformDirection(hit.object.matrixWorld).dot(to) > 0.001) through++;
+    } side(THREE.FrontSide);
+    assert(met && through / met < 0.1, `you look through ${through} of ${met} spots of ${id}`);
+  }
+}
 { // Everybody has a whole body: no colour is missing, both hands go where they are told, the feet stay on the floor, and the mouse can find them.
   const { createPerson } = await import('./src/person.js'); const { NAMES, REGULARS } = await import('./src/people.js'); const at = new THREE.Vector3();
   const worn = new Set(); const { PLAN } = await import('./src/bodies.js');
@@ -134,9 +159,9 @@ function reachable(t) {
   const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js'); const shoot = (g, from, way) => new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...way)).intersectObject(g, true)[0];
   const seen = (g, from, way) => { const list = []; g.traverse((o) => { if (o.name === 'rotor') list.push(o); }); assert.equal(list.length, 1); const box = new THREE.Box3().setFromObject(list[0]); return shoot(g, from, way).distance < 2 - 0.2 && box.containsPoint(shoot(g, from, way).point.addScaledVector(new THREE.Vector3(...way), 0.001)); };
   const wall = PARTS.paperback;
-  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'psu')) { const up = model('psu', id); up.updateMatrixWorld(true); assert(seen(up, [0.27, 2, 0], [0, -1, 0]), `the fan of ${id} is hidden`); if (!PARTS[id].small) continue; const low = model('psu', id, undefined, layout(wall)); low.updateMatrixWorld(true); assert(seen(low, [0.27, -2, 0], [0, 1, 0]), `the fan of ${id} faces the wall of a slim case`); }
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'psu' && !PARTS[x].brick)) { const up = model('psu', id); up.updateMatrixWorld(true); assert(seen(up, [0.27, 2, 0], [0, -1, 0]), `the fan of ${id} is hidden`); if (!PARTS[id].small) continue; const low = model('psu', id, undefined, layout(wall)); low.updateMatrixWorld(true); assert(seen(low, [0.27, -2, 0], [0, 1, 0]), `the fan of ${id} faces the wall of a slim case`); }
   for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) { const g = model('case', id); g.updateMatrixWorld(true); const L = layout(PARTS[id]); const kinds = new Set();
-    for (let y = L.bottom + 0.1; y < L.top - 0.1; y += 0.07) for (let z = -1 - L.back; z < L.depth - 0.1; z += 0.07) { const over = y - L.slots.psu.at[1] - L.slots.psu.size[1] / 2; if (!L.slim && over > -0.01 && over < 0.07) continue; /* the sheet over the power supply */ const { point } = shoot(g, [-2.2, y, z], [-1, 0, 0]); assert(point.x < -2.48, `something sticks out of the back wall of ${id}`); kinds.add(shoot(g, [-4, y, z], [1, 0, 0]).point.x.toFixed(3)); } assert(kinds.size > 3, `the back of ${id} is a blank sheet`); }
+    for (let y = L.bottom + 0.1; y < L.top - 0.1; y += 0.07) for (let z = -1 - L.back; z < L.depth - 0.1; z += 0.07) { const over = y - L.slots.psu.at[1] - L.slots.psu.size[1] / 2; if (!L.slim && over > -0.01 && over < 0.07) continue; /* the sheet over the power supply */ const { point } = shoot(g, [-2.2, y, z], [-1, 0, 0]); assert(point.x < -2.48, `something sticks out of the back wall of ${id}`); kinds.add(shoot(g, [-4, y, z], [1, 0, 0]).point.x.toFixed(3)); } assert(kinds.size > (PARTS[id].kit ? 1 : 3), `the back of ${id} is a blank sheet`); }
 }
 { // The vents stand proud of the lid. At the same height the two flicker through each other.
   for (const id of Object.keys(PARTS).filter((x) => PARTS[x].type === 'case')) { const { model } = await import('./src/models.js'); const { layout } = await import('./src/layout.js'); const g = model('case', id); g.updateMatrixWorld(true); const { top, midX, midZ } = layout(PARTS[id]);
@@ -176,6 +201,7 @@ function strip(pc, about) {
   return out;
 }
 function rebuild(pc, items, about) {
+  items.sort((a, b) => (PARTS[a.id].type === 'card') - (PARTS[b.id].type === 'card')); // a small card takes any slot, and a thick graphics card may need that one
   const later = [];
   for (const item of items) {
     const { type } = PARTS[item.id];
@@ -215,7 +241,8 @@ const PLUMBING = { cooler: 'limpet', rad1: 'weir240', rad2: 'weir360', pump: 'ot
 const SLOT_OF = { rad: 'rad1', card: 'card1', ram: 'ram1', fan: 'fan1', sleeve: 'sleeves', strip: 'strip1' };
 for (const [id, p] of Object.entries(PARTS)) {
   if (fitted.has(id)) continue;
-  let pc = null;
+  let pc = null; const mini = p.kit || p.brick || p.only || p.short; if (p.made && p.type !== 'keyboard') continue; // what never leaves its kit
+  for (let i = 0; mini && !pc; i++) { assert(i < 60000, `nobody has ${id}`); const x = R.randomPc(10, rng); if (Object.values(x.parts).some((y) => y.id === id)) pc = x; }
   for (let i = 0; i < 400 && !pc; i++) pc = R.withParts(i ? R.randomPc(1 + (i % 10), rng) : R.randomPc(9, rng), { ...(i % 2 ? {} : base), ...(p.water ? { cooler: 'tidepool' } : {}), ...(isLoop(p) ? { ...base, ...PLUMBING, ...(p.metal === 'aluminium' ? { cooler: 'barnacle', rad1: 'weir240a', rad2: null } : {}), ...(p.bore ? { fits: Object.keys(PARTS).find((x) => PARTS[x].type === 'fits' && PARTS[x].bore === p.bore), tube: Object.keys(PARTS).find((x) => PARTS[x].type === 'tube' && PARTS[x].bore === p.bore) } : {}) } : {}), ...(p.type === 'cpu' ? { board: { E1: 'slatepro', V2: 'basalt', K1: 'perch', F3: 'bastion' }[p.socket], ram1: p.socket === 'E1' ? 'swift16' : 'flux16', ram2: null } : {}), ...(p.socket === 'F3' ? { cpu: 'forge16', cooler: 'frostmax', psu: 'brick1000', fan1: 'gale', fan2: 'gale' } : {}), ...(p.type === 'board' && p.socket === 'K1' ? { cpu: 'kestrel5' } : {}), [SLOT_OF[p.type] || p.type]: id });
   assert(pc, `no PC can hold ${id}`);
   round(pc, id);
@@ -247,7 +274,7 @@ if (only !== 'parts') {
     for (const c of ROUTED) if (next.cables[c]) for (const r of ['loose', ...holesOf(next)]) { wires++; const path = new THREE.CatmullRomCurve3(cablePath({ ...next, routes: { [c]: r } }, c)); const long = path.getLength(); const at = path.getSpacedPoints(60).map((v) => v.clone().add(lift));
       if (at.some((v, k) => { if (!k) return false; const way = v.clone().sub(at[k - 1]); const far = way.length(); ray.set(at[k - 1], way.normalize()); ray.far = far; const [first, last] = [(k * long) / 60 < 0.25, long - (k * long) / 60 < 0.35]; return ray.intersectObjects(solid, false).some(({ object: { userData: { of } } }) => !(first && of === 'psu') && !(last && of === c)); })) crossed++; }
     ray.far = Infinity;
-    for (const slot of R.SLOT_IDS) { const g = view.part(slot); if (!g || slot === 'case' || R.DESK_SLOTS.includes(slot)) continue; looked++; const b = new THREE.Box3().setFromObject(g).translate(lift.clone().negate()); const p = PARTS[next.parts[slot].id];
+    for (const slot of R.SLOT_IDS) { const g = view.part(slot); if (!g || slot === 'case' || R.DESK_SLOTS.includes(slot) || PARTS[next.parts[slot].id].brick) continue; looked++; const b = new THREE.Box3().setFromObject(g).translate(lift.clone().negate()); const p = PARTS[next.parts[slot].id];
       const out = Math.max(-2.62 - b.min.x, b.max.x - L.front - 0.02, L.bottom - 0.02 - b.min.y, b.max.y - L.top - 0.02, b.max.z - L.depth - 0.02); if (out > 0) sticks[`${p.name} out of ${PARTS[box].name}`] = out.toFixed(2);
       if (L.slim) { for (const s of ['gpu', 'cooler', 'ram1', 'hub']) { const o = s !== slot && view.part(s); if (!o || ['strip1', 'strip2', 'strip3', 'cooler', 'cpu', 'board', 'ssd', 'panel'].includes(slot) || (s === 'cooler' && slot.startsWith('ram'))) continue; const c = new THREE.Box3().setFromObject(o).translate(lift.clone().negate()).expandByScalar(-0.03); if (c.intersectsBox(b)) sticks[`${p.name} in the ${PARTS[next.parts[s].id].name}, ${PARTS[box].name}`] = 'meets'; } const behind = -1.12 - L.back - b.min.z; if (behind > 0.02) sticks[`${p.name} out of the back of ${PARTS[box].name}`] = behind.toFixed(2); }
       else if (slot === 'gpu' && !p.shape.startsWith('flag')) { const meet = psu.max.y - (p.rad ? L.slots.gpu.at[1] - p.thick / 90 : b.min.y); /* a radiator of its own hangs far in front of the supply */ if (meet > 0.02 && b.min.x < psu.max.x) sticks[`${p.name} in the ${PARTS[next.parts.psu.id].name}, ${PARTS[box].name}`] = meet.toFixed(2); } }
@@ -261,7 +288,7 @@ if (only !== 'sizes') for (const pc of [R.emptyPc(), R.withParts(R.randomPc(1, r
   for (const id of Object.keys(PARTS).filter((x) => R.DESK_SLOTS.includes(PARTS[x].type))) { const item = { id, broken: false, used: false, ...(PARTS[id].made ? { kb: { ...PARTS[id].kb, size: 'split' } } : {}) }; state.items.push(item); const t = check(pc, 'install', item, id).find((x) => x.slot === PARTS[id].type); assert(t, id); R.act(state, pc, t, item); fitted.add(id); const out = R.act(state, pc, check(pc, 'remove', null, id).find((x) => x.slot === PARTS[id].type)); assert.deepEqual(out, item, 'something was lost on the way'); }
 }
 if (only !== 'sizes') {
-const missed = Object.keys(PARTS).filter((id) => !fitted.has(id));
+const missed = Object.keys(PARTS).filter((id) => !fitted.has(id) && !(PARTS[id].made && PARTS[id].type !== 'keyboard'));
 assert.deepEqual(missed, [], 'parts never fitted in the 3D view');
 assert.deepEqual([...kinds].sort(), ['cable', 'dust', 'drain', 'end', 'fill', 'join', 'part', 'paste', 'pick', 'plug', 'pull', 'route', 'screw', 'slot', 'tie', 'untie', 'wire'].sort());
 }

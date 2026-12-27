@@ -258,7 +258,7 @@ function draw() {
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
   const back = ui.view === 'bench' && ui.mode === 'back'; const mat = !!(j?.goals.desk || j?.goals.keys); const { pc } = j || {};
   scene.setPc(pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus, back);
-  scene.stand(mat ? 'mat' : back ? 'back' : pc && (pc.on || ui.busy) ? 'screen' : 'bench');
+  const mini = PARTS[pc?.parts.case?.id]?.mini; scene.stand(mat ? 'mat' : back ? (mini ? 'smallback' : 'back') : pc && (pc.on || ui.busy) ? 'screen' : mini ? 'small' : 'bench');
   const { wall } = pc ? deskOf(j) : {}; const { shows } = ui.cl;
   scene.setBenchtop({ shows: shows === 'desk' ? `desk|${wall.join('|')}|${ui.cl.app}` : shows, tray: pc ? R.inTray(pc) : 0, back, keys: !mat && !(pc && !back && R.DESK_SLOTS.some((s) => s !== 'headset' && pc.parts[s])), docked: docked() && R.hasFitting(state, 'dock'), lit: !!prefs.lamp && !R.powerOut(state), music: prefs.music && prefs.sound });
   applyHands(); scene.setDeskKeys(state.desk || KB.OFFICE);
@@ -272,7 +272,7 @@ function draw() {
   else if (held === 'paste') scene.setTool('paste');
   else if (held?.coolant) scene.setTool('bottle');
   else if (held?.cable || held?.tube || held?.wire) scene.setTool('plug');
-  else if (held) scene.setTool('item', held.id || 'panel');
+  else if (held) scene.setTool('item', held.id || `panel ${job().pc.parts.case?.id || 'crate'}`);
   else scene.setTool({ cable: 'plug', back: 'none', clean: 'can' }[ui.mode] || 'driver');
 }
 

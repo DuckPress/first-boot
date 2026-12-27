@@ -21,6 +21,7 @@ export function layoutOf(pc) {
   return layout(box, board ? sizeOf(board) : box ? sizeOf(box) : 'ATX', !!(psu ? psu.small : box?.small));
 }
 export function layout(box, board = 'ATX', small = false) {
+  if (box?.mini) { if (!cache.has(box.mini)) cache.set(box.mini, { key: box.mini, ...mini(box.mini === 'cube') }); return cache.get(box.mini); }
   if (box?.shape) { if (!cache.has(box.shape)) cache.set(box.shape, { key: box.shape, ...slim(box.shape === 'sandwich') }); return cache.get(box.shape); }
   const [top, bottom, front] = box?.room || BIG; const depth = box?.depth || 1.16; const key = [top, bottom, front, depth, board, small, !box].join();
   if (!cache.has(key)) cache.set(key, { key, ...work(top, bottom, front, depth, board === 'ITX', board === 'mATX', small, (box ? sizeOf(box) : 'ATX') === 'ITX', !box) });
@@ -68,6 +69,28 @@ function work(top, bottom, front, depth, itx, matx, small, tiny, bare) {
     holes: { corner: [-1.75, 2.26], upper: [ports, 1.2], lower: [ports, tiny ? -0.72 : -0.9] },
     plugs: { main: [itx ? -0.63 : 0.2, 1.18], lights: itx ? [-0.62, 0.5] : [0.19, 0.42] }, // the main power plug, and the four start-up lights
     dust: [[-1.0, 1.9, 0.35], [0.95, -0.75, -0.75], [-1.6, -1.5, 0.55], [1.2, 1.4, -0.85], [-0.5, 0.12, 0.35], [1.5, -2.45, 0.35]].map((d) => (front === 2.55 && bottom === -2.65 ? d : spread(d))),
+  };
+}
+// The two sizes of mini PC, 155 and 117 mm square. They stand on edge to be worked on. The brick lies on the table to the left of them.
+function mini(cube) {
+  const top = 2.35; const side = cube ? 1.72 : 1.3; const bottom = top - side; const front = BACK + side; const depth = cube ? -0.24 : -0.53; const midZ = (depth - 1.12) / 2;
+  const base = work(top, bottom, front, depth, true, false, true, true, false); const { midX, midY } = base; const [w, h] = cube ? [140, 147] : [105, 105]; const [left, high] = cube ? [-2.51, 2.31] : [-2.5, 2.285];
+  const on = (x, y, z) => [left + x / 90, high - y / 90, BOARD_Z + z]; const [bw, bh] = [w / 180 - 0.07, h / 180 - 0.07]; // from the corner of the board, in millimetres
+  const desk = Object.fromEntries(['keyboard', 'mouse', 'headset'].map((s) => [s, { ...base.slots[s], at: base.slots[s].at.map((v, i) => (i === 2 ? v + midZ : v)) }]));
+  const stick = (x, y) => ({ at: on(x, y, 0.04), size: cube ? [0.1, 0.78, 0.34] : [0.78, 0.1, 0.34], mid: [0, 0, 0.17], ...(cube ? {} : { rot: [0, 0, Math.PI / 2] }), screws: [] });
+  return {
+    ...base, mini: true, midZ,
+    slots: {
+      ...base.slots, ...desk, psu: { at: [midX - 1.95, bottom - 0.04, midZ + 0.95], size: [1.4, 0.36, 0.56], screws: [] },
+      board: { at: [left + w / 180, high - h / 180, BOARD_Z], size: [w / 90, h / 90, 0.06], screws: [[-bw, bh, 0.07], [bw, bh, 0.07], [-bw, -bh, 0.07], [bw, -bh, 0.07]] },
+      cpu: { ...base.slots.cpu, at: on(...(cube ? [64, 54] : [60, 30]), 0.09) },
+      cooler: { ...base.slots.cooler, at: on(...(cube ? [64, 54] : [60, 30]), 0.15), ...(cube ? { size: [1.1, 1.1, 0.5], mid: [0, 0, 0.25] } : { size: [0.96, 0.58, 0.28], mid: [0, 0, 0.14], screws: [[-0.42, -0.23, 0.06], [0.42, 0.23, 0.06]] }) },
+      ram1: cube ? stick(120, 54) : stick(58, 66), ram2: cube ? stick(131, 54) : stick(58, 76), ssd: { ...base.slots.ssd, at: on(...(cube ? [62, 128] : [60, 92]), 0.08) },
+      panel: { ...base.slots.panel, at: [midX, midY, depth] },
+    },
+    plugs: { main: [0, 0], lights: on(...(cube ? [118, 106] : [101, 56]), 0).slice(0, 2), step: 0.1 },
+    header: on(...(cube ? [104, 116] : [20, 62]), 0.12), // where the cooler is plugged in
+    dust: [-0.27, 0.27].flatMap((x) => [0.31, 0, -0.31].map((y) => [midX + x * side, midY + y * side, depth - 0.16])),
   };
 }
 // The two slim cases share their upper half: a small board, and a small power supply next to it, turned on its side.

@@ -434,7 +434,7 @@ for (const late of [false, true]) {
 // Sockets and kinds of processor: chips only go where they belong, the largest need a cooler that covers them, and some need no graphics card.
 {
   const make = (plan) => { for (let i = 0; i < 60; i++) { const pc = R.withParts(R.randomPc(1, rng), { case: 'gust', psu: 'brick1200', ram1: 'flux16', ram2: null, gpu: 'lynx70', fan1: 'gale', fan2: 'gale', fan3: null, strip1: null, ...plan }); if (pc) return pc; } return null; };
-  const sockets = [...new Set(Object.values(PARTS).filter((p) => p.type === 'cpu').map((p) => p.socket))]; assert.deepEqual(sockets.sort(), ['E1', 'F3', 'K1', 'V2']); for (const s of sockets) assert(Object.values(PARTS).some((p) => p.type === 'board' && p.socket === s), `no board for ${s}`);
+  const sockets = [...new Set(Object.values(PARTS).filter((p) => p.type === 'cpu' && !p.made).map((p) => p.socket))]; assert.deepEqual(sockets.sort(), ['E1', 'F3', 'K1', 'V2']); for (const s of sockets) assert(Object.values(PARTS).some((p) => p.type === 'board' && p.socket === s), `no board for ${s}`);
   assert(Object.values(PARTS).every((p) => p.type !== 'cpu' || p.cores > 0));
   assert(make({ board: 'perch', cpu: 'kestrel7c', cooler: 'tower' })); assert.equal(make({ board: 'perch', cpu: 'volt5', cooler: 'tower' }), null, 'a chip in the wrong socket');
   assert(make({ board: 'bastion', cpu: 'forge16', cooler: 'glacier' })); assert.equal(make({ board: 'bastion', cpu: 'forge16', cooler: 'tower' }), null, 'a small cooler on a huge chip');
@@ -748,6 +748,26 @@ for (const theme of Object.keys(THEMES)) {
     const { psu } = pc.parts; const why = () => all.map((id) => { R.suits(pc, id); return R.whyNowhere(pc, id); }); why(); delete pc.parts.psu; assert(why().some((w) => /mm too thick for/.test(w) && !/power supply/.test(w)), 'no card is too thick'); pc.parts.psu = psu;
     for (let t; (t = R.targets(pc, 'remove').filter((x) => x.slot !== 'case')).length;) { R.act({ tools: ['auto'], items: [] }, pc, t[Math.floor(rng() * t.length)]); why(); }
   }
+}
+
+// A mini PC comes as a kit. Its board stays in it, its brick lies on the table, and taking it apart never makes a new brick.
+{
+  const s = stateAt(TOP); s.tools = ['auto']; const rng = seeded(47);
+  for (const box of Object.keys(PARTS).filter((id) => PARTS[id].kit)) {
+    const { kit } = PARTS[box]; const pc = R.emptyPc(); const put = (id, slot) => { const item = { id, broken: false, used: false }; s.items.push(item); assert.equal(R.whyNotFit(pc, id, slot), '', `${id} in ${box}`); R.act(s, pc, R.targets(pc, 'install', item).find((t) => t.kind === 'slot' && t.slot === slot), item); for (let t; (t = R.targets(pc, 'install').find((x) => x.kind === 'screw'));) R.act(s, pc, t); };
+    const out = (slot) => { for (let t; (t = R.targets(pc, 'remove').find((x) => x.slot === slot));) { const item = R.act(s, pc, t); if (item) return item; } assert.fail(`${slot} of ${box} is stuck`); };
+    put(box, 'case'); assert.deepEqual(R.partIds(pc), { case: box, ...kit }); const { socket, ram } = PARTS[kit.board];
+    if (!kit.cpu) { put({ E1: 'ember5g', K1: 'kestrel5g' }[socket], 'cpu'); R.act(s, pc, R.targets(pc, 'install', 'paste')[0], 'paste'); put('puck', 'cooler'); }
+    put(ram.startsWith('DDR4') ? 'swift16s' : 'flux16s', 'ram1'); put('dash500', 'ssd'); for (let t; (t = R.targets(pc, 'cable')[0]);) R.act(s, pc, t);
+    assert(R.boot(pc).ok, `${box} does not start: ${R.boot(pc).text}`); assert.equal(R.neatness(pc), 1); R.plugAll(pc); assert(R.pressPower(pc).ok && R.usable(pc), `${box} cannot be used`);
+    for (const id of ['pika40', 'whiff', 'glowline', 'hub', 'sleeveb', 'slatei', 'brick450s', 'swift16', 'tower']) assert(R.whyNowhere(pc, id) && !R.suits(pc, id), `${id} goes in ${box}`);
+    assert(R.whyNotTouch({ ...pc, panel: { on: false } }, 'remove', 'board').includes('kit')); assert(!R.targets(pc, 'remove').some((t) => ['case', 'board'].includes(t.slot)));
+    out('ram1'); out('ssd'); if (!kit.cpu) { out('cooler'); out('cpu'); } const brick = out('psu'); assert.equal(brick.id, kit.psu); const empty = out('case'); assert.deepEqual(R.partIds(pc), {}); assert.deepEqual(pc.cables, {});
+    R.act(s, pc, R.targets(pc, 'install', empty).find((t) => t.slot === 'case'), empty); assert(!pc.parts.psu && pc.parts.board && !pc.parts.case.holds, `${box} grew a new brick`); assert.equal(R.whyNotFit(pc, brick.id, 'psu'), '');
+    const file = R.fromFile(R.toFile(s), rng); assert(file && file.items.length === s.items.length);
+  }
+  for (const id of ['brick90p', 'pipfan', 'swift8s', 'bentoeb', 'pipc5']) { let pc; do pc = R.randomPc(10, rng); while (PARTS[pc.parts.case.id].kit); const { type } = PARTS[id]; const slot = type === 'ram' ? 'ram1' : type; delete pc.parts[slot]; assert(R.whyNotFit(pc, id, slot), `${id} goes in a tower`); }
+  const j = R.makeJob(s, 'lounge', rng); assert(j); let kits = 0; for (let i = 0; i < 60; i++) { const x = R.makeJob(s, 'lounge', rng); if (!PARTS[x.plan.case].kit) continue; kits++; s.jobs.push(Object.assign(x, { due: s.day })); s.cash = 9e4; robot(s, x); s.jobs.pop(); } assert(kits > 2, 'no kit ever fits the job');
 }
 
 // A customer's part goes back to that customer only, and its mark does not outlive the job.

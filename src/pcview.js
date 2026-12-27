@@ -149,7 +149,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       }
     };
     for (const slot of ['case', ...Object.keys(places)]) {
-      if ((!desk || back) && ['keyboard', 'mouse', 'headset'].includes(slot)) continue;
+      if ((!desk || back) && ['keyboard', 'mouse', 'headset'].includes(slot)) continue; if (!desk && slot === 'psu' && L.mini) continue; // its brick lies on the table too
       const part = pc.parts[slot]; const p = PARTS[part?.id];
       const place = places[slot] || { at: [L.midX, L.midY, 0], size: [L.wide, L.high, 2.26] };
       const { at, size, mid = [0, 0, 0] } = place;
@@ -162,7 +162,8 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         if (t) {
           glowAll(g, t);
           // A liquid cooler sprawls over the whole case, so it is picked up by its pump.
-          if (p?.rad && p.type === 'cooler') addHit(t, at[0], at[1], at[2] + 0.35, 1, 1, 0.8);
+          if (p?.brick) addHit(t, ...at, ...size);
+          else if (p?.rad && p.type === 'cooler') addHit(t, at[0], at[1], at[2] + 0.35, 1, 1, 0.8);
           else if (p?.rad && p.type === 'gpu') addHit(t, at[0] + p.length / 180, at[1] - p.thick / 180, at[2] + p.high / 180, p.length / 90, Math.max(0.3, p.thick / 90), p.high / 90 + 0.1);
           else {
             const b = new THREE.Box3().setFromObject(g);
@@ -253,7 +254,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
       if (!d || !pc.parts.case) return;
       const [x, y, z] = L.dust[i];
       const g = new THREE.Group();
-      g.position.set(x, y, z);
+      g.position.set(x, y, z); if (L.mini) g.scale.setScalar(0.6);
       const t = find('dust', null, i);
       for (const [dx, dy, r] of [[0, 0, 0.17], [0.18, 0.05, 0.12], [-0.16, 0.04, 0.13], [0.04, 0.14, 0.1]]) {
         const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(0x9a9184, { rough: 1, flatShading: true }));
@@ -271,7 +272,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
         const on = light === name || light === 'all';
         const ok = ['ok', 'heat', 'trip', 'leak'].includes(light) || ['cpu', 'dram', 'vga', 'boot'].indexOf(light) > i;
         const c = on ? 0xff4b3e : ok ? 0x43d17c : 0x39434a;
-        box(pcGroup, 0.09, 0.09, 0.06, c, L.plugs.lights[0], L.plugs.lights[1] - i * 0.14 * (L.itx ? 0.75 : 1), BOARD_Z + 0.1, on || ok ? { emissive: c, emissiveIntensity: 1.6 } : {});
+        box(pcGroup, 0.09, 0.09, 0.06, c, L.plugs.lights[0], L.plugs.lights[1] - i * (L.plugs.step || 0.14 * (L.itx ? 0.75 : 1)), BOARD_Z + 0.1, on || ok ? { emissive: c, emissiveIntensity: 1.6 } : {});
       });
     }
     if (pc.parts.case) { pcGroup.add(drawBackOf(pc)); if (wireEnds) wiring(pc, L, back, targets, { glow, same: (t) => same(t, focus) }); }

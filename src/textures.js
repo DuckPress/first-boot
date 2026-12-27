@@ -99,6 +99,8 @@ const MAKERS = {
     g.fillStyle = '#fff6e2'; g.font = '700 30px sans-serif'; g.fillText('★', w / 2, 275);
   }),
   rain: () => paint(256, 512, (g, w, h) => { for (let i = 0; i < 130; i++) { const x = rnd() * w; const y = rnd() * h; const l = between(26, 90); g.strokeStyle = `rgba(215,230,240,${between(0.1, 0.5)})`; g.lineWidth = between(0.6, 1.5); for (const dy of [0, -h]) { g.beginPath(); g.moveTo(x, y + dy); g.lineTo(x - l * 0.06, y + l + dy); g.stroke(); } } }),
+  // A sheet full of holes. Both rows of holes go on over the edge, so it can be laid side by side.
+  holes: (base) => paint(256, 256, (g, w) => { g.fillStyle = css(base); g.fillRect(0, 0, w, w); const n = 6; const s = w / n; for (let j = 0; j <= n; j++) for (let i = -1; i <= n; i++) { const x = (i + (j % 2 ? 0.5 : 0) + 0.25) * s; const y = j * s; g.fillStyle = css(shade(base, 1.18)); g.beginPath(); g.arc(x, y + 1.5, s * 0.37, 0, 7); g.fill(); g.fillStyle = '#08090a'; g.beginPath(); g.arc(x, y, s * 0.35, 0, 7); g.fill(); } }),
   wood: (base) => paint(1024, 512, (g, w, h) => { const n = 3; for (let i = 0; i < n; i++) { grain(g, 0, (i * h) / n, w, h / n, shade(base, between(0.9, 1.08))); g.fillStyle = 'rgba(30,15,5,.35)'; g.fillRect(0, (i * h) / n, w, 1.5); } }),
   plaster: (base) => paint(512, 512, (g, w, h) => {
     g.fillStyle = css(base); g.fillRect(0, 0, w, h);
