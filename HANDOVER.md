@@ -14,8 +14,8 @@ Read this first, then the files it points to. Last updated 26 December 2026.
 
 The user chose all 135 items and all 14 rules of `reports/Specialty PC hardware for the game.md`, on 27 December 2026, on the branch `specialty-parts`. They play it when everything is done. **Commit after each of the four sections**, and push nothing:
 
-1. The 39 items of the first group that need no new rule
-2. The 36 of the second group that need none
+1. The 39 items of the first group that need no new rule (done, `a5850d4`)
+2. The 36 of the second group that need none (done, the commit after it)
 3. The 14 rules, easy ones first: R1, R5, R8, R4, R2, then R7, R9 to R13, and last R3, R6 and R14
 4. The 60 items that need them, and the 15 jobs where nothing is really broken
 

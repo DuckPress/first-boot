@@ -16,6 +16,7 @@ const SHELF = 6.35; const spotZ = (i) => -3.75 + i * 1.5;
 
 // ---------- Small things ----------
 const DECOR = {
+  spicerack(g) { pieces(g, 'spice rack'); [0.3, 0.62, 0.94].forEach((y, k) => { for (let i = 0; i < 5; i++) { const m = disc(g, 0.022, 0.02, 0xffffff, -0.32 + i * 0.16, y + 0.1, 0.29, 10, { emissive: [0x43d17c, 0xffb84d, 0x59cfff][(i + k) % 3], emissiveIntensity: 1.2 }); m.name = 'glow'; } }); },
   lido(g) { pieces(g, 'lido fan').forEach((m) => { m.position.y = 0; }); const r = new THREE.Group(); r.position.set(0, 0.86, 0.06); pieces(r, 'blades 9', 0xc9a77c); pieces(r, 'hub 7', 0x7a5236); r.scale.setScalar(0.86); g.add(r); },
   fern(g) { disc(g, 0.3, 0.46, 0xb5583c, 0, 0.23, 0, 18, { rough: 0.9 }).rotation.x = 0; for (let i = 0; i < 22; i++) { const a = i * 2.4; const l = box(g, 0.09, 0.75 + (i % 4) * 0.13, 0.02, i % 3 ? 0x4c7d43 : 0x6b9a4f, Math.cos(a) * 0.24, 0.78, Math.sin(a) * 0.24, { rough: 0.8 }); l.rotation.set(Math.sin(a) * 0.75, a, -Math.cos(a) * 0.75); } },
   robot(g) {
@@ -36,7 +37,7 @@ const DECOR = {
 };
 // A part, large enough to know what it is and small enough for its place, facing the street.
 function shown(what) {
-  const g = new THREE.Group(); if (what.decor) DECOR[what.decor](g); else {
+  const g = new THREE.Group(); if (what.decor) { DECOR[what.decor](g); bake(g, true); } else {
     const { id } = what.item; const inner = new THREE.Group(); drawItem(inner, id); const { type } = PARTS[id];
     if (type === 'keyboard') inner.rotation.x = 1.05; if (type === 'mouse') inner.rotation.set(0.5, 0.5, 0); if (type === 'case') inner.rotation.y = -0.6; if (type === 'gpu') inner.rotation.x = -0.12;
     g.add(inner); const b = new THREE.Box3().setFromObject(inner); const s = b.getSize(new THREE.Vector3()); const k = Math.min(1.32 / s.x, 1.5 / s.y, 1.2 / s.z, 0.62); const mid = b.getCenter(new THREE.Vector3()); inner.scale.setScalar(k); inner.position.set(-mid.x * k, -b.min.y * k + 0.02, -mid.z * k);

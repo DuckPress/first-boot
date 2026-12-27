@@ -248,7 +248,7 @@ export function createPcView(parent, { still = false, lit = false, desk = true, 
 
     if (pc.parts.screen && pc.on && screenLit(pc)) {
       const { wide, high } = PARTS[pc.parts.screen.id]; const [x, y, z] = places.screen.at; const what = faceOf(pc) === 'temp' ? `temp ${Math.round(pc.heat || 40)}` : faceOf(pc);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(wide / 90 - 0.1, high / 90 - 0.1), new THREE.MeshBasicMaterial({ map: texture('face', what) })); m.position.set(x, y, z + 0.045); pcGroup.add(m);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(wide / 90 - 0.1, high / 90 - 0.1), new THREE.MeshBasicMaterial({ map: texture('face', what) })); m.position.set(x, y - (PARTS[pc.parts.screen.id].drop || 0), z + 0.045); pcGroup.add(m);
     }
     pc.dust.forEach((d, i) => {
       if (!d || !pc.parts.case) return;

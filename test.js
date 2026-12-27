@@ -434,7 +434,7 @@ for (const late of [false, true]) {
 // Sockets and kinds of processor: chips only go where they belong, the largest need a cooler that covers them, and some need no graphics card.
 {
   const make = (plan) => { for (let i = 0; i < 60; i++) { const pc = R.withParts(R.randomPc(1, rng), { case: 'gust', psu: 'brick1200', ram1: 'flux16', ram2: null, gpu: 'lynx70', fan1: 'gale', fan2: 'gale', fan3: null, strip1: null, ...plan }); if (pc) return pc; } return null; };
-  const sockets = [...new Set(Object.values(PARTS).filter((p) => p.type === 'cpu' && !p.made).map((p) => p.socket))]; assert.deepEqual(sockets.sort(), ['E1', 'F3', 'K1', 'V2']); for (const s of sockets) assert(Object.values(PARTS).some((p) => p.type === 'board' && p.socket === s), `no board for ${s}`);
+  const sockets = [...new Set(Object.values(PARTS).filter((p) => p.type === 'cpu' && !p.made).map((p) => p.socket))]; assert.deepEqual(sockets.sort(), ['A1', 'E1', 'F3', 'K1', 'V2']); for (const s of sockets) assert(Object.values(PARTS).some((p) => p.type === 'board' && p.socket === s), `no board for ${s}`);
   assert(Object.values(PARTS).every((p) => p.type !== 'cpu' || p.cores > 0));
   assert(make({ board: 'perch', cpu: 'kestrel7c', cooler: 'tower' })); assert.equal(make({ board: 'perch', cpu: 'volt5', cooler: 'tower' }), null, 'a chip in the wrong socket');
   assert(make({ board: 'bastion', cpu: 'forge16', cooler: 'glacier' })); assert.equal(make({ board: 'bastion', cpu: 'forge16', cooler: 'tower' }), null, 'a small cooler on a huge chip');

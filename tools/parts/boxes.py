@@ -51,3 +51,62 @@ def rack(id, bays):
     return C
 rack('bakingtray', 2); C = rack('bottomdrawer', 4)
 d = BOXES['bakingtray']; key = f"{d['top']:g} {d['bottom']:g} {d['front']:g} {d['depth']:g} {d['back']:g}"; shell(key, d, CB); C = side(key, d, CB); [cyl(C, 0.03, 0.012, x, y, d['depth'] + 0.004, STEEL, 'z', 10, 0.004) for x in (-2.0, -0.3, 1.5) for y in (0.05, 2.15)]; words(C, 'LIFT HERE', 0.12, 1.2, 1.9, d['depth'] + 0.024, coat(0.5, 0.2, 0.6))
+# Bookshelf: a row of spines, and one book that is leaning
+C, F, b, t, z0, z1, zm, c = front('bookshelf'); w = z1 - z0; oak = grain('shelf wood', 0xcaa06a, 0.6); bl(C, F, F + 0.05, b, t, z0, z1, P(c), 0.02, 1); q = random.Random(5); inks = (0xb3261e, 0x2f5f9e, 0x2f5d43, 0xc99a2e, 0x5a3a26, 0x8a5aa8, 0x23272b, 0xd9702b)
+levels = [b + 0.05 + i * (t - b - 0.1) / 3 for i in range(4)]
+for y in levels: planks(C, 0.2, 0.08, w, F + 0.1, min(t - 0.04, max(b + 0.04, y)), zm, oak, 'z', 0.012)
+for s in (z0 + 0.04, z1 - 0.04): planks(C, 0.2, t - b, 0.08, F + 0.1, (t + b) / 2, s, oak, 'y', 0.012)
+for k in range(3):
+    z = z0 + 0.1; y0 = levels[k] + 0.04
+    while z < z1 - 0.3:
+        d = q.uniform(0.11, 0.22); h = q.uniform(1.05, 1.5); m = P(inks[q.randrange(8)]); box(C, 0.12, h, d - 0.012, F + 0.11, y0 + h / 2, z + d / 2, m, 0.022, 2); [box(C, 0.006, 0.02, d - 0.04, F + 0.172, y0 + h * f, z + d / 2, SH(0xd9b85a), 0.001) for f in (0.14, 0.86)]; z += d
+knob(C, F + 0.17, levels[2] + 1.3, z1 - 0.2, 0.08, STEEL)
+# Sandcastle: printed in layers, with towers and a flag
+C, F, b, t, z0, z1, zm, c = front('sandcastle'); sand = R(c); wet = R(0xcfae74); w = z1 - z0; n = 34; hh = (t - b - 0.3) / n
+for i in range(n): box(C, 0.12, hh * 0.94, w - 0.02 * (i % 2), F + 0.06, b + hh * (i + 0.5), zm, sand if i % 5 else wet, 0.012)
+for k in range(5): box(C, 0.14, 0.24, w / 9 * 0.95, F + 0.07, t - 0.2, z0 + w / 9 * (k * 2 + 0.5), sand, 0.014)
+for s in (-1, 1): turned(C, [(0.3, 0), (0.28, 0.9), (0.33, 0.92), (0.33, 1.05)], F + 0.15, b + 0.1, zm + s * (w / 2 - 0.36), wet, 'y', 22).scale = (0.42, 1, 1)
+plate(C, [(b + 0.0, zm - 0.26), (b + 0.6, zm - 0.26)] + [(b + 0.6 + math.sin(a) * 0.26, zm - math.cos(a) * 0.26) for a in [PI * i / 8 for i in range(1, 8)]] + [(b + 0.6, zm + 0.26), (b + 0.0, zm + 0.26)], [], 0.03, R(0x4a3a26), x=F + 0.135, edge=0.004, axis='x'); [cyl(C, 0.09, 0.03, F + 0.125, b + 2.0 + 0.3 * (k % 2), zm + (k - 1) * 0.5, R(0x4a3a26), 'x', 16, 0.004) for k in range(3)]; turned(C, [(0.1, 0), (0.08, 0.03), (0.001, 0.05)], F + 0.12, b + 1.35, zm, P(0xf2b9a0), 'x', 10)
+knob(C, F + 0.12, t - 0.55, z1 - 0.28, 0.09, STEEL)
+# Aquarium: glass at the front too, and somebody at home
+def frame(C, F, b, t, z0, z1, mt, inset=0.14, thick=0.17, r=0.1): return plate(C, rr(t - b, z1 - z0, 0.05, (t + b) / 2, (z0 + z1) / 2), [rr(t - b - 2 * inset, z1 - z0 - 2 * inset, r, (t + b) / 2, (z0 + z1) / 2, 4)], thick, mt, x=F + thick / 2, edge=0.03, axis='x', seg=2)
+C, F, b, t, z0, z1, zm, c = front('aquarium'); frame(C, F, b, t, z0, z1, P(c)); q = random.Random(9); quad(C, t - b - 0.3, z1 - z0 - 0.3, F + 0.004, (t + b) / 2, zm, R(0x9fd3e6), '+x')
+rows = [[(F + 0.01 + 0.085 * k / 3, b + 0.16 + (0.34 + 0.1 * math.sin(j * 0.8) + 0.05 * math.sin(j * 2.1)) * (1 if k else 1.06), z0 + 0.14 + (z1 - z0 - 0.28) * j / 16) for k in range(4)] for j in range(17)]; bl(C, F + 0.005, F + 0.09, b + 0.13, b + 0.42, z0 + 0.13, z1 - 0.13, R(0xe3c48a), 0.02); [cyl(C, q.uniform(0.03, 0.07), 0.03, F + 0.09, b + 0.18 + q.uniform(0, 0.2), z0 + 0.25 + q.uniform(0, 1.8), R(q.choice((0x8b979f, 0xb98a5a, 0xd9d0ba))), 'x', 10, 0.01) for _ in range(16)]
+for k, (z, h) in enumerate(((-0.8, 1.5), (-0.62, 1.0), (0.72, 1.8), (0.88, 1.2), (0.55, 0.8))): wire(C, [(F + 0.05, b + 0.4 + h * i / 7, zm + z + 0.06 * math.sin(i * 1.3 + k)) for i in range(8)], 0.035, P((0x3f7f45, 0x5f9a4a)[k % 2]), 6, 3, taper=lambda f: 1 - 0.7 * f)
+def fish(C, x, y, z, k, mt, s=1): o = turned(C, [(0.001, -0.2), (0.07, -0.13), (0.1, 0.0), (0.07, 0.12), (0.03, 0.2)], x, y, z, mt, (0 if s > 0 else PI, 0, 0), 14); o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Diagonal((0.35 * k, k, k * s, 1)); plate(C, [(y, z + s * 0.17 * k), (y + 0.12 * k, z + s * 0.33 * k), (y - 0.12 * k, z + s * 0.33 * k)][::s], [], 0.02, mt, x=x, edge=0.004, axis='x'); cyl(C, 0.016 * k, 0.01, x + 0.034 * k, y + 0.03 * k, z - s * 0.11 * k, INK, 'x', 8, 0)
+fish(C, F + 0.07, 0.9, zm - 0.1, 1.5, P(0xf07a2b)); fish(C, F + 0.07, 1.7, zm + 0.35, 1.0, P(0xf0b429), -1); fish(C, F + 0.07, -0.6, zm + 0.1, 1.15, P(0xd8433a), -1); [ringy(C, r, 0.008, F + 0.06, y, zm - 0.52 + 0.05 * k, P(0xf4fbff), 'x', 14, 5) for k, (y, r) in enumerate(((1.2, 0.05), (1.5, 0.035), (1.85, 0.06), (2.1, 0.03)))]
+knob(C, F + 0.165, b + 0.075, zm, 0.05, STEEL)
+# Picture Frame: gilt all round, and a sheet of glass
+gilt = SH(0xc99a2e); old = SH(0x9a7422)
+def moulding(C, x0, x1, y0, y1, z, mt=gilt):
+    for (ax, ay, bx, by) in ((x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)):
+        long = math.hypot(bx - ax, by - ay); hor = abs(by - ay) < 1e-6; mx, my = (ax + bx) / 2, (ay + by) / 2
+        for w_, d_, off, m in ((0.16, 0.12, 0, mt), (0.07, 0.17, 0.03, old), (0.05, 0.2, -0.045, mt)): s = -1 if (hor and my < (y0 + y1) / 2) or (not hor and mx < (x0 + x1) / 2) else 1; box(C, long + 0.14 if hor else w_, w_ if hor else long + 0.14, d_, mx + (0 if hor else s * off), my + (s * off if hor else 0), z, m, 0.02, 2)
+    for x in (x0, x1):
+        for y in (y0, y1): [turned(C, [(0.09, 0), (0.07, 0.03), (0.001, 0.05)], x + math.cos(a) * 0.05, y + math.sin(a) * 0.05, z + 0.08, mt, 'z', 10) for a in [TAU * k / 5 for k in range(5)]]
+d = BOXES['pictureframe']; C = shell('pictureframe', d, P(d['color'])); moulding(C, -2.6, d['front'] + 0.02, d['bottom'] - 0.02, d['top'] + 0.02, d['depth'] - 0.1)
+C = side('pictureframe', d, P(d['color'])); plate(C, rr(2.6, 2.6, 0.02, (d['front'] - 2.55) / 2, (d['top'] + d['bottom']) / 2), [], 0.012, R(0x8fc0d4), z=d['depth'] + 0.03, edge=0.002); mx, my = (d['front'] - 2.55) / 2, (d['top'] + d['bottom']) / 2; zf = d['depth'] + 0.038  # a landscape, for when it is shut
+plate(C, [(mx - 1.3, my - 1.3), (mx + 1.3, my - 1.3), (mx + 1.3, my - 0.2), (mx + 0.7, my + 0.1), (mx + 0.1, my - 0.25), (mx - 0.6, my + 0.15), (mx - 1.3, my - 0.15)], [], 0.008, R(0x5f8f4a), z=zf, edge=0.001); plate(C, [(mx - 1.3, my - 1.3), (mx + 1.3, my - 1.3), (mx + 1.3, my - 0.75), (mx + 0.2, my - 0.5), (mx - 1.3, my - 0.8)], [], 0.01, R(0x3f6f35), z=zf + 0.004, edge=0.001); plate(C, circ(0.22, mx + 0.75, my + 0.75, 24), [], 0.008, R(0xf6d98a), z=zf, edge=0.001); [plate(C, [(mx - 0.5 + k * 0.32 - 0.1, my - 0.62), (mx - 0.5 + k * 0.32 + 0.1, my - 0.62), (mx - 0.5 + k * 0.32, my - 0.1)], [], 0.008, R(0x28502a), z=zf + 0.012, edge=0.001) for k in range(3)]
+C, F, b, t, z0, z1, zm, c = front('pictureframe'); bl(C, F, F + 0.08, b, t, z0, z1, P(c), 0.03, 2); [box(C, 0.02, t - b - 0.3, 0.03, F + 0.085, (t + b) / 2, zm + s * 0.42, gilt, 0.006) for s in (-1, 1)]; plate(C, rr(0.3, 0.6, 0.03, b + 0.5, zm), [], 0.02, gilt, x=F + 0.09, edge=0.005, axis='x'); words(C, 'UNTITLED', 0.1, F + 0.101, b + 0.5, zm, R(0x3a2a10), '+x', 0.001, -HALF); knob(C, F + 0.08, t - 0.4, zm, 0.1, STEEL)
+# Bandstand: a roof, columns and a rail
+C, F, b, t, z0, z1, zm, c = front('bandstand'); green = P(c); cream = P(0xf2ead6); w = z1 - z0; bl(C, F, F + 0.05, b, t, z0, z1, green, 0.02, 1); quad(C, t - b - 1.2, w - 0.24, F + 0.052, (t + b) / 2 - 0.15, zm, R(0x9fc0b0), '+x')
+bl(C, F, F + 0.24, b, b + 0.34, z0, z1, cream, 0.03); bl(C, F, F + 0.22, b + 0.34, b + 0.44, z0 + 0.04, z1 - 0.04, green, 0.02)
+for k in range(5): z = z0 + 0.16 + (w - 0.32) * k / 4; turned(C, [(0.075, 0), (0.075, 0.06), (0.05, 0.1), (0.045, t - b - 1.35), (0.08, t - b - 1.28), (0.08, t - b - 1.2)], F + 0.14, b + 0.44, z, cream, 'y', 14)
+times(box(C, 0.025, 0.42, 0.025, F + 0.14, b + 0.65, z0 + 0.12, cream, 0.004), 21, 0, 0, (w - 0.24) / 20); box(C, 0.05, 0.04, w - 0.1, F + 0.14, b + 0.88, zm, cream, 0.01)
+plate(C, [(t - 0.78, z0 + 0.0), (t - 0.78, z1), (t - 0.6, z1), (t - 0.1, zm + 0.16), (t + 0.03, zm + 0.05), (t + 0.03, zm - 0.05), (t - 0.1, zm - 0.16), (t - 0.6, z0)][::-1], [], 0.2, green, x=F + 0.12, edge=0.02, axis='x', seg=1); [cyl(C, 0.05, 0.22, F + 0.125, t - 0.79, z0 + 0.1 + (w - 0.2) * i / 9, cream, 'x', 12, 0.01) for i in range(10)]; knob(C, F + 0.225, t - 0.42, zm, 0.1, SH(0xc99a2e))
+# Goldfish Bowl: one bent sheet of glass
+C, F, b, t, z0, z1, zm, c = front('goldfish'); m = P(c); w = z1 - z0; bl(C, F, F + 0.2, b, b + 0.16, z0, z1, m, 0.04); bl(C, F, F + 0.2, t - 0.16, t, z0, z1, m, 0.04); quad(C, t - b - 0.3, w - 0.06, F + 0.004, (t + b) / 2, zm, R(0xb9dcea), '+x')
+arc = [(0.17 * math.sin(PI * i / 14) ** 0.6, z0 + 0.03 + (w - 0.06) * i / 14) for i in range(15)]; grid(C, [[(F + 0.03 + a, y, z) for a, z in arc] for y in (b + 0.15, t - 0.15)], clear(0xdff2f8, 0.2), flip=True)
+fish(C, F + 0.08, 0.5, zm, 2.3, P(0xf07a2b)); bl(C, F + 0.005, F + 0.12, b + 0.15, b + 0.36, z0 + 0.1, z1 - 0.1, R(0x7fb2c9), 0.03); [ringy(C, r, 0.01, F + 0.07, y, zm - 0.62, P(0xf4fbff), 'x', 16, 5) for y, r in ((0.9, 0.07), (1.3, 0.05), (1.65, 0.09))]; knob(C, F + 0.2, b + 0.08, zm, 0.055, SH(0xe2683c))
+plate(C, [(b + 0.34, zm + 0.3), (b + 1.0, zm + 0.3), (b + 1.0, zm + 0.4), (b + 0.9, zm + 0.4), (b + 0.9, zm + 0.5), (b + 1.0, zm + 0.5), (b + 1.0, zm + 0.6), (b + 0.9, zm + 0.6), (b + 0.9, zm + 0.7), (b + 1.0, zm + 0.7), (b + 1.0, zm + 0.8), (b + 0.34, zm + 0.8)][::-1], [], 0.06, R(0x8b979f), x=F + 0.06, edge=0.01, axis='x')
+# Windmill: four sails over two very large fans
+C, F, b, t, z0, z1, zm, c = front('windmill'); m = P(c); w = z1 - z0; ys = (b + (t - b) * 0.27, b + (t - b) * 0.73); r = min(w / 2 - 0.1, (t - b) / 4 - 0.1)
+plate(C, rr(t - b, w, 0.05, (t + b) / 2, zm), [circ(r, y, zm, 44) for y in ys], 0.12, m, x=F + 0.06, edge=0.025, axis='x', seg=2); quad(C, t - b - 0.1, w - 0.1, F + 0.006, (t + b) / 2, zm, R(0x15181b), '+x')
+for y in ys:
+    for k in range(9): a = TAU * k / 9; o = box(C, 0.02, r * 0.78, 0.34, F + 0.045, 0, 0, P(0x9aa4ab), 0.008); o.matrix_world = Matrix.Translation((F + 0.06, y, zm)) @ Matrix.Rotation(a, 4, "X") @ Matrix.Translation((0, r * 0.55, 0)) @ Matrix.Rotation(0.25, 4, "Y")
+    turned(C, [(r * 0.24, 0), (r * 0.22, 0.05), (0.001, 0.06)], F + 0.04, y, zm, P(0x59636b), 'x', 24); [ringy(C, r * f, 0.011, F + 0.115, y, zm, SH(0xaeb8bf), 'x', 44, 5) for f in (0.35, 0.62, 0.88)]
+red = P(0xb3261e); y = (ys[0] + ys[1]) / 2; oak = grain('sail wood', 0x8a5a34, 0.6)
+for k in range(4):
+    a = PI / 4 + k * HALF; T = Matrix.Translation((F + 0.17, y, zm)) @ Matrix.Rotation(a, 4, 'X')
+    o = box(C, 0.05, 1.28, 0.06, 0, 0, 0, oak, 0.01); o.matrix_world = T @ Matrix.Translation((0, 0.64, 0)); o = box(C, 0.02, 0.85, 0.32, 0, 0, 0, cream, 0.004); o.matrix_world = T @ Matrix.Translation((0.01, 0.83, 0.19)); [setattr(box(C, 0.03, 0.02, 0.33, 0, 0, 0, red, 0.003), 'matrix_world', T @ Matrix.Translation((0.014, 0.44 + i * 0.195, 0.19))) for i in range(5)]
+cyl(C, 0.13, 0.1, F + 0.2, y, zm, red, 'x', 20, 0.02); knob(C, F + 0.12, b + 0.14, z1 - 0.16, 0.08, STEEL)

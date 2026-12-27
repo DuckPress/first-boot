@@ -20,7 +20,7 @@ for n in (5, 4):  # the cans of the sockets at the back
         for k in range(2): bk(C, -4.6, y0 + 3, -3.8, y1 - 3, 7, BLACK, lift=3 + k * 11, edge=0); bk(C, -5, y0 + 5, -3.9, y1 - 5, 2, P((0x1f55c8, 0xb3261e, 0x59636b, 0x1f55c8)[i]), lift=6 + k * 11, edge=0)
 def socket(C, kind, x0, y0, x1, y1):
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; frame = SH(0xaeb8bf); w, h = x1 - x0, y1 - y0
-    if kind == 'F3': bk(C, 82, 36, 171, 137, 5, D(0x5b636a), edge=0.02); bk(C, 90, 44, 163, 129, 5.8, CP, edge=0.01); [can(C, x, y, 3.4, 7, SH(0xc9d1d6), 6) for x in (86.5, 166.5) for y in (41, 86.5, 132)]; ax, ay, bx, by = 92, 46, 161, 127
+    if kind in ('F3', 'A1'): bk(C, 82, 36, 171, 137, 5, D(0x5b636a), edge=0.02); bk(C, 90, 44, 163, 129, 5.8, CP, edge=0.01); [can(C, x, y, 3.4, 7, SH(0xc9d1d6), 6) for x in (86.5, 166.5) for y in (41, 86.5, 132)]; ax, ay, bx, by = 92, 46, 161, 127
     else:
         plate(C, rr(mm(w), mm(h), 0.04, mm(cx), -mm(cy)), [rr(mm(w - 13), mm(h - 19), 0.02, mm(cx), -mm(cy))], mm(4), frame, z=mm(2), edge=0.008); bk(C, x0 + 6, y0 + 8, x1 - 6, y1 - 8, 5, CP, edge=0.008); ax, ay, bx, by = x0 + 11, y0 + 15, x1 - 11, y1 - 15
         [can(C, x, y, 2.4, 5.2, SH(0x8b979f), 8) for x, y in ((x0 + 5, y0 + 4.5), (x1 - 5, y0 + 4.5), (cx, y1 - 4.5))]
@@ -29,9 +29,9 @@ def socket(C, kind, x0, y0, x1, y1):
     if kind == 'E1':  # holes in white plastic
         n = int((bx - ax + 8) / step); m = int((by - ay + 8) / step); [times(mark(C, ax - 4 + step / 2, ay - 4 + step * (j + 0.5), 1.1, 1.1, 5.1, BLACK), n, mm(step)) for j in range(m) if True]
     else:
-        n = int((bx - ax) / step); m = int((by - ay) / step); bk(C, ax - 0.8, ay - 0.8, bx + 0.8, by + 0.8, 5.5, D(0x59512f) if kind != 'F3' else D(0x59512f), edge=0.002); lift = 5.6 if kind != 'F3' else 5.85
-        [times(mark(C, ax + step / 2 + (j % 2) * 0.5, ay + step * (j + 0.5), 1.5, 0.9, lift, gold), n, mm(step)) for j in range(m) if kind != 'F3' or j % 2 == 0]
-for kind in ('E1', 'V2', 'K1', 'F3'): socket(thing(f'socket {kind}'), kind, 96, 50, 157, 123)
+        n = int((bx - ax) / step); m = int((by - ay) / step); bk(C, ax - 0.8, ay - 0.8, bx + 0.8, by + 0.8, 5.5, D(0x59512f), edge=0.002); lift = 5.6 if kind not in ('F3', 'A1') else 5.85
+        [times(mark(C, ax + step / 2 + (j % 2) * 0.5, ay + step * (j + 0.5), 1.5, 0.9, lift, gold), n, mm(step)) for j in range(m) if kind not in ('F3', 'A1') or j % 2 == 0]
+for kind in ('E1', 'V2', 'K1', 'F3', 'A1'): socket(thing(f'socket {kind}'), kind, 96, 50, 157, 123)
 for kind in ('E1', 'V2', 'K1'): socket(thing(f'socket {kind} ITX'), kind, 47, 52, 109, 116)
 C = thing('stages'); SM = SH(0xcfd6da)  # chokes and cans, which show wherever there is no metal over them
 for x, y, n, dx, dy in ((83.5, 49.5, 9, 0, 8.6), (96, 40.5, 7, 9.4, 0)):
@@ -117,12 +117,16 @@ def metal(art, size):
         sink(C, 48, 16, 76, 144, 30, SH(0xaeb8bf), 16); sink(C, 80, 3, 156, 32, 30, SH(0xaeb8bf), 12); q = random.Random(4); stone = [D(k) for k in (0x6b7278, 0x7a828a, 0x59636b)]
         for i, (x0, y0, x1, y1) in enumerate(((180, 168, 203, 190), (205, 168, 226, 182), (205, 184, 226, 205), (180, 192, 203, 212), (180, 214, 212, 232), (214, 207, 226, 232))): plate(C, [(mm(a + q.uniform(-1, 1)), -mm(b + q.uniform(-1, 1))) for a, b in ((x0 + 2, y1), (x1 - 3, y1), (x1, y1 - 3), (x1, y0 + 2), (x1 - 2, y0), (x0 + 3, y0), (x0, y0 + 3), (x0, y1 - 2))], [], mm(7 + i % 3), stone[i % 3], z=mm(3.5 + (i % 3) / 2), edge=0.02, seg=2)
         bk(C, 30, 196, 52, 218, 4, P(0x15181b), edge=0.006); bk(C, 33, 199, 49, 215, 9, D(0x2f6fb0), edge=0.01); [bk(C, 33 + i * 4, 199, 35 + i * 4, 215, 12, D(0x2f6fb0), edge=0.002) for i in range(4)]; words(C, 'FLAGSTONE', 0.1, mm(110), -mm(214), mm(0.4), R(0xd9dfe3))
+    if art == 'pergola':  # slats overhead, and a vine that has found them
+        oak = grain('pergola wood', 0xa9774a, 0.7); [planks(C, mm(5), mm(128), mm(7), mm(50 + i * 8), -mm(80), mm(25), oak, 'y', 0.01) for i in range(4)]; [planks(C, mm(36), mm(5), mm(7), mm(62), -mm(24 + i * 37), mm(18), oak, 'x', 0.01) for i in range(4)]; [bk(C, 48 + i * 24, 20, 52 + i * 24, 24, 16, D(0x59636b), edge=0.006) for i in range(2)]; [bk(C, 48 + i * 24, 134, 52 + i * 24, 138, 16, D(0x59636b), edge=0.006) for i in range(2)]
+        sink(C, 80, 3, 156, 32, 26, SH(0xaeb8bf), 12); wire(C, [(mm(48), -mm(140), mm(4)), (mm(56), -mm(118), mm(29)), (mm(72), -mm(92), mm(31)), (mm(54), -mm(66), mm(30)), (mm(70), -mm(40), mm(31))], mm(1.3), P(0x3f6f35), 6, 6)
+        q = random.Random(8); [put(plate(C, [(0, -0.05), (0.035, 0), (0, 0.055), (-0.035, 0)], [], 0.006, P((0x5f9a4a, 0x4c7d43)[i % 2]), edge=0.002), mm(60 + 11 * math.sin(i * 0.9)), -mm(132 - i * 6.6), mm(31.5 + q.uniform(0, 1.5)), (0.3, 0.2, q.uniform(0, 6))) for i in range(15)]; sink(C, 188, 176, 216, 204, 12, D(0x4c7d43), 6); words(C, 'PERGOLA', 0.1, mm(110), -mm(214), mm(0.4), R(0xe9e4d8))
     if art == 'anvil':
         k = D(0x24201d); sink(C, 46, 14, 78, 146, 36, k, 14); sink(C, 80, 1, 158, 35, 36, k, 10); bk(C, 182, 176, 226, 236, 10, k, edge=0.04, seg=2); around(C, 24, 147, 152, 173, 9, k, tall)
         for y in (10, 22): wire(C, [(mm(80), -mm(y), mm(34)), (mm(92), -mm(y), mm(37)), (mm(120), -mm(y), mm(37)), (mm(148), -mm(y), mm(37)), (mm(157), -mm(y), mm(34))], mm(3.1), COPPER, sides=10, steps=3)
         emblem(C, ANVIL, 204, 224, 8, 10, SH(0xb87a48)); bk(C, 206, 2, 230, 11, 8, P(0x050607), edge=0.006); words(C, 'HOT', 0.075, mm(218), -mm(6.5), mm(8.2), R(0xe2683c))
         for i, c in enumerate((0xb3261e, 0x9aa4ab, 0x9aa4ab, 0xc99a2e)): plate(C, rr(mm(8.4), mm(8.4), 0.01, mm(226), -mm(112 + i * 11)), [], mm(5), P(0x15181b), z=mm(2.5), edge=0.006); can(C, 226, 112 + i * 11, 3, 7, P(c), 14)
-for art, size in (('moss', 'mATX'), ('slate', 'mATX'), ('slatepro', 'ATX'), ('flint', 'ATX'), ('flint', 'mATX'), ('basalt', 'ATX'), ('basalt', 'mATX'), ('basaltpro', 'ATX'), ('veil', 'ATX'), ('anvil', 'ATX'), ('flagstone', 'ATX')): metal(art, size)
+for art, size in (('moss', 'mATX'), ('slate', 'mATX'), ('slatepro', 'ATX'), ('flint', 'ATX'), ('flint', 'mATX'), ('basalt', 'ATX'), ('basalt', 'mATX'), ('basaltpro', 'ATX'), ('veil', 'ATX'), ('anvil', 'ATX'), ('flagstone', 'ATX'), ('pergola', 'mATX')): metal(art, size)
 for art in ('slate', 'flint', 'veil'):  # 170 mm each way, with everything pushed together
     C = thing(f'metal {art} ITX'); k = {'slate': D(0x4a5157), 'flint': D(0x5b636a), 'veil': PALE(0xe6e8e7)}[art]
     if art == 'slate': strata(C, -3, 2, 27, 46, 24, k, 5); strata(C, 27, 13, 44, 46, 24, k, 5, 9); strata(C, 74, 3, 126, 34, 22, k, 5, 4)

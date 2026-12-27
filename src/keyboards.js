@@ -4,16 +4,19 @@ export const SIZES = {
   full: { name: 'Full size', text: 'Everything, and a number pad.', price: 1.25 }, tkl: { name: 'No number pad', text: 'All the usual keys, and room for a mouse.', price: 1.1 },
   k75: { name: '75%', text: 'The same keys, pushed together.', price: 1 }, k65: { name: '65%', text: 'No top row, but the arrows stay.', price: 0.95 }, k60: { name: '60%', text: 'Letters and numbers. The arrows are a rumour.', price: 0.9 },
   k40: { name: '40%', text: 'Even the numbers had to go. Brave.', price: 0.85 }, g40: { name: '40% grid', text: 'Straight rows and straight columns, like a muffin tin.', price: 0.9 }, split: { name: 'Split and angled', text: 'Two halves, turned to meet your hands.', price: 1.15 },
-  k96: { name: '96%', text: 'The number pad stays, and the gaps go.', price: 1.2 }, alice: { name: 'Swallow tail', text: 'One body, two wings, and a B for either hand.', price: 1.2 }, k3: { name: 'Three keys and a knob', text: 'Yes, no, and maybe. The knob is for volume.', price: 0.5, few: true },
+  k96: { name: '96%', text: 'The number pad stays, and the gaps go.', price: 1.2 }, alice: { name: 'Swallow tail', text: 'One body, two wings, and a B for either hand.', price: 1.2 }, halves: { name: 'Two halves', text: 'One for each hand, wherever the hand would like it.', price: 1.3 },
+  wells: { name: 'Two bowls', text: 'The keys come up to meet your fingers.', price: 1.6, shop: true }, k3: { name: 'Three keys and a knob', text: 'Yes, no, and maybe. The knob is for volume.', price: 0.5, few: true },
 };
 export const CASES = {
   plastic: { name: 'Plastic', text: 'Light and cheap, with a lot of air in it.', price: 25, pitch: 4, hollow: 30 }, acrylic: { name: 'Clear acrylic', text: 'You can see right in.', price: 60, pitch: 6, hollow: 18 },
   wood: { name: 'Walnut', text: 'Warm to the hand and to the ear.', price: 85, pitch: -8, hollow: 10 }, aluminium: { name: 'Aluminium', text: 'Heavy enough to stop a door. Metal likes to sing.', price: 95, ping: 18, hollow: 12 },
+  concrete: { name: 'Concrete', text: 'It does not ring, it does not hum, and it does not move.', price: 140, pitch: -12, loud: -5 }, cloth: { name: 'Folding cloth', text: 'For a coat pocket.', price: 20, pitch: -4, loud: -8, hollow: 4, shop: true }, bowls: { name: 'Two bowls', text: 'Moulded round a pair of hands.', price: 150, pitch: -6, loud: -2, hollow: 6, shop: true },
 };
-export const MOUNTS = { tray: { name: 'Screwed down', text: 'Stiff under the fingers.', price: 0, loud: 4 }, gasket: { name: 'On rubber', text: 'The plate floats, and gives a little.', price: 30, pitch: -6, loud: -5 } };
+export const MOUNTS = { tray: { name: 'Screwed down', text: 'Stiff under the fingers.', price: 0, loud: 4 }, gasket: { name: 'On rubber', text: 'The plate floats, and gives a little.', price: 30, pitch: -6, loud: -5 }, leaf: { name: 'On springs', text: 'Thin strips of metal. It bounces, politely.', price: 40, pitch: -3, loud: -2, ping: 3 } };
 export const PLATES = {
   steel: { name: 'Steel', text: 'Stiff and bright.', price: 8, pitch: 14, ping: 25 }, aluminium: { name: 'Aluminium', text: 'Crisp.', price: 15, pitch: 10, ping: 14 }, fr4: { name: 'Glass fibre', text: 'Neither here nor there, in a good way.', price: 15, ping: 4 },
   brass: { name: 'Brass', text: 'Dense. It has a voice of its own.', price: 26, pitch: 6, ping: 20 }, poly: { name: 'Polycarbonate', text: 'Soft, and swallows the sharp edges.', price: 18, pitch: -14, loud: -3 },
+  pom: { name: 'Soap', text: 'A slippery plastic that sounds like somebody else typing downstairs.', price: 22, pitch: -18, loud: -1 },
 };
 export const SWITCHES = {
   custard: { name: 'Custard', kind: 'smooth', grams: 45, price: 0.35, text: 'Straight down, no bumps.' }, treacle: { name: 'Treacle', kind: 'smooth', grams: 62, price: 0.55, pitch: -14, loud: -3, text: 'Slow, heavy and round.' },
@@ -25,11 +28,13 @@ export const SWITCHES = {
 export const CAPS = {
   thin: { name: 'Thin and light', text: 'Shiny after a month.', price: 18, pitch: 12, loud: 3 }, flat: { name: 'Flat and even', text: 'Every row the same.', price: 40, pitch: 3 },
   thick: { name: 'Thick and low', text: 'A solid little brick for every letter.', price: 48, pitch: -6 }, tall: { name: 'Tall and scooped', text: 'Like a typewriter that did well for itself.', price: 75, pitch: -14, loud: 5, hollow: 4 },
+  china: { name: 'Teacup', text: 'Real china. Smooth, cool, and not to be dropped.', price: 130, pitch: 9, loud: 6, ping: 5 },
 };
 export const MODS = {
   stabs: { name: 'Tune the long keys', text: 'Space, Enter and Shift each stand on a wire.', price: 5 }, lube: { name: 'Grease every switch', text: 'One drop each. It takes an evening.', price: 10, pitch: -5, loud: -3 }, films: { name: 'Switch films', text: 'A thin sheet, so nothing wobbles.', price: 8, pitch: -2 },
   foam: { name: 'Foam in the case', text: 'For the air in there.', price: 8, loud: -4 }, sheet: { name: 'Sheet under the switches', text: 'Thin and springy. It makes them pop.', price: 6, pitch: 6, loud: 2 }, tape: { name: 'Tape on the back', text: 'Painter\'s tape. Really.', price: 3, pitch: -8, loud: 2 },
   acorn: { name: 'Acorn Escape key', text: 'One small acorn, cast by hand, for the corner. It makes one key a little deeper.', price: 35, pitch: -1 },
+  cord: { name: 'Telephone cord', text: 'A curly cable, in the colour of the long keys. It holds the board still.', price: 18, loud: -1 },
 };
 // Letters, long keys, and the one or two that stand out.
 export const COLOURWAYS = {
@@ -62,7 +67,12 @@ const alice = () => { const cut = [6.4, 6.9, 7.1, 7.6]; const all = [...row(0, 0
   return [...all.map((k) => wing(k, k.x > (cut[k.y] ?? 9), 1.5)), ...[{ code: 'KeyB2', w: 1, h: 1, line: 3, x: 6.75, y: 3 }, ...row(4, 6.6, [['Space', 2.75], ['ControlRight', 1.25]])].map((k) => wing(k, true, 1.5)), ...[['ArrowLeft', 0, 0], ['ArrowDown', 1, 0], ['ArrowUp', 1, -1], ['ArrowRight', 2, 0]].map(([code, x, y]) => ({ code, w: 1, h: 1, line: 4 + y, x: 14.9 + x, y: 5.8 + y }))]; };
 const k96 = () => [...row(0, 0, ['Escape', ...F(1, 12), 'PrintScreen', 'Delete', 'Home', 'End', 'PageUp', 'PageDown']), ...row(1, 0, [...top('Backquote'), 'NumLock', 'NumpadDivide', 'NumpadMultiply', 'NumpadSubtract']), ...row(2, 0, [...qwerty, 'Numpad7', 'Numpad8', 'Numpad9', 'NumpadAdd']), ...row(3, 0, [...home, 'Numpad4', 'Numpad5', 'Numpad6']),
   ...row(4, 0, [...low, ['ShiftRight', 1.75], 'ArrowUp', 'Numpad1', 'Numpad2', 'Numpad3', 'NumpadEnter']), ...row(5, 0, [...left, 'AltRight', 'MetaRight', 'ControlRight', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Numpad0', 'NumpadDecimal'])].map(tall);
-const LAYOUTS = { k96, alice, k3: () => row(0, 0, ['Digit1', 'Digit2', 'Digit3']), full: () => [...tkl(), ...pad()], tkl, k75: () => [...row(0, 0, ['Escape', ...F(1, 12), 'PrintScreen', 'Pause', 'Insert']), ...compact(1, 'Backquote')], k65: () => compact(0, 'Escape'), k60: () => block(0, 'Escape'), split,
+// The same letters in two halves, with room for a cup between them. And straight columns in two bowls, with the long keys under the thumbs.
+const halves = () => split().map((k) => { const right = k.turn < 0; return { ...k, x: k.x + (right ? 3.4 : 0), turn: k.turn, side: right ? 1 : 0 }; });
+const wells = () => { const L = [['Equal', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'], ['Tab', ...KEYS('QWERT')], ['CapsLock', ...KEYS('ASDFG')], ['ShiftLeft', ...KEYS('ZXCVB')], [null, 'Backquote', 'BracketLeft', 'ArrowLeft', 'ArrowRight']]; const Q = [['Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus'], [...KEYS('YUIOP'), 'Backslash'], [...KEYS('HJKL'), 'Semicolon', 'Quote'], [...KEYS('NM'), 'Comma', 'Period', 'Slash', 'ShiftRight'], [[null, 1], 'ArrowUp', 'ArrowDown', 'BracketRight', 'Escape']];
+  const block = (rows, x, side) => rows.flatMap((keys, y) => row(y, x, keys.map((k) => k || [null, 1])).map((k) => ({ ...k, side, dip: Math.hypot(k.x - x - 3, (y - 1.8) * 1.2) })));
+  return [...block(L, 0, 0), ...block(Q, 12, 1), ...[['Backspace', 6.5, 1.5, 0], ['Delete', 7.5, 1.5, 0], ['Home', 8.5, 0.5, 0], ['PageUp', 9.5, 0.5, 1], ['Enter', 10.5, 1.5, 1], ['Space', 11.5, 1.5, 1]].map(([code, x, h, side]) => ({ code, w: 1, h, line: 5, x, y: 4.4 + h / 2 - 0.25 + 0.6, side }))]; };
+const LAYOUTS = { halves, wells, k96, alice, k3: () => row(0, 0, ['Digit1', 'Digit2', 'Digit3']), full: () => [...tkl(), ...pad()], tkl, k75: () => [...row(0, 0, ['Escape', ...F(1, 12), 'PrintScreen', 'Pause', 'Insert']), ...compact(1, 'Backquote')], k65: () => compact(0, 'Escape'), k60: () => block(0, 'Escape'), split,
   g40: () => [['Tab', ...KEYS('QWERTYUIOP'), 'Backspace'], ['Escape', ...KEYS('ASDFGHJKL'), 'Semicolon', 'Enter'], ['ShiftLeft', ...KEYS('ZXCVBNM'), 'Comma', 'Period', 'Slash', 'ShiftRight'], ['ControlLeft', 'MetaLeft', 'AltLeft', 'Home', 'End', ['Space', 2], 'Delete', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight']].flatMap((keys, y) => row(y, 0, keys)),
   k40: () => [...row(0, 0, ['Escape', ...KEYS('QWERTYUIOP'), 'Backspace']), ...row(1, 0, [['Tab', 1.25], ...KEYS('ASDFGHJKL'), ['Enter', 1.75]]), ...row(2, 0, [['ShiftLeft', 1.75], ...KEYS('ZXCVBNM'), 'Comma', 'Period', ['ShiftRight', 1.25]]), ...row(3, 0, [['ControlLeft', 1.25], ['MetaLeft', 1.25], ['AltLeft', 1.25], ['Space', 4.5], ['AltRight', 1.25], ['MetaRight', 1.25], ['ControlRight', 1.25]])] };
 const placed = {};
@@ -71,7 +81,7 @@ export function keysOf(size) {
   if (!placed[size]) {
     const keys = LAYOUTS[size](); const x0 = Math.min(...keys.map((k) => k.x - k.w / 2)); const y0 = Math.min(...keys.map((k) => k.y - k.h / 2)); const last = Math.max(...keys.map((k) => k.line));
     for (const k of keys) { k.x -= x0; k.y -= y0; k.row = Math.round(last - k.line); }
-    placed[size] = { keys, w: Math.max(...keys.map((k) => k.x + k.w / 2)) + (size === 'k3' ? 1.2 : 0), h: Math.max(...keys.map((k) => k.y + k.h / 2)) + (['split', 'alice'].includes(size) ? 0.2 : 0) };
+    placed[size] = { keys, w: Math.max(...keys.map((k) => k.x + k.w / 2)) + (size === 'k3' ? 1.2 : 0), h: Math.max(...keys.map((k) => k.y + k.h / 2)) + (['split', 'alice', 'halves'].includes(size) ? 0.2 : 0) };
   }
   return placed[size];
 }
@@ -112,7 +122,7 @@ export function wishes(kb, want) {
 // The cheapest board that would please them. Nobody asks for one that cannot be made.
 export function cheapest(want) {
   let best = null; const mods = [[], ['stabs', 'lube'], ['stabs', 'lube', 'foam'], ['stabs', 'lube', 'foam', 'tape'], ['stabs', 'lube', 'foam', 'sheet'], ['stabs', 'lube', 'films', 'foam', 'tape']];
-  for (const size of want.sizes) for (const box of Object.keys(CASES)) for (const mount of Object.keys(MOUNTS)) for (const plate of Object.keys(PLATES)) for (const sw of Object.keys(SWITCHES)) for (const caps of Object.keys(CAPS)) for (const m of mods) {
+  for (const size of want.sizes) for (const box of Object.keys(CASES).filter((c) => !CASES[c].shop)) for (const mount of Object.keys(MOUNTS)) for (const plate of Object.keys(PLATES)) for (const sw of Object.keys(SWITCHES)) for (const caps of Object.keys(CAPS)) for (const m of mods) {
     if (SWITCHES[sw].kind !== want.feel || SWITCHES[sw].shop) continue;
     const kb = { size, case: box, mount, plate, switch: sw, caps, colour: want.colour || 'oatmeal', mods: m }; const cost = costOf(kb);
     if ((!best || cost < best.cost) && wishes(kb, want).every(([, ok]) => ok)) best = { kb, cost };

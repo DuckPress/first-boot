@@ -34,7 +34,8 @@ export const FITTINGS = {
   kettle:   { kind: 'decor', name: 'Neon kettle', text: 'It glows. It makes no tea.', price: 90, level: 1, appeal: 0, needs: 'front' },
   beige:    { kind: 'decor', name: 'Old home computer', text: 'Eight colours, one of them brown.', price: 60, level: 1, appeal: 0, needs: 'front' },
   film:     { kind: 'decor', name: 'Film poster', text: 'Attack of the Cable Snakes, in a frame.', price: 20, level: 1, appeal: 0, needs: 'front' },
-  lido:     { kind: 'decor', name: 'Lido fan', text: 'A case fan that got a job outdoors. It turns, very slowly, all day.', price: 45, level: 2, appeal: 0, needs: 'front', special: true },
+  lido:     { kind: 'decor', name: 'Lido fan', text: 'A case fan that has retired to the seaside. It still has the figure for it.', price: 45, level: 2, appeal: 0, needs: 'front', special: true },
+  spicerack: { kind: 'decor', name: 'Spice Rack', text: 'A server rack, half the size, with a light for every spice.', price: 150, level: 5, appeal: 0, needs: 'front', special: true },
   lantern:  { kind: 'decor', name: 'Paper lantern', text: 'Warm light, and a very long flex.', price: 30, level: 1, appeal: 0, needs: 'front' },
   // Gear brings in jobs that nobody hands to a shop without it: see `gear` in rules.js.
   solder:   { kind: 'gear', name: 'Soldering station', text: 'Some parts can be saved, not replaced. People with a burnt part they cannot let go of will find you.', price: 900, level: 4, appeal: 0 },

@@ -84,7 +84,7 @@ for (let i = 0; i < 24; i++) {
   for (const id of ['plan', 'hum']) D.openApp(ui, id); const desk = D.desktopHtml(k); look(desk, 'free desktop'); assert(!desk.includes('app-mail') && !desk.includes('Sell for'), 'free build still has mail or money');
   const [job] = s.jobs; const { pc } = job; const draw = (type, held) => { look(F.cardHtml({ state: s, job, money: k.money, tick: '', shut: false }), 'free card'); look(F.partsHtml({ pc, type, held, photo: () => 'x' }), `free parts, ${type}`); };
   for (let step = 0; step < 8; step++) {
-    const type = F.nextType(pc); const fits = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].water && !PARTS[id].loop && R.SLOT_IDS.some((x) => R.SLOTS[x].type === type && !R.whyNotFit(pc, id, x))); if (!fits.length) break; /* a slim case has no room for fans */ const id = fits[Math.floor(rng() * fits.length)]; draw(type, { id });
+    const type = F.nextType(pc); const fits = Object.keys(PARTS).filter((id) => PARTS[id].type === type && !PARTS[id].water && !PARTS[id].loop && (type !== 'cpu' || PARTS[id].graphics || PARTS[pc.parts.case.id].maxGpu) && R.SLOT_IDS.some((x) => R.SLOTS[x].type === type && !R.whyNotFit(pc, id, x))); if (!fits.length) break; /* a slim case has no room for fans */ const id = fits[Math.floor(rng() * fits.length)]; draw(type, { id });
     if (type === 'cooler') R.act(s, pc, R.targets(pc, 'install', 'paste').find((t) => t.kind === 'paste'), 'paste');
     pc.turned = R.twoSided(pc) && type === 'gpu'; const held = { id, broken: false, used: false }; R.act(s, pc, R.targets(pc, 'install', held).find((t) => t.kind === 'slot'), held); assert.equal(s.items.length, 0);
   }
@@ -104,7 +104,7 @@ assert.equal(new Set(Object.values(at).map((p) => `${p.x} ${p.y}`)).size, Object
 // The keyboard mat: every tab, for every size and with everything chosen once, with and without an order.
 for (const tab of ['size', 'case', 'mount', 'plate', 'switch', 'caps', 'colour', 'mods']) for (const id of Object.keys(tab === 'mods' ? KB.MODS : KB.PARTS_OF[tab])) {
   const kb = { ...KB.plainBoard(), ...(tab === 'mods' ? { mods: [id] } : { [tab]: id }) }; const html = keymatHtml({ mat: { kb, tab, note: '' }, want: id.length % 2 ? { sizes: ['k65'], sound: 'deep', feel: 'smooth', colour: 'milk' } : null, money: (n) => `$${n}`, free: id.length % 3 === 0 }); look(html, `keyboard mat, ${tab} ${id}`);
-  assert.equal(html.split('class="cap"').length - 1, KB.keysOf(kb.size).keys.length); if (id !== 'dome') assert(html.includes(`data-id="${id}"`)); else assert(!html.includes('data-id="dome"'), 'office rubber is for sale');
+  assert.equal(html.split('class="cap"').length - 1, KB.keysOf(kb.size).keys.length); assert.equal(html.includes(`data-id="${id}"`), !(tab === 'mods' ? KB.MODS : KB.PARTS_OF[tab])[id].shop, `${id} should ${KB.PARTS_OF[tab]?.[id]?.shop ? 'not ' : ''}be for sale`);
 }
 { // The soldering mat, with every kind of capacitor on it, before and after.
   const item = { id: 'pika60', broken: true, caps: ['plain', 'dusty', 'scuffed', 'new', ...R.BAD_CAPS] }; const s = R.newGame(rng); const html = solderHtml(item); look(html, 'mat'); assert.equal(new Set(html.match(/aria-label="[^"]*"/g).map((l) => l.replace(/\d+/, ''))).size, 7, 'two kinds sound the same');

@@ -1,18 +1,18 @@
 # Processors, memory, drives, screens and the small things.
 # ---- Processors ----
 LID = D(0xdfe4e6); GREEN = P(0x2f6a49)
-for sock, (w, h) in {'E1': (0.444, 0.444), 'K1': (0.444, 0.444), 'V2': (0.417, 0.5), 'F3': (0.675, 0.85)}.items():
-    C = thing(f'cpu {sock}'); band = {'V2': 0x2f5f9e, 'E1': 0xb8532f, 'K1': 0x2f8f6a, 'F3': 0x5b4bd6}[sock]
+for sock, (w, h) in {'E1': (0.444, 0.444), 'K1': (0.444, 0.444), 'V2': (0.417, 0.5), 'F3': (0.675, 0.85), 'A1': (0.675, 0.85)}.items():
+    C = thing(f'cpu {sock}'); band = {'V2': 0x2f5f9e, 'E1': 0xb8532f, 'K1': 0x2f8f6a, 'F3': 0x5b4bd6, 'A1': 0x4c9a3c}[sock]
     key = [(-w / 2 + 0.03, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2), (-w / 2, -h / 2 + 0.03)]; plate(C, key, [], 0.012, GREEN, z=0.002, edge=0.002)
     if sock == 'E1': lids = [rr(0.372, 0.372, 0.03)]
     if sock == 'V2': lids = [rr(0.3, 0.42, 0.02)]; [box(C, 0.05, 0.26, 0.026, s * 0.172, 0, 0.02, LID, 0.008) for s in (-1, 1)]
     if sock == 'K1':  # bites out of the edge of its lid
         r = 0.186; a, b, d = 0.052, 0.12, 0.05; side = [(-r, r), (-b, r), (-b, r - d), (-a, r - d), (-a, r), (a, r), (a, r - d), (b, r - d), (b, r)]; lids = [[p for k in range(4) for p in [(x * math.cos(-k * HALF) - y * math.sin(-k * HALF), x * math.sin(-k * HALF) + y * math.cos(-k * HALF)) for x, y in side]][::-1]]
         for k in range(4): T = Matrix.Rotation(k * HALF, 4, 'Z'); [put(box(C, 0.034, 0.018, 0.016, 0, 0, 0, P(0xb59b6c), 0.003), *(T @ Vector((s * 0.086, 0.165, 0.014))), rot=(0, 0, k * HALF)) for s in (-1, 1)]
-    if sock == 'F3': lids = [rr(0.567, 0.714, 0.03)]; [box(C, 0.16, 0.085, 0.05, s * 0.23, 0, 0.034, LID, 0.008) for s in (-1, 1)]
+    if sock in ('F3', 'A1'): lids = [rr(0.567, 0.714, 0.03)]; [box(C, 0.16, 0.085, 0.05, s * 0.23, 0, 0.034, LID, 0.008) for s in (-1, 1)]
     plate(C, lids[0], [], 0.03, LID, z=0.02, edge=0.004)
     inner = [(x * 0.9, y * 0.92) for x, y in lids[0]]; plate(C, inner, [], 0.034, LID, z=0.048, edge=0.01, seg=1)
-    k = 1.35 if sock == 'F3' else 1; n = 1.7 if sock == 'F3' else 1; top = 0.0655
+    k = 1.35 if sock in ('F3', 'A1') else 1; n = 1.7 if sock in ('F3', 'A1') else 1; top = 0.0655
     quad(C, 0.2 * k, 0.05 * n, 0, 0.09 * n, top, R(band)); [quad(C, (0.24 - i * 0.05) * k, 0.014 * n, -0.02 * k, (0.02 - i * 0.045) * n, top, R(0x7a858c)) for i in range(3)]; [quad(C, 0.014 * k, 0.014 * n, 0.07 * k + i * 0.02 * k, -0.115 * n, top, R(0x7a858c)) for i in range(3)]
     o = turned(C, [(0.02, 0), (0.02, 0.003), (0.001, 0.003)], 0.03 - w / 2 + 0.012, 0.03 - h / 2 + 0.012, 0.008, GOLD, sides=3)
     for y in (-h / 2 + 0.016, h / 2 - 0.016): times(box(C, 0.014, 0.008, 0.008, -w / 2 + 0.09, y, 0.011, P(0xb59b6c), 0.002), int((w - 0.16) / 0.03), 0.03)
@@ -86,3 +86,7 @@ C = thing('hdd pantry2'); steel = SH(0xc3cbd0)  # a flat drive on a tray of its 
 for s in (-1, 1): plate(C, rr(0.32, 1.1, 0.03), [rr(0.09, 0.26, 0.04, 0, z, 2) for z in (-0.32, 0.0, 0.32)], 0.04, D(0x59636b), x=s * 0.78, edge=0.006, axis='x')
 plate(C, rr(1.54, 1.06, 0.04), [rr(0.2, 0.5, 0.06, x, 0, 3) for x in (-0.6, 0.6)], 0.03, D(0x59636b), y=-0.1, edge=0.006, axis='y'); box(C, 1.11, 0.08, 0.78, 0, -0.04, 0, D(0x2c3136), 0.02, 2); plate(C, rr(0.98, 0.66, 0.03), [], 0.008, CR, y=0.004, edge=0.002, axis='y'); words(C, 'PANTRY', 0.16, 0, 0.0085, -0.06, PAPER, '+y')
 [cyl(C, 0.045, 0.004, -0.3 + i * 0.2, 0.0105, 0.18, R((0xf2ead6, 0xb3261e, 0xf0b429, 0x4c7d43)[i]), 'y', 14, 0) for i in range(4)]; [cyl(C, 0.03, 0.012, x, 0.0, z, SH(0x8b979f), 'y', 8) for x in (-0.5, 0.5) for z in (-0.34, 0.34)]  # four jars on a shelf
+C = thing('ssd pug2000'); k = P(0x23272b)  # short and square, on a rail that reaches the screw
+plate(C, [(-0.445, -0.1225), (-0.445, 0.02), (-0.41, 0.02), (-0.41, 0.045), (-0.445, 0.045), (-0.445, 0.1225), (-0.12, 0.1225), (-0.12, -0.1225)], [], 0.02, k, edge=0.002); times(quad(C, 0.03, 0.007, -0.428, -0.115, 0.0105, GOLD), 12, 0, 0.0115); box(C, 0.2, 0.19, 0.022, -0.26, 0, 0.02, P(0x0f1315), 0.004); plate(C, rr(0.22, 0.2, 0.012), [], 0.004, CR, x=-0.26, z=0.033, edge=0.001)
+box(C, 0.56, 0.09, 0.014, 0.17, 0, 0, SH(0xaeb8bf), 0.004); plate(C, circ(0.05, 0.445, 0, 14), [circ(0.02, 0.445, 0, 10)], 0.014, SH(0xaeb8bf), edge=0.003); [plate(C, circ(r, -0.26 + x, y, 12), [], 0.003, R(q), z=0.0365, edge=0) for x, y, r, q in ((0, 0, 0.055, 0x8a6a48), (-0.045, 0.045, 0.02, 0x3a2a20), (0.045, 0.045, 0.02, 0x3a2a20), (0, -0.012, 0.024, 0x1b1512))]
+C = things['screen noticeboard']; [cyl(C, 0.03, 0.03, s * 0.88, 0.2 * t, 0.05, P(q), 'z', 12, 0.008) for s, t, q in ((-1, 1, 0xb3261e), (1, 1, 0xf0b429), (-1, -1, 0x3f9bd8), (1, -1, 0x4c9a3c))]  # drawing pins

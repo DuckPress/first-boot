@@ -34,9 +34,9 @@ for k, c in enumerate((0xe58aa8, 0xf2b6c8)):
     o = grid(C, rows, col(c, 0.4, 0.6)); o.modifiers.new('t', 'SOLIDIFY').thickness = 0.014; o.matrix_world = Matrix.Rotation(k * TAU / 44, 4, 'Z'); times(o, 22, turn=TAU / 22)
 ringy(C, 0.44, 0.022, 0, 0, h * 0.92, SH(0xd9dfe3), sides=40)
 # Towers
-for id in ('tower', 'whisper', 'stubby'):
-    C = thing(f'cooler {id}'); h = h_of(id); pale = id == 'whisper'; c = D(0xe9ecec) if pale else SH(0xd2d9dd); pm = D(0xe9ecec) if pale else COPPER; base(C, 0.5, 0.11); hold(C); loops(C, (-0.2, 0.02), (0.42, 0.15), h - 0.03, pm)
-    spots = [(x, s * y) for x in (-0.2, 0.02) for y in (0.42, 0.15) for s in (-1, 1)]; fin(C, -0.1, 0.6, 1.36, 0.5, h - 0.07, c, spots, wave=0.0 if pale else 0.035, teeth=5 if not pale else 1); lid(C, -0.1, 0.62, 1.38, h - 0.045, D(0xf4f5f4) if pale else BLACKM, 0.03, {'tower': 'TOWER', 'whisper': 'whisper', 'stubby': 'STUBBY'}[id], R(0x9db0a4 if pale else 0x8b979f))
+for id in ('tower', 'whisper', 'stubby', 'thermotower'):
+    C = thing(f'cooler {id}'); h = h_of(id); pale = id == 'whisper'; c = D(0xe9ecec) if pale else D(0x3a4046) if id == 'thermotower' else SH(0xd2d9dd); pm = D(0xe9ecec) if pale else COPPER; base(C, 0.5, 0.11); hold(C); loops(C, (-0.2, 0.02), (0.42, 0.15), h - 0.03, pm)
+    spots = [(x, s * y) for x in (-0.2, 0.02) for y in (0.42, 0.15) for s in (-1, 1)]; fin(C, -0.1, 0.6, 1.36, 0.5, h - 0.07, c, spots, wave=0.0 if pale else 0.035, teeth=5 if not pale else 1); lid(C, -0.1, 0.62, 1.38, h - 0.045, D(0xf4f5f4) if pale else BLACKM, 0.03, {'tower': 'TOWER', 'whisper': 'whisper', 'stubby': 'STUBBY'}.get(id), R(0x9db0a4 if pale else 0x8b979f))
     for s in (-1, 1): wire(C, [(0.52, s * 0.62, h - 0.3), (0.4, s * 0.68, h - 0.32), (0.0, s * 0.68, h - 0.6), (0.0, s * 0.68, 0.95), (0.4, s * 0.68, 0.72), (0.52, s * 0.62, 0.7)], 0.011, SH(0xaeb8bf), sides=5, steps=2)  # the clips of the fan
 for id in ('twin', 'glacier', 'frost', 'frostmax'):
     C = thing(f'cooler {id}'); h = h_of(id); p = PARTS[id]; lit = p.get('leds'); c, cap, ink = (D(0x30363b), D(0x14171a), 0x8fd0d8) if lit else (SH(0xd2d9dd), D(0x2f5f9e), 0xe9ecee) if id == 'glacier' else (D(0x2c3136), D(0x1b1f23), 0x8b979f)
@@ -92,3 +92,5 @@ for x in (-0.54, 0.2):
     times(box(C, 0.4, 0.014, h - 0.72, x, -0.6, 0.56 + (h - 0.72) / 2, SH(0xc3cbd0), 0.002), 11, 0, 0.12); times(box(C, 0.38, 1.2, 0.006, x, 0, 0.58, SH(0xd9dfe3), 0.001), int((h - 0.76) / 0.045), 0, 0, 0.045)
     box(C, 0.44, 1.34, 0.12, x, 0, h - 0.07, dk, 0.03, 2); [turned(C, [(0.05 + 0.02 * k, 0), (0.03 + 0.02 * k, 0.02)], x, -0.4 + k * 0.4, h - 0.01, SH(0x7fb2c9), sides=16) for k in range(3)]
 words(C, 'GEYSER', 0.13, 0.2, 0, h - 0.008, R(0xc9d1d6), font_turn=HALF)
+C = things['cooler thermotower']; h = h_of('thermotower'); glass = clear(0xeaf6fa, 0.35)  # an old glass thermometer up its side
+turned(C, [(0.03, 0), (0.03, 0.8), (0.001, 0.82)], -0.1, -0.71, 0.58, glass, sides=14); cyl(C, 0.012, 0.6, -0.1, -0.71, 0.88, P(0xc2282d), sides=8); turned(C, [(0.001, 0), (0.04, 0.015), (0.05, 0.05), (0.03, 0.09)], -0.1, -0.71, 0.5, P(0xc2282d), sides=14)

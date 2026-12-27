@@ -123,7 +123,7 @@ const MAKERS = {
   // Each motherboard has its own print. Coordinates are millimetres from the top left corner.
   board: (id) => {
     const tall = id === 'moss' || id === 'slate' ? 244 : 305; const S = 4;
-    const base = { moss: 0x1f6b35, slate: 0x17181a, slatepro: 0x2b2c2b, flint: 0x141619, basalt: 0xdfe2e4, basaltpro: 0x0d0e11, veil: 0xeff0ee, anvil: 0x121110, flagstone: 0x17503a }[id];
+    const base = { moss: 0x1f6b35, slate: 0x17181a, slatepro: 0x2b2c2b, flint: 0x141619, basalt: 0xdfe2e4, basaltpro: 0x0d0e11, veil: 0xeff0ee, anvil: 0x121110, flagstone: 0x17503a, pergola: 0x3a2f24 }[id];
     const light = base > 0x808080;
     return paint(244 * S, tall * S, (g) => {
       g.scale(S, S);

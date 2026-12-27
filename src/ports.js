@@ -15,7 +15,7 @@ function rowsOf(board) {
   if (board.rows) return board.rows;
   const rows = board.price < 100 ? ['kv', 'uu', 'h', 'uu', 'l', 'gbp'] : board.price < 200 ? ['kd', 'uu', 'h', 'uu', 'uc', 'l', 'gbp'] : board.price < 300 ? ['uu', 'dh', 'uu', 'uc', 'uu', 'l', 'gbp'] : ['uu', 'dh', 'uu', 'uu', 'cc', 'uu', 'll', 'gbp'];
   const own = board.wifi ? [...rows.slice(0, -1), 'aa', rows.at(-1)] : rows;
-  return board.socket === 'F3' ? own.map((r) => r.replace(/[dhv]/g, 'u')) : own; // those processors cannot draw
+  return ['F3', 'A1'].includes(board.socket) ? own.map((r) => r.replace(/[dhv]/g, 'u')) : own; // those processors cannot draw
 }
 const cardRow = (card) => (card.speed < 90 ? 'dh' : 'dddh');
 

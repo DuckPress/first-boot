@@ -201,7 +201,7 @@ export function whyNotFit(pc, id, slot) {
   if (slot === 'gpu' && !box.maxGpu) return `${box.name} has no room for a graphics card.`;
   if (slot === 'psu' && box.small && !p.small) return `${box.name} only takes small power supplies.`;
   const chip = slot === 'cpu' ? p : part(pc, 'cpu'); const lid = slot === 'cooler' ? p : part(pc, 'cooler');
-  if ((slot === 'cpu' || slot === 'cooler') && chip?.socket === 'F3' && lid && !lid.wide) return `${lid.name} is too small to cover ${chip.name}.`;
+  if ((slot === 'cpu' || slot === 'cooler') && ['F3', 'A1'].includes(chip?.socket) && lid && !lid.wide) return `${lid.name} is too small to cover ${chip.name}.`;
   const card = slot === 'gpu' ? p : part(pc, 'gpu'); const psu = slot === 'psu' ? p : part(pc, 'psu');
   if ((slot === 'gpu' || slot === 'psu') && card?.thick > thickest(box, psu)) return `${card.name} is ${card.thick - thickest(box, psu)} mm too thick for ${box.name}${box.thickBig && psu && !psu.small ? ' over a standard power supply' : ''}.`;
   if (p.type === 'card') {
@@ -223,6 +223,7 @@ export function whyNotFit(pc, id, slot) {
   if ((p.type === 'hdd' && (part(pc, 'cooler')?.loop || pc.parts.pump || pc.parts.tank)) || ((p.loop || p.type === 'pump' || p.type === 'tank') && pc.parts.hdd)) return 'The tank of a water loop stands where a big drive goes.';
   if (p.type === 'screen' && box.shape) return `${box.name} is too slim for a screen.`;
   if (p.type === 'screen' && p.wide > 90 && sizeOf(box) === 'ITX') return `${p.name} is too wide for ${box.name}.`;
+  if (p.type === 'screen' && p.wide > 110 && sizeOf(box) !== 'ATX') return `${p.name} is too wide for ${box.name}.`;
   if (p.type === 'fan' && box.places?.length === 0) return `${box.name} is too slim for fans.`;
   if (p.type === 'fan' && box.places && !box.places.includes(slot)) return `${box.name} has no place for a ${SLOTS[slot].name}.`;
   if (slot === 'cpu' && p.socket !== board.socket) return `${p.name} needs socket ${p.socket}. ${board.name} has ${board.socket}.`;

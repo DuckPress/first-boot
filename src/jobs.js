@@ -175,12 +175,12 @@ function coolest(pc, level, more = {}) {
 function newChip(pc, level, rng, key, goal, more) {
   const now = part(pc, 'cpu');
   const options = [];
-  for (const cpu of idsOf('cpu', level)) {
+  for (const cpu of idsOf('cpu', level).filter(everyday)) {
     const p = PARTS[cpu];
     if (p[key] < now[key] * more || p.speed < now.speed || (!pc.parts.gpu && !(p.graphics >= now.graphics))) continue;
     let plan = { cpu };
     if (p.socket !== now.socket) {
-      const board = idsOf('board', level).filter((id) => PARTS[id].socket === p.socket && rank(PARTS[id]) <= rank(part(pc, 'case')) && PARTS[id].fans >= FAN_SLOTS.filter((s) => pc.parts[s]).length)[0];
+      const board = idsOf('board', level).filter((id) => everyday(id) && PARTS[id].socket === p.socket && rank(PARTS[id]) <= rank(part(pc, 'case')) && PARTS[id].fans >= FAN_SLOTS.filter((s) => pc.parts[s]).length)[0];
       const stick = board && (PARTS[board].ram === part(pc, 'ram1').ram ? pc.parts.ram1.id : idsOf('ram', level).find((id) => PARTS[id].ram === PARTS[board].ram && PARTS[id].gb >= part(pc, 'ram1').gb));
       if (!stick) continue;
       plan = { cpu, board, ...(stick === pc.parts.ram1.id ? {} : { ram1: stick, ...(pc.parts.ram2 ? { ram2: stick } : {}) }) };
@@ -389,7 +389,7 @@ Object.assign(JOBS, {
   } },
   keys: { level: 2, gear: 'keymat', xp: 110, days: 5, mail: true, make(pc, level, rng) {
     const [sound, feel] = pick([['deep', 'smooth'], ['deep', 'smooth'], ['deep', 'bump'], ['deep', 'click'], ['bright', 'smooth'], ['bright', 'bump'], ['bright', 'click'], ['quiet', 'smooth'], ['quiet', 'bump'], ['loud', 'click']], rng);
-    const [sizes, size] = pick([[['k60', 'k40'], 'My desk is tiny, so no arrows and no extras'], [['k65', 'k75'], 'Small, but I need the arrows'], [['tkl', 'k75'], 'I want the top row, but no number pad'], [['full'], 'I work with numbers, so all the keys'], [['split'], 'My wrists hurt, so something that meets my hands'], [['k40', 'g40'], "I want a 40%, and yes, I do know what that means"], [['g40'], 'A 40% with the keys in a perfect grid, please']], rng);
+    const [sizes, size] = pick([[['k60', 'k40'], 'My desk is tiny, so no arrows and no extras'], [['k65', 'k75'], 'Small, but I need the arrows'], [['tkl', 'k75'], 'I want the top row, but no number pad'], [['full', 'k96'], 'I work with numbers, so all the keys'], [['split', 'alice', 'halves'], 'My wrists hurt, so something that meets my hands'], [['k40', 'g40'], "I want a 40%, and yes, I do know what that means"], [['g40'], 'A 40% with the keys in a perfect grid, please']], rng);
     const want = { sizes, sound, feel, ...(rng() < 0.4 ? { colour: pick(Object.keys(KB.COLOURWAYS), rng) } : {}) }; const { kb, cost } = KB.cheapest(want);
     return { words: { sound: KEY_WORDS[sound], feel: KEY_WORDS[feel], size, colour: want.colour ? ` And the colours of ${KB.COLOURWAYS[want.colour].name.toLowerCase()}, please.` : '' }, pay: 130 + cost * 1.1, upfront: cost, goals: { keys: want }, best: kb, fresh: true };
   } },

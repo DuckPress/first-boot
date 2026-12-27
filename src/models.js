@@ -183,7 +183,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // design has its own `metal`. Where things go is decided here, in millimetres.
 const PLASTICS = { // how each design dresses itself
   moss: { slot: 0x2b62c4, slot2: 0x1c1f22, choke: 0xc8a033, clip: 0xe9e4d8, plug: 0xe9e4d8 }, slate: { slot: 0x15191d, choke: 0x6b7278 }, slatepro: { slot: 0x3a3a37, choke: 0x6b7278, steel: true },
-  flint: { slot: 0x15191d, choke: 0x6b7278 }, basalt: { slot: 0xe9ecee, choke: 0xb8bfc4 }, basaltpro: { slot: 0x15191d, choke: 0x3a4046, steel: true }, veil: { slot: 0xe9ecee, choke: 0xb8bfc4 }, anvil: { slot: 0x15191d, choke: 0x8a5a30, steel: true }, flagstone: { slot: 0x2f6fb0, slot2: 0x15191d, choke: 0x6b7278, steel: true },
+  flint: { slot: 0x15191d, choke: 0x6b7278 }, basalt: { slot: 0xe9ecee, choke: 0xb8bfc4 }, basaltpro: { slot: 0x15191d, choke: 0x3a4046, steel: true }, veil: { slot: 0xe9ecee, choke: 0xb8bfc4 }, anvil: { slot: 0x15191d, choke: 0x8a5a30, steel: true }, flagstone: { slot: 0x2f6fb0, slot2: 0x15191d, choke: 0x6b7278, steel: true }, pergola: { slot: 0x4c7d43, slot2: 0xe9e4d8, choke: 0x8a5a30 },
 };
 function drawKitBoard(g, p) {
   const L = layout(p); const [x, y] = L.slots.board.at; const b = made(g, `kit board ${p.mini}`, p.color, -L.slots.board.size[0] / 2, L.slots.board.size[1] / 2, 0.03);
@@ -233,6 +233,7 @@ const COOLERS = {
   tower(g, h, p) {
     const look = p.pair ? { color: 0x9db0a4, frame: 0xf2f4f4, own: 'moth' } : { color: 0x59636b };
     const r = Math.min(0.61, (h - 0.16) / 2.15); const z = Math.min((h + 0.5) / 2, h - r * 1.075 + 0.03); sideFan(g, 0.34, z, r, look); if (p.pair) sideFan(g, -0.55, z, r, look); // never higher than the fins
+    if (p.leds) { const m = lamp(g, bar(0.42, 0.3, 0.012), -0.1, 0, h + 0.006); m.material.alphaMap = texture('badge', '°C|#ffffff|#000000'); m.material.alphaTest = 0.4; }
   },
   dual(g, h, p) {
     const color = p.leds ? 0x3a4249 : p.level > 4 ? 0x3f7fc4 : 0x4a5157; const z = Math.min((h + 0.5) / 2, h - 0.64); for (const x of [-0.36, 0.42]) sideFan(g, x, z, 0.62, { color });
@@ -241,11 +242,11 @@ const COOLERS = {
   low(g, h) { fan(g, 0.46, 0, 0, h - 0.075, { color: 0x7a5236, frame: 0xc9a77c, deep: 0.14, own: 'owl' }); },
   server(g, h) { fan(g, 0.24, 0.24, 0, h * 0.6, { square: false, hoop: false, wheel: true, color: 0x15181b, deep: 0.14 }); },
   geyser(g, h) { const z = Math.min((h + 0.5) / 2, h - 0.64); for (const x of [-0.8, 0.0, 0.42]) sideFan(g, x, z, 0.6, { color: 0x59636b, frame: 0x1d2125 }); },
-  mini(g, h, p) { if (p.only === 'Pit Pony') fan(g, 0.34, 0.1, 0, h * 0.6, { square: false, hoop: false, color: 0x59636b, deep: 0.16 }); else if (p.noise > 20) fan(g, 0.205, 0.16, 0, h * 0.55, { square: false, hoop: false, color: p.only === 'Pip' ? 0x3a4249 : 0xc3cbd0, deep: 0.12 }); },
+  mini(g, h, p) { if (['Pit Pony', 'Footstool'].includes(p.only)) fan(g, 0.34, 0.1, 0, h * 0.6, { square: false, hoop: false, color: 0x59636b, deep: 0.16 }); else if (p.noise > 20) fan(g, 0.205, 0.16, 0, h * 0.55, { square: false, hoop: false, color: p.only === 'Pip' ? 0x3a4249 : 0xc3cbd0, deep: 0.12 }); },
   arch(g, h) { fan(g, 0.62, -0.03, 0, h - 0.13, { color: 0x4a5157 }); },
   aio(g, h, p, at, plan) {
     const c = p.white ? 0xf0f2f1 : 0x1d2125; const o = plan.slots.cooler.at;
-    const body = made(g, 'pump head', c); body.name = 'body'; lamp(body, new THREE.TorusGeometry(0.375, 0.022, 6, 6), 0, 0, h + 0.012); // six-sided, with a lit rim
+    const body = made(g, 'pump head', c); body.name = 'body'; if (p.panel) { box(body, 0.92, 0.66, 0.05, 0x15181b, 0, 0, h + 0.05, { rough: 0.3, round: 0.03 }); panel(body, p.panel, 0, 0, h + 0.078, 0.84, 0.58, [0, 0, 0]); } lamp(body, new THREE.TorusGeometry(0.375, 0.022, 6, 6), 0, 0, h + 0.012); // six-sided, with a lit rim
     radiator(g, p.rad, { white: p.white, at, plan });
     const ends = radiatorPorts(p.rad, at, plan);
     ends.forEach((e, i) => {
@@ -288,6 +289,10 @@ function hoses(g, p, L, H, T, plan, at) {
     g.add(finish(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([s, ...mid, f]), 44, 0.062, 10), mat(black, { rough: 0.95 })), black, { rough: 0.95 }));
   });
 }
+// A small screen that belongs to a part and always shows the same picture.
+function panel(g, what, x, y, z, w, h, turn, up) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture('face', what) })); m.position.set(...(up === 'y' ? [x, z, y] : [x, y, z])); m.rotation.set(...turn); g.add(m); return m;
+}
 // The body of every card comes from Blender, with a round hole for each fan. What turns, glows or is printed is added here.
 function drawCard(g, p, id, slot, plan = ANY, at = 'top') {
   const L = mm(p.length); const H = mm(p.high); const T = mm(p.thick); const pale = !!p.shell; const shell = p.shell ?? 0x24282c; const low = -T + 0.01; // where the cover ends
@@ -304,6 +309,7 @@ function drawCard(g, p, id, slot, plan = ANY, at = 'top') {
   if (p.shape === 'still') { const z = H + 0.004; stripe(name(-T * 0.5, z, Math.min(0.2, T * 0.7)) + 0.05, L * 0.95, -T * 0.5, z); }
   if (p.shape === 'blower') { fans([[L - 0.55, 0.42]], -T + 0.03, 0x15181b, true); nameOn(g, p, 0.2, -T * 0.5, H + 0.004, Math.min(0.2, T * 0.72), { paper: 0xc3cbd0, ink: 0x1d2125 }); }
   if (p.shape === 'slim') { fans([0.27, 0.74].map((s) => [L * s, 0.62]), -T + 0.045, 0x3a4249); lit(L - 0.3 - name(-T * 0.62, H + 0.006, 0.22), L / 2 + 0.7, -T * 0.62); }
+  if (p.panel) panel(g, p.panel, L * 0.5, H * 0.5, 0.082, 0.62, 0.42, [-Math.PI / 2, 0, 0], 'y');
   if (p.shape === 'flagship') { fans([0.5, 1.5, 2.5].map((i) => [(L * i) / 3, 0.55]), low, 0x3a4249); const from = name(-T * 0.77, H + 0.024, 0.26) + 0.12; lit(L * 0.82, L * 0.5, 0.02, H + 0.02); lit(L - 0.2 - from, (from + L - 0.2) / 2, -T * 0.77, H + 0.03); }
   if (p.shape === 'water') nameOn(g, p, 0.14, -0.13, H + 0.006, 0.15, { paper: pale ? 0xeceeed : 0x1b1f23, ink: pale ? 0x3a4046 : 0xe9ecee });
   if (p.shape === 'hybrid') { fans([[L * 0.79, Math.min(0.5, H * 0.36)]], -T * 0.89, 0x3a4249); name(-T * 0.71, H + 0.004, 0.16, { paper: 0x24282c, ink: 0xe9ecee }); if (p.leds) lit(L * 0.34, L * 0.3, -T * 0.5); hoses(g, p, L, H, T, plan, at); }
@@ -325,10 +331,12 @@ function drawBrick(g, id, plan) {
 }
 export const DRAW = {
   psu(whole, p, id, slot, plan) {
+    const own = !p.flat && !p.brick && isCrafted(`psu ${id}`);
     if (p.brick) return drawBrick(whole, id, plan);
     if (p.flat) { const all = new THREE.Group(); whole.add(all); if (plan?.slim) all.rotation.x = Math.PI; pieces(all, `psu ${id}`); fan(all, 0.185, 0.835, 0, 0.17, { square: false, hoop: false, deep: 0.08, color: 0x2c3136 }).rotation.y = Math.PI / 2; nameOn(all, p, -0.5, 0, 0.462, 0.13, { paper: 0x3a4046, ink: 0xf4f6f7 }); return; }
     const c = { bare: 0x9aa4ab, black: 0x23272b, white: 0xe9ecec, best: 0x1b1f23, copper: 0xa8653c, pink: 0xf0b3c8 }[p.grade]; const small = p.small ? ' small' : ''; const [h, d, r] = p.small ? [0.71, 1.39, 0.46] : [0.96, 1.67, 0.7];
     const all = new THREE.Group(); whole.add(all); if (plan?.slim) all.rotation.x = Math.PI; // lying on its side in a slim case, it turns its fan to you
+    if (own) { pieces(all, `psu ${id}`); fan(all, id === 'sliver500' ? 0.2 : r, id === 'sliver500' ? 0.2 : 0, h / 2 - 0.115, 0, { square: false, hoop: false, deep: 0.15, color: 0x2c3136 }).rotation.x = -Math.PI / 2; nameOn(all, p, -0.46, id === 'sliver500' ? -0.02 : 0, (id === 'sliver500' ? 0.31 : d / 2) + 0.008, 0.12, { paper: 0x3a4046, ink: 0xf4f6f7 }); pieces(all, 'psu bundle black').forEach((m) => { m.scale.x = 0.616; }); return; }
     pieces(all, `psu ${{ white: 'hush', copper: 'hearth', pink: 'sorbet' }[p.grade] || 'brick'}${small}`, c); pieces(all, `psu mains${small}`);
     if (['bare', 'black'].includes(p.grade)) made(all, `psu bundle${p.grade === 'black' ? ' black' : ''}`, 0, p.small ? 0.007 : 0).scale.x = p.small ? 0.616 : 1; else pieces(all, `psu sockets${small}`); // one wide socket for the board and six narrow ones, or a bundle that cannot be unplugged
     if (!p.noise) pieces(all, 'psu fins', c); else {
@@ -341,7 +349,7 @@ export const DRAW = {
   ram(g, p) { pieces(g, `ram ${p.id}`); if (p.leds) lamp(g, bar(1.4, 0.07, 0.1), 0, 0, mm(p.tall) - 0.05).rotation.z = Math.PI / 2; },
   ssd(g, p) { pieces(g, isCrafted(`ssd ${p.id}`) ? `ssd ${p.id}` : p.sink ? 'ssd sink' : 'ssd', p.color ?? (p.sink ? 0x3a4046 : p.gb >= 1000 ? 0x2f6fb0 : 0xe9e4d8)); },
   hdd(g, p) { pieces(g, isCrafted(`hdd ${p.id}`) ? `hdd ${p.id}` : 'hdd', p.color); },
-  screen(g, p) { pieces(g, `screen ${p.id}`); },
+  screen(g, p) { pieces(g, `screen ${p.id}`).forEach((m) => { m.position.y -= p.drop || 0; }); },
   // A water loop from separate parts
   rad(g, p, id, slot, plan) { const s = slot || 'rad1'; radiator(g, p.rad, { white: p.white, at: RAD_AT[s], plan, o: plan.slots[s].at }); },
   pump(g, p) { pieces(g, `pump ${p.id}`); },
@@ -350,7 +358,7 @@ export const DRAW = {
   fits(g, p, id, slot) { const at = slot ? [[0, 0.49, 0.36], [0.2, -0.75, 0.45]] : [[-0.3, 0, 0], [0, 0, 0], [0.3, 0, 0], [-0.15, 0.3, 0], [0.15, 0.3, 0], [0, 0.6, 0]]; for (const v of at) made(g, `fitting ${p.hard ? 'hard' : p.bore.includes('16') ? '16' : '13'}`, p.color, ...v); },
   tube(g, p) { pieces(g, `tube ${p.id}`); }, // until they are joined up
   gpu: drawCard, card: drawSmallCard, mouse(g, p) { pieces(g, `mouse ${p.id}`); }, headset(g, p) { pieces(g, 'headset stand'); pieces(g, `headset ${p.id}`); },
-  fan(g, p, id, slot) { const f = fan(g, 0.62, 0, 0, 0, { color: p.color, frame: p.frame, own: p.id, leds: p.leds, deep: p.deep, turned: slot === 'fan1' || slot === 'fan2' }); if (slot === 'fan3') f.rotation.x = Math.PI / 2; else if (slot) f.rotation.y = -Math.PI / 2; },
+  fan(g, p, id, slot) { const f = fan(g, 0.62, 0, 0, 0, { color: p.color, frame: p.frame, own: p.id, leds: p.leds, deep: p.deep, turned: (slot === 'fan1' || slot === 'fan2') !== !!p.back }); if (slot === 'fan3') f.rotation.x = Math.PI / 2; else if (slot) f.rotation.y = -Math.PI / 2; },
   strip(g, p, id, slot, plan) {
     const s = new THREE.Group(); g.add(s); if (slot === 'strip2') s.rotation.z = Math.PI / 2; const L = Math.min(mm(p.length), Math.max(...plan.slots[slot || 'strip1'].size) - (slot === 'strip3' ? 0.1 : 0));
     made(s, 'strip', p.id === 'dots' ? 0xe9e4d8 : 0x15181b).scale.x = L; made(s, 'strip end', 0, -L / 2);
@@ -368,6 +376,7 @@ function drawOutside(g, p, closed) {
   const { top, bottom, front, depth, back = 0, midY, high } = layout(p); const size = isCrafted(`shell ${p.id}`) ? p.id : [top, bottom, front, depth, back].join(' ');
   pieces(g, `shell ${size}`, p.color); pieces(g, `front ${p.id}`, p.color);
   if (closed) { pieces(g, `side ${size}`, p.color); if (isCrafted(`${p.id} side`)) pieces(g, `${p.id} side`, p.color); }
+  if (p.front === 'glass') box(g, 0.03, high - 0.14, depth + 1.12 - 0.2, 0xbfe3ea, front + 0.115, midY, (depth - 1.12) / 2, { transparent: true, opacity: 0.13, rough: 0.04, depthWrite: false }).castShadow = false;
   if (p.front === 'smoked') box(g, 0.03, high - 0.14, depth + 1.12 - 0.2, 0x2a3138, front + 0.115, midY, (depth - 1.12) / 2, { transparent: true, opacity: 0.72, rough: 0.06, metal: 0.4 });
 }
 // What you plug in at the front: one small USB, two large ones, and sound. They stand just proud of the lid, one behind the other at `x`.

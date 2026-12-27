@@ -53,6 +53,7 @@ F = {
  'sparkler': dict(n=9, kw=dict(root=0.9, tip=0.6, sweep=0.8, far=0.87), ring=True, mark=lambda C, z: [box(C, 0.02 if k % 2 else 0.014, 0.21 if k % 2 == 0 else 0.13, 0.004, 0, 0, z, R(0x59636b), 0.001, rot=(0, 0, k * PI / 6)) for k in range(6)]),
 }
 F['barrel'] = dict(n=7, kw=dict(root=1.02, tip=0.95, sweep=0.5, twist=1.25, far=0.95), mark=lambda C, z: [plate(C, circ(r, n=24), [circ(r - 0.012, n=24)], 0.006, R(0xb98652), z=z, edge=0.001) for r in (0.14, 0.09)])
+F['somersault'] = dict(n=9, kw=dict(root=0.7, tip=0.9, sweep=-0.55, twist=-1.0, bend=-0.35, far=0.95), mark=lambda C, z: [wire(C, [(math.cos(a) * 0.1, math.sin(a) * 0.1, z) for a in [s + 0.35 * i for i in range(7)]], 0.012, R(0xe2683c), 5, 2) for s in (0, PI)])
 F['auroraw'] = F['aurora']
 for id, d in F.items(): C = thing(f'blades {id}'); blade(C, d['n'], CP, **d['kw']); d.get('ring') and band(C, CP, d['kw'].get('far', 0.93) + 0.008); C = thing(f'hub {id}'); hub(C, CP, d.get('sticker', 0xd9dfe3), d['mark'])
 
@@ -127,3 +128,11 @@ for z in (-0.452, 0.452): [box(C, 0.02, 0.3, 0.008, -0.6 + i * 0.09, 0, z, D(0x3
 plate(C, rr(0.4, 0.42, 0.03, 0, 0.17), [circ(0.19, 0, 0.17, 28)], 0.02, STEEL, x=0.842, edge=0.004, axis='x'); quad(C, 0.36, 0.36, 0.8355, 0, 0.17, BLACK, '+x'); m = len(C.objects); mains(C, 0.42, 0.86)
 for o in list(C.objects)[m:]: o.matrix_world = Matrix.Translation((-0.835, 0, 0)) @ o.matrix_world
 wire(C, [(0.83, 0, -0.25), (0.95, 0, -0.25), (1.02, 0.05, -0.2)], 0.06, P(0x15181b), sides=8, steps=3)
+def own_psu(name, w, h, d, r, mt, x=0, z=0):  # a supply of its own shape, on the plate that every small case expects
+    C = thing('psu ' + name); H0, D0 = 0.71, 1.39; box(C, 0.04, H0, D0, -0.535, 0, 0, STEEL, 0.008); box(C, w, h - 0.12, d, -0.53 + w / 2, h / 2 - H0 / 2 - 0.06 + (H0 - h) / 1 * 0.5, 0, mt, 0.02, 2); return C
+C = own_psu('brickt300', 1.08, 0.71, 0.86, 0.46, D(0x9aa4ab)); plate(C, rr(1.08, 0.86, 0.03), [circ(0.4, n=40)], 0.12, D(0x9aa4ab), x=0.01, y=0.295, edge=0.012, axis='y', seg=1); [box(C, 0.16, 0.12, 0.01, -0.42 + i * 0.19 - (j % 2) * 0.09, -0.24 + j * 0.15, s * 0.433, coat(0.5, 0.3, 0.8), 0.004) for i in range(6) for j in range(3) for s in (-1, 1) if -0.5 < -0.42 + i * 0.19 - (j % 2) * 0.09 < 0.5]
+C = own_psu('bricks1200', 1.11, 0.71, 1.38, 0.46, D(0x1b1f23)); plate(C, rr(1.11, 1.38, 0.03), [circ(0.49, n=44)], 0.12, D(0x1b1f23), y=0.295, edge=0.012, axis='y', seg=1); gold = SH(0xc99a2e); ringy(C, 0.505, 0.018, 0, 0.355, 0, gold, 'y', 48, 6); [box(C, 1.02, 0.02, 0.012, 0, y, s * 0.694, gold, 0.003) for y in (-0.3, 0.3) for s in (-1, 1)]; [cyl(C, 0.024, 0.014, -0.5 + i * 0.2, y, s * 0.698, gold, 'z' if s > 0 else '-z', 8, 0.003) for i in range(6) for y in (-0.22, 0.22) for s in (-1, 1)]
+C = thing('psu sliver500'); box(C, 0.04, 0.71, 1.39, -0.535, 0, 0, STEEL, 0.008); m = SH(0xa8653c); box(C, 1.06, 0.6, 0.6, -0.0, -0.05, 0, m, 0.05, 3); plate(C, rr(1.06, 0.6, 0.06), [circ(0.23, 0.2, 0, 32)], 0.1, m, y=0.3, edge=0.012, axis='y', seg=1); cyl(C, 0.23, 0.01, 0.2, 0.25, 0, BLACK, 'y', 28, 0); times(box(C, 0.02, 0.012, 0.44, -0.44, 0.352, 0, D(0x5a3420), 0.003), 8, 0.05)
+for name in ('brickt300', 'bricks1200', 'sliver500'):
+    C = things['psu ' + name]; m = len(C.objects); mains(C, 0.71, 1.39)
+    for o in list(C.objects)[m:]: o.matrix_world = Matrix.Translation((-0.556, 0, 0)) @ o.matrix_world

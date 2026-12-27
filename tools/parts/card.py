@@ -64,10 +64,12 @@ for id, p in PARTS.items():
         shroud(C, x0, x1, H / 2 - h / 2, H / 2 + h / 2, low + T * 0.35, T * 0.7, fans, body, 0.16 if fam == 'pika' else 0.06, lip=body); motif(C, id, p, L * 0.96, H, low, fans, shell, acc, x0, H / 2 - h / 2)
         [wire(C, [(L * 0.2, -T * 0.2, z), (L * 0.9, -T * 0.2, z), (L * 0.95, -T * 0.28, z), (L * 0.9, -T * 0.36, z)], 0.03, COPPER, sides=7, steps=3) for z in (H * 0.35, H * 0.65)]; words(C, name, 0.2, L * 0.55, 0.0105, H * 0.55, R(0xd9dfe3), '+y', 0.001)
     if shape in ('dual', 'triple'):
-        n = 2 if shape == 'dual' else 3; fans = [((L * (i + 0.5)) / n, min(0.55, L / n / 2 - 0.075, H * 0.42)) for i in range(n)]; blossom = id == 'lynx80p'
+        n = 2 if shape == 'dual' else 3; fans = [((L * (i + 0.5)) / n, min(0.55, L / n / 2 - 0.075, H * 0.42)) for i in range(n)]; blossom = id in ('lynx80p', 'lynx70l')
         backplate(0.045, 0.03, col(0xdfe3e4, 0.4, 0.6) if pale else D(0x3a4046), R(0x59636b if pale else 0xc9d1d6)); lamella(C, 0.2, L - 0.08, 0.05, -T * 0.52, -T * 0.06, H * 0.03, H * 0.965, FINS); shroud(C, 0, L, 0, H, low + T * 0.28, T * 0.56, fans, body, 0.14 if fam == 'pika' else 0.07, lip=body)
         box(C, L * 0.62, T * 0.2, 0.05, L * 0.42, -T * 0.32, H - 0.02, body, 0.012); [wire(C, [(L * 0.72, y, H * 0.93), (L * 0.86, y, H * 0.945), (L - 0.09, y, H * 0.92), (L - 0.09, y, H * 0.75)], 0.03, COPPER, sides=7, steps=4) for y in (-T * 0.2, -T * 0.38)]
-        if p.get('timber'):  # walnut along the edge and on the back
+        if p.get('snap'):  # three fans in frames of their own, held by magnets
+            for x, r in fans: s = min(L / n - 0.04, H - 0.06); plate(C, rr(s, s, 0.09, x, H / 2), [circ(r + 0.035, x, H / 2, 30)], 0.05, col(0x2f353a, 0.4, 0.2), y=low - 0.018, edge=0.012, axis='y', seg=2); [cyl(C, 0.035, 0.012, x + sx * (s / 2 - 0.08), low - 0.046, H / 2 + sz * (s / 2 - 0.08), SH(0xc9a54a), '-y', 12, 0.003) for sx in (-1, 1) for sz in (-1, 1)]; plate(C, rr(0.2, 0.05, 0.02, x, H * 0.955), [], 0.02, acc, y=low - 0.05, edge=0.005, axis='y')
+        elif p.get('timber'):  # walnut along the edge and on the back
             oak = grain('card wood', 0xb98652, 0.5); planks(C, L * 0.56, T * 0.34, 0.04, L * 0.32, -T * 0.3, H + 0.012, oak, 'x', 0.012); planks(C, (L - open_) * 0.8, 0.02, H * 0.2, (L - open_) * 0.52, 0.066, H * 0.2, oak, 'x', 0.006); planks(C, (L - open_) * 0.8, 0.02, H * 0.2, (L - open_) * 0.52, 0.066, H * 0.8, oak, 'x', 0.006)
             [planks(C, 0.09, 0.026, H * 0.92, x, low - 0.002, H / 2, oak, 'z', 0.01) for x in (L / 3, L * 2 / 3)]
         elif blossom:  # five petals between the fans
@@ -89,7 +91,7 @@ for id, p in PARTS.items():
         lamella(C, 0.2, L - 0.12, 0.045, -T * 0.53, -T * 0.07, H * 0.08, H * 0.92, dk); shroud(C, 0.06, L - 0.06, 0.05, H - 0.05, -T + 0.072, 0.08, fans, dk, 0.04, 0.012, lip=st)
         [plate(C, stripe_(L * 0.505 + dx, H / 2 + s * H * 0.34, 0.05, 0.28, 0.08 * s), [], 0.02, acc, y=-T + 0.03, edge=0.005, axis='y') for s in (-1, 1) for dx in (-0.09, 0.03)]; words(C, name, 0.12, L * 0.505, 0.056, H * 0.5, acc, '+y', 0.002, HALF)
     if shape == 'flagship':
-        fans = [((L * i) / 3, 0.55) for i in (0.5, 1.5, 2.5)]; dk = col(0x1d2125, 0.4, 0.2); backplate(0.055, 0.05, D(0x2c3136), acc)
+        fans = [((L * i) / 3, 0.55) for i in (0.5, 1.5, 2.5)]; dk = col(0x1d2125, 0.4, 0.2); backplate(0.055, 0.05, D(0x2c3136), acc); p.get('panel') and plate(C, rr(0.78, 0.56, 0.04, L * 0.5, H * 0.5), [rr(0.63, 0.43, 0.01, L * 0.5, H * 0.5)], 0.04, SH(0xc99a2e), y=0.09, edge=0.01, axis='y', seg=2)
         lamella(C, 0.2, L - 0.07, 0.05, -T * 0.6, -T * 0.05, H * 0.02, H * 0.98, SH(0x9aa4ab)); shroud(C, 0, L, -0.02, H + 0.02, low + T * 0.22, T * 0.44, fans, dk, 0.1, 0.04, lip=dk); motif(C, id, p, L, H, low, fans, 0x1d2125, acc)
         [wire(C, [(0.3, y, H * 0.95), (L * 0.5, y, H * 0.96), (L - 0.2, y, H * 0.95), (L - 0.1, y, H * 0.85)], 0.034, COPPER, sides=7, steps=3) for y in (-T * 0.16, -T * 0.32, -T * 0.48)]
         [plate(C, stripe_(0.3 + k * 0.22, -T * 0.36, 0.05, T * 0.36, 0.1), [], 0.02, acc, z=H + 0.004, edge=0.004) for k in range(int((L - 0.5) / 0.22)) if not 0.55 < (0.3 + k * 0.22) / L < 0.7]
