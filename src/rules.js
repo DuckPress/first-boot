@@ -13,8 +13,8 @@ import { RANKS, REP, GOALS, GOAL_REP, FINALE, FINALE_LEVEL } from './goals.js';
 import { FAULTS, NAMES, REGULARS, SELLER_NOTES, REACTIONS, JUNK, OWN, SPAM, THANKS, FOUND_OUT, FOR_NOTHING, HONEST } from './people.js';
 import { THEMES, ledSlots, ledKey, whyNoPlug } from './style.js';
 import { openKit, assemble, partIds, screwCount, fitted, WHOLE, randomPc, styleOf, restyle, addFaults, priceOf, partsCost, round5, JOBS, JOB_TYPES, openJobs, brokenSlots, makeJob, clockText, checklist } from './jobs.js';
-import { GEAR_SLOTS, knobOf, turnOf, turnKnob, setRight, allWell, tryOut, shielded } from './desk.js';
-import { settingsOf, shareOf, stifled, pasteDegrees, pasteOf, isAluminium, BAYS, HENS, HALVES, teamChanged, teamWorks, REFUSED, CHARGES, nowOf, SPLITS } from './special.js';
+import { GEAR_SLOTS, knobOf, turnOf, turnKnob, setRight, tryOut, shielded } from './desk.js';
+import { shareOf, pasteDegrees, isAluminium, BAYS, HENS, HALVES, teamChanged, teamWorks, REFUSED, CHARGES, nowOf } from './special.js';
 export * from './jobs.js'; export * from './desk.js'; export * from './special.js';
 export { stops, joinsOf, looseEnds, closed, joinAll, craft, flowOf, airIn, bleed, rock, SPEEDS, speedOf, CARRIES, CARRIES_UP } from './loop.js';
 
@@ -391,7 +391,7 @@ export function linkOf(pc, kind) {
   const at = wiredTo(pc, 'net') || (pc.wires?.power ? '' : pc.last?.net || ''); const slow = part(pc, 'beside')?.passes || Infinity; const seen = !!pc.wires?.screen || (!pc.wires?.power && pc.last?.screen) || part(pc, 'beside')?.poses; // off the bench, what was seen there still counts
   const cards = [...EXTRA_SLOTS, 'gpu'].filter((s) => part(pc, s)?.gives === kind).map((slot) => {
     const p = pc.parts[slot]; const own = PARTS[p.id]; const n = slot.at(-1);
-    const state = p.crooked ? 'lost' : p.broken ? 'dead' : own.asleep && !p.taped ? 'asleep' : (neededCables(pc).includes(slot) && !pc.cables[slot] && slot !== 'gpu') || (own.feed && !pc.cables[`feed${n}`]) || (kind === 'net' && !at) ? 'bare' : kind === 'remote' && !seen ? 'blank' : 'ok';
+    const state = p.crooked ? 'lost' : p.broken ? 'dead' : own.asleep && !p.taped ? 'asleep' : (neededCables(pc).includes(slot) && !pc.cables[slot] && slot !== 'gpu') || (own.feed && !pc.cables[`feed${n}`]) || (['net', 'remote'].includes(kind) && !at) ? 'bare' : kind === 'remote' && !seen ? 'blank' : 'ok';
     const share = shareOf(pc, own); const rate = kind === 'net' ? Math.min(slow, at.startsWith(slot) ? own.rate : 1000) : own.rate * share;
     return { slot, id: p.id, state, share, rate: state === 'ok' ? rate : 0 };
   }).sort((a, b) => b.rate - a.rate);
@@ -568,7 +568,7 @@ export function act(state, pc, target, held) {
     state.items.splice(state.items.indexOf(held), 1);
     pc.parts[slot] = { ...held, screws: Array(screwCount(held.id, slot)).fill(false) };
     if (slot === 'case' && kitOf(pc)) { delete pc.parts.case.holds; if (held.holds && !Array.isArray(held.holds)) { Object.assign(pc.parts, held.holds); if (!ownerOf(held)) for (const p of Object.values(held.holds)) { delete p.keep; delete p.from; } } else openKit(pc, held.used, held.holds); /* a list is from an older save */ if (pc.parts.cooler && !pc.parts.cpu) { state.items.push(loose(pc.parts.cooler)); delete pc.parts.cooler; } /* it goes on last, over a chip that is yet to come */ if (pc.parts.cooler) { pc.paste = true; for (const c of neededCables(pc)) pc.cables[c] = true; } }
-    if (PARTS[held.id].twin) for (const h of HALVES) { const x = held.halves ? held.halves[h] : fitted('halfbrick', h, held.used); if (x) pc.parts[h] = x; }
+    if (PARTS[held.id].twin) for (const h of HALVES) { const x = held.halves ? held.halves[h] : fitted('halfbrick', h, held.used); if (x) pc.parts[h] = x; if (x && !ownerOf(held)) { delete x.keep; delete x.from; } }
     if (PARTS[held.id].rad) pc.parts[slot].at = RAD_AT[slot] || ['top', 'front'][i];
     if (isWet(held.id, slot)) { dryLoop(pc); openRing(pc, slot, false); }
     if (pc.tidy) untie(pc);
@@ -607,8 +607,7 @@ function actHot(state, pc, { kind, slot }, held) {
   return item;
 }
 // How long the tape machine measures a new tape. Taking it out and putting it back starts all over again.
-export const TAPE_TIME = 110; const tapeReady = (state) => (state.relaxed ? nowOf(state) + 1 : nowOf(state) + TAPE_TIME);
-export const tapeBusy = (state, pc) => pc.parts.beside?.until > nowOf(state);
+const TAPE_TIME = 110; const tapeReady = (state) => (state.relaxed ? nowOf(state) + 1 : nowOf(state) + TAPE_TIME);
 
 // The water bench pumps air into a loop and watches the needle. A tight loop passes at once, and needs no night on the shelf.
 export function airTest(state, pc) {
@@ -766,6 +765,7 @@ export function upgradeSave(old, rng = Math.random) {
   if (old?.v === 2) {
     // Shops saved before people came in have earned their name already.
     for (const [key, value] of Object.entries(newName(old.ratings))) old[key] ??= value;
+    if (old.coach && !Array.isArray(old.coach.seen)) delete old.coach; // nothing the guide can work with
     old.tally = { ...newName().tally, ...old.tally }; // newer counts start from nothing
     // Shops saved before lights and water loops existed have PCs without those fields.
     for (const j of [...old.inbox, ...old.jobs, ...old.market]) {
@@ -840,7 +840,7 @@ export function fromFile(text, rng = Math.random) {
     if (text.length > 3e6) return null;
     const { firstBoot, shop } = JSON.parse(text);
     if (firstBoot !== 1 || shop?.v !== 2 || !plain(shop)) return null;
-    const model = newGame(rng); shop.front ??= {}; shop.boxes ??= []; shop.later ??= []; shop.recent ??= []; // files from before parts came in boxes, mail at any time, and jobs that take turns
+    const model = newGame(rng); shop.front ??= {}; shop.boxes ??= []; shop.later ??= []; shop.recent ??= []; shop.brews ??= false; // files from before parts came in boxes, mail at any time, and jobs that take turns
     for (const key of Object.keys(model)) if (!['bench', 'event', 'school', 'contract'].includes(key) && kind(shop[key]) !== kind(model[key])) return null;
     const state = upgradeSave(shop, rng);
     const shaped = (list, shape) => list.every((x) => Object.entries(shape).every(([key, type]) => typeof x?.[key] === type));
@@ -870,7 +870,8 @@ function pay(state, amount, text, kind) {
   state.ledger = [...state.ledger, { day: state.day, amount, text, kind }].slice(-200);
 }
 function post(state, kind, from, subject, text, more = {}) {
-  state.mails = [...state.mails, { id: state.nextId++, day: state.day, kind, from, subject, text, read: false, ...more }].slice(-30);
+  const all = [...state.mails, { id: state.nextId++, day: state.day, kind, from, subject, text, read: false, ...more }];
+  state.mails = all.filter((m, i) => i >= all.length - 30 || standing(state, m)); // an offer waits its three days, however many receipts come in
 }
 const pick2 = (list, state) => list[state.ratings.length % list.length];
 function wordsFrom(state, { name, stars, style = 0, finale, charge, found, honest }) {
@@ -1298,7 +1299,7 @@ function settle(state, done) {
   if (done.extra) tally.rush += 1;
   if (done.loop) tally.loops += 1;
   if (done.neat) tally.neat += 1;
-  if (JOBS[done.type]?.gear) tally[done.type] += 1;
+  if (JOBS[done.type]?.gear) tally[done.type] = (tally[done.type] || 0) + 1;
   tally.style = Math.max(tally.style, done.style);
   if (done.school && done.school === state.school?.by && (state.school.done += 1) === SCHOOL.pcs) { // a late PC from an older order does not count
     done.bonus = state.school.bonus; pay(state, done.bonus, `Bonus from ${SCHOOL.name}`, 'jobs'); state.school = null;
@@ -1350,18 +1351,27 @@ function deliver(state, job) {
 // The price is never lower for a broken part, or giving up would be a free way to test one.
 export function missingParts({ pc, before, brokenBefore = [] }) {
   const worth = (type, id) => SLOT_IDS.filter((s) => SLOTS[s].type === type).reduce((sum, s) => sum + (PARTS[id(s)]?.price || 0), 0);
+  const whole = (slot) => pc.parts[slot]?.id !== before[slot] && PARTS[before[slot]]; // it went out in one piece, and its price covers what was inside
+  const inside = (s) => whole('case')?.kit?.[s] === before[s] || (HALVES.includes(s) && whole('psu')?.twin);
   return [...new Set(SLOT_IDS.map((s) => SLOTS[s].type))].reduce((owed, type) => owed + Math.max(0,
-    worth(type, (s) => before[s]) - worth(type, (s) => (!pc.parts[s]?.broken || brokenBefore.includes(s)) && pc.parts[s]?.id)), 0);
+    worth(type, (s) => !inside(s) && before[s]) - worth(type, (s) => (!pc.parts[s]?.broken || brokenBefore.includes(s)) && pc.parts[s]?.id)), 0);
 }
 
 // A PC of your own, or one you are building from nothing, holds only parts you paid for.
 const allYours = (job) => job.type === 'flip' || !Object.keys(job.before).length;
 // New parts that would leave with the customer's PC.
 export const leftInside = (job) => (allYours(job) ? [] : Object.values(job.pc.parts).filter((p) => !p.used));
+// What came as one thing stays one thing: a mini PC with its kit, and a power supply with its halves.
+function breakUp({ ...parts }) {
+  const tuck = (slot, name, inside) => { parts[slot] = { ...parts[slot], [name]: Object.fromEntries(inside.map((s) => [s, parts[s]])) }; for (const s of inside) delete parts[s]; };
+  const kit = PARTS[parts.case?.id]?.kit; if (kit) tuck('case', 'holds', Object.keys(kit).filter((s) => parts[s]?.id === kit[s]));
+  if (PARTS[parts.psu?.id]?.twin) tuck('psu', 'halves', HALVES.filter((h) => parts[h]));
+  return Object.values(parts).map(loose);
+}
 // The way out of a job you cannot afford or fix, so the shop never gets stuck. Your own PCs are broken up for parts.
 export function giveUp(state, job) {
   if (job.type === 'contract') { putAside(state, job); state.inbox.push(Object.assign(job, { pc: emptyPc(), due: undefined })); return; }
-  if (allYours(job)) state.items.push(...Object.values(job.pc.parts).map(loose));
+  if (allYours(job)) state.items.push(...breakUp(job.pc.parts));
   if (job.type !== 'flip') { pay(state, -(job.deposit + missingParts(job)), `Refund to ${job.name}`, 'jobs'); rate(state, job, 1, wordsFrom(state, { name: job.name, stars: 1 })); }
   dropJob(state, job);
 }
@@ -1373,6 +1383,7 @@ export const instead = (state, job) => (job.cannot ? state.display.findIndex((d)
 export function refuse(state, job, sell = false) {
   if (!job.cannot) { giveUp(state, job); return null; }
   const n = sell ? instead(state, job) : -1; const price = n < 0 ? 0 : resale(state, state.display[n].pc); if (n >= 0) state.display.splice(n, 1);
+  pay(state, -missingParts(job), `Parts missing from the PC of ${job.name}`, 'jobs');
   dropJob(state, job); const late = Math.max(0, -daysLeft(state, job)); const stars = Math.max(1, 5 - late);
   return settle(state, { type: job.type, name: job.name, stars, pay: REFUSED + price, due: REFUSED + price, refund: 0, tip: 0, extra: 0, style: 0, praise: 0, neat: 0, glass: 0, missed: false, late, lost: 0, xp: job.xp, loop: false, finale: 0, honest: true, inPerson: job.inPerson });
 }

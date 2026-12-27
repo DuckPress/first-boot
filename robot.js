@@ -16,7 +16,7 @@ export function robot(state, job, { did = () => {}, overnight = () => R.endDay(s
   const go = (mode, held, want) => {
     const t = look(mode, held, want);
     assert(t, `robot is stuck: ${job.type}, ${mode}`);
-    did(t.kind);
+    did(t.kind, t.slot);
     return R.act(state, pc, t, held);
   };
   const unpack = () => { for (const { id } of [...state.boxes]) { did('box'); R.openBox(state, id); } };

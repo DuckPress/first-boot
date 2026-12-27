@@ -12,7 +12,7 @@ if (process.env.FIRST_BOOT_DATA) app.setPath('userData', process.env.FIRST_BOOT_
 
 let window = null;
 function open() {
-  window = new BrowserWindow({ width: 1366, height: 768, minWidth: 640, minHeight: 480, show: false, backgroundColor: '#0f1214', title: 'First Boot', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.ico') });
+  window = new BrowserWindow({ width: 1366, height: 768, minWidth: 640, minHeight: 480, show: false, backgroundColor: '#0f1214', title: 'First Boot', icon: path.join(__dirname, 'icon.ico') });
   window.removeMenu();
   window.once('ready-to-show', () => { window.maximize(); window.show(); });
   window.webContents.on('before-input-event', (e, key) => { if (key.type === 'keyDown' && key.key === 'F11') { window.setFullScreen(!window.isFullScreen()); e.preventDefault(); } });

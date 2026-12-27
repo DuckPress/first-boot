@@ -18,7 +18,7 @@ function listens(o) { const heard = []; o.addEventListener = (type, run) => hear
 let card = null;
 globalThis.PretendRenderer = class {
   constructor({ canvas }) { this.domElement = canvas; this.shadowMap = {}; this.pictures = 0; this.ratio = 1; card = this; }
-  setAnimationLoop(run) { this.loop = run; } render() { this.pictures++; } setPixelRatio(r) { this.ratio = r; } getPixelRatio() { return this.ratio; }
+  setAnimationLoop(run) { this.loop = run; } render(place) { this.pictures++; this.place = place || this.place; } setPixelRatio(r) { this.ratio = r; } getPixelRatio() { return this.ratio; }
   setSize() {} clear() {} clearDepth() {} setRenderTarget() {} setViewport() {} getViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} getClearColor() {} getClearAlpha() { return 1; }
 };
 Object.assign(globalThis, listens({}), { matchMedia: () => ({ matches: false }), devicePixelRatio: 1, ResizeObserver: class { observe() {} } });
@@ -82,14 +82,14 @@ const pc = R.randomPc(5, rng); const same = () => R.targets(pc, 'remove');
   assert.equal(play(createPace(), 29, 14, 3000), 1, 'a slow screen makes the picture small'); assert.equal(play(createPace(), 16.7, 9, 3000), 1); const p = createPace(); assert.equal(play(p, 26, 24, 45), 0.9); assert.equal(play(p, 26, 24, 3000), 0.7); assert.equal(play(p, 16.7, 9, 45 * 400), 1);
 }
 { // High quality is given up on the title screen, for a card that stays too slow. Not for one that has to wake up first, and never during play.
-  saving.on = false; const real = performance.now; const tell = (view, cost) => { const { scene, run, slow } = start(); let t = 0; let n = 0; performance.now = () => t; card.getContext = () => ({ readPixels() { t += cost(n++); } }); scene.setView(view, true); scene.warm([]); run(1); performance.now = real; return slow.length; };
+  saving.on = false; const real = performance.now; const tell = (view, cost) => { const { scene, run, slow } = start(); let t = 0; let n = 0; performance.now = () => t; card.getContext = () => ({ readPixels() { if (!n) assert(card.shadowMap.needsUpdate, 'the speed is measured on a room that is not drawn yet'); t += cost(n++); } }); scene.setView(view, true); scene.warm([]); run(1); performance.now = real; return slow.length; };
   assert.equal(tell('title', (n) => (n < 20 ? 47 : 35)), 1, 'a slow card keeps high quality'); /* as measured in Firefox on Intel graphics */ assert.equal(tell('title', (n) => (n < 5 ? 59 : 11)), 0, 'a card that was asleep loses it'); assert.equal(tell('title', (n) => (n ? 11 : 1200)), 0); assert.equal(tell('bench', () => 47), 0, 'the quality changes during play');
 }
 { // The shutter goes up once, and not before everything has been shown to the graphics card.
   const { scene, run, ready } = start(); scene.setView('title', true); scene.warm([[pc, same()], [pc, same()]]); run(0.01); assert.equal(ready.length, 0, 'it opened too early'); run(3); assert.equal(ready.length, 1); scene.prepare(pc); run(3); assert.equal(ready.length, 1, 'it opened twice');
 }
 { // What has been shown to the graphics card once is not drawn below the floor again.
-  const { scene, run, built } = start(); scene.warm([[pc, same()]]); scene.prepare(pc); scene.setView('title', true); run(3); scene.prepare(pc); assert(!built(() => scene.prepare(pc)), 'the same parts were got ready twice');
+  saving.on = true; const { scene, run } = start(); scene.setView('title', true); scene.prepare(pc); run(0.02); const below = () => card.place.children.find((o) => o.position.y === -90).children.length; assert(below() > 0, 'nothing was got ready'); run(3); assert.equal(below(), 0); scene.prepare(pc); run(0.02); assert.equal(below(), 0, 'the same parts were got ready twice'); saving.on = false;
 }
 console.log('scene.js draws what has changed, and no more');
 process.exit();

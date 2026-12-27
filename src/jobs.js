@@ -17,7 +17,7 @@ export const idsOf = (type, level) => Object.keys(PARTS).filter((id) => PARTS[id
 export const screwCount = (id, slot) => PARTS[id].brick ? 0 : SLOTS[slot].screws + (PARTS[id].loop ? 5 : RAD_SLOTS.includes(slot) && PARTS[id].rad ? 2 : 0);
 export const fitted = (id, slot, used, at = RAD_AT[slot]) => ({ id, broken: false, used, ...(used && PARTS[id].asleep ? { taped: true } : {}), screws: Array(screwCount(id, slot)).fill(true), ...(at ? { at } : {}) });
 export const everyday = (id) => PARTS[id].gb !== 0 && !PARTS[id].loop && !PARTS[id].water && !PARTS[id].waterblock && !PARTS[id].vram && !PARTS[id].work; // loops, what hangs on them, and cards for work are only ever asked for by name
-export const idsFor = (gives, level) => Object.keys(PARTS).filter((id) => PARTS[id].gives === gives && PARTS[id].type !== 'gpu' && (!PARTS[id].work || gives === 'team') && PARTS[id].level <= level);
+export const idsFor = (gives, level) => Object.keys(PARTS).filter((id) => PARTS[id].gives === gives && PARTS[id].type !== 'gpu' && !PARTS[id].work && PARTS[id].level <= level);
 export const cardSpot = (pc, id) => EXTRA_SLOTS.find((s) => !whyNotFit(pc, id, s));
 // What comes with the case of a mini PC.
 export function openKit(pc, used, slots = Object.keys(part(pc, 'case').kit || {})) { for (const s of slots) pc.parts[s] = fitted(part(pc, 'case').kit[s], s, used); }
@@ -149,7 +149,7 @@ const WET_FAULTS = [{ low: true }, { slot: 'cooler' }];
 // Breaks a working PC and returns what the faulty parts are worth.
 export function addFaults(pc, count, level, rng) {
   const wet = part(pc, 'cooler').rad && !part(pc, 'cooler').loop;
-  const possible = [...(wet ? [...WET_FAULTS, ...WET_FAULTS] : []), ...FAULTS].filter((f) => (f.cable ? pc.cables[f.cable] : !f.slot || (pc.parts[f.slot] && !isFixed(pc, f.slot) && (f.slot !== 'board' || level >= 5))) && (!f.low || (part(pc, 'cooler').rad !== 360 && rank(part(pc, 'case')) === 2 && !pc.parts.fan1 && !pc.parts.fan2)));
+  const possible = [...(wet ? [...WET_FAULTS, ...WET_FAULTS] : []), ...FAULTS].filter((f) => (f.cable ? pc.cables[f.cable] : !f.slot || (pc.parts[f.slot] && !isFixed(pc, f.slot) && !part(pc, f.slot).made && (f.slot !== 'board' || level >= 5))) && (!f.low || (part(pc, 'cooler').rad !== 360 && rank(part(pc, 'case')) === 2 && !pc.parts.fan1 && !pc.parts.fan2)));
   let cost = 0;
   for (let n = 0; n < count; n++) {
     const [f] = possible.splice(Math.floor(rng() * possible.length), 1);
@@ -161,8 +161,10 @@ export function addFaults(pc, count, level, rng) {
   }
   return cost;
 }
-export const priceOf = (item) => (item.kb ? KB.costOf(item.kb) : PARTS[item.id].price); // a keyboard you built is worth what went into it
-export const partsCost = (pc) => SLOT_IDS.reduce((sum, s) => sum + (pc.parts[s] && part(pc, 'case')?.kit?.[s] !== pc.parts[s].id ? priceOf(pc.parts[s]) : 0), 0);
+// What is missing from a mini PC, or from a power supply in two halves, whose price covers everything that came inside.
+const lacks = (id, inside) => Object.entries(PARTS[id].kit || (PARTS[id].twin ? { half1: 'halfbrick', half2: 'halfbrick' } : {})).reduce((sum, [s, x]) => sum + (inside[s] ? 0 : PARTS[x].price), 0);
+export const priceOf = (item) => { const inside = item.holds || item.halves; return item.kb ? KB.costOf(item.kb) : PARTS[item.id].price - (inside && !Array.isArray(inside) ? lacks(item.id, inside) : 0); }; // a keyboard you built is worth what went into it
+export const partsCost = (pc) => SLOT_IDS.reduce((sum, s) => sum + (pc.parts[s] && !HALVES.includes(s) && part(pc, 'case')?.kit?.[s] !== pc.parts[s].id ? priceOf(pc.parts[s]) : 0), 0) - (part(pc, 'psu')?.twin ? lacks(pc.parts.psu.id, pc.parts) : 0);
 export const planCost = (plan) => Object.entries(plan).reduce((sum, [s, id]) => sum + (PARTS[plan.case]?.kit?.[s] === id ? 0 : PARTS[id]?.price || 0), 0); // a kit has its own things in it
 export const round5 = (n) => Math.ceil(n / 5) * 5;
 const specsGb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
@@ -200,7 +202,7 @@ function newChip(pc, level, rng, key, goal, more) {
 // Something the PC could not do before, or not well, and that takes a card in a spare slot, or a big drive.
 export function newCard(pc, level, rng, gives, pay) {
   if (linkOf(pc, gives).slot || (gives === 'wifi' && part(pc, 'board').wifi)) return null; // they have it already
-  const options = idsFor(gives, level).map((id) => [id, EXTRA_SLOTS.find((s) => !pc.parts[s] && withParts(pc, { [s]: id }))]).filter(([, slot]) => slot);
+  const options = idsFor(gives, level).filter((id) => !PARTS[id].asleep).map((id) => [id, EXTRA_SLOTS.find((s) => !pc.parts[s] && withParts(pc, { [s]: id }))]).filter(([, slot]) => slot);
   if (!options.length) return null;
   const [id, slot] = pick(options, rng); const { rate, price } = PARTS[id];
   return { words: { goal: GIVES[gives].say(rate) }, pay: pay + price * 1.12, plan: { [slot]: id }, goals: { cards: { [gives]: rate } } };
@@ -224,7 +226,7 @@ export const JOBS = {
   } },
   tuneup: { level: 2, xp: 75, days: 2, make(pc) { pc.virus = true; pc.dust.fill(true); return { pay: 135, goals: { virus: true, clean: true } }; } },
   replace: { level: 2, xp: 70, days: 3, make(pc, level, rng) {
-    const slot = pick(['gpu', 'psu', 'ssd', 'cooler'].filter((s) => pc.parts[s]), rng);
+    const slot = pick(['gpu', 'psu', 'ssd', 'cooler'].filter((s) => pc.parts[s] && !part(pc, s).made), rng); // nobody sells the fan of some mini PCs
     pc.parts[slot].broken = true;
     const p = part(pc, slot);
     return { words: { part: slot === 'ssd' ? 'main drive' : SLOTS[slot].name, name: p.name }, pay: 75 + p.price * 1.1, plan: { [slot]: pc.parts[slot].id } };
@@ -445,7 +447,7 @@ Object.assign(JOBS, {
   // Small, quiet and without a card, but fit for a light game: only a processor with good graphics can do that.
   lounge: { level: 5, xp: 170, days: 5, mail: true, make(pc, level, rng) {
     if (level < 5) return null; // before that no small board takes such a processor
-    const small = (p) => sizeOf(p) === 'ITX'; const next = assemble(level, rng, { case: small, board: small, cpu: (p) => p.graphics >= APU, gpu: false, cooler: (p) => !p.rad, kits: true });
+    const small = (p) => sizeOf(p) === 'ITX' && !p.bays; const next = assemble(level, rng, { case: small, board: small, cpu: (p) => p.graphics >= APU, gpu: false, cooler: (p) => !p.rad, kits: true });
     if (!next) return null;
     const goals = { size: 'ITX', nocard: true, noise: noise(next) + 2, score: Math.floor((benchmark(next) * 0.95) / 50) * 50, ram: ramGb(next), storage: part(next, 'ssd').gb };
     return { pay: partsCost(next) * 1.04 + 200, plan: partIds(next), goals, fresh: true };
@@ -481,7 +483,7 @@ Object.assign(JOBS, {
   // Three things to bring and two slots to put them in, so the board has to do one of them itself, and the graphics card has to be thin.
   broadcast: { level: 9, xp: 270, days: 6, mail: true, make(pc, level, rng) {
     if (!idsFor('capture', level).length) return null;
-    const next = assemble(level, rng, { case: (p) => sizeOf(p) === 'ATX', board: (p) => sizeOf(p) === 'ATX' && p.wifi, cpu: (p) => p.cores >= 8, gpu: (p) => !p.vram && p.speed >= 140 && p.thick <= SPARE.ATX[0], ram: (p) => p.gb >= 16, two: true });
+    const next = assemble(level, rng, { case: (p) => sizeOf(p) === 'ATX' && !p.bays, board: (p) => sizeOf(p) === 'ATX' && p.wifi, cpu: (p) => p.cores >= 8, gpu: (p) => !p.vram && p.speed >= 140 && p.thick <= SPARE.ATX[0], ram: (p) => p.gb >= 16, two: true });
     if (!next) return null;
     const cards = { wifi: 1200 };
     for (const [slot, gives, least] of [['card1', 'sound', 112], ['card2', 'capture', 1080]]) { const id = pick(idsFor(gives, level).filter((c) => PARTS[c].rate >= least), rng); if (!id) return null; next.parts[slot] = fitted(id, slot, false); cards[gives] = PARTS[id].rate; }
@@ -590,7 +592,7 @@ export function checklist(job) {
   if (goals.desk) for (const [slot, id] of Object.entries(goals.desk)) must(DESK_WISHES[id].name, pc.parts[slot] && !pc.parts[slot].broken && DESK_WISHES[id].ok({ ...part(pc, slot), ...pc.parts[slot] }));
   if (goals.keys) for (const [text, ok] of KB.wishes(pc.parts.keyboard?.kb, goals.keys)) must(text, ok);
   if (goals.tried) must('Everything plugged in, tried, and working', pc.tried && allWell(pc));
-  if (goalsWithoutPc(job)) return list; // there is no PC to look at
+  if (goalsWithoutPc(job)) { if (Object.keys(before).length) must('Everything they brought is still here', Object.keys(before).every((s) => pc.parts[s]?.id === before[s])); return list; } // there is no PC to look at
   if (goals.virus) must('No viruses', !pc.virus);
   if (goals.clean) must('No dust', !pc.dust.includes(true));
   if (goals.ram) must(`At least ${goals.ram} GB of memory`, ramGb(pc) >= goals.ram);

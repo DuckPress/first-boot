@@ -7,10 +7,11 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { box, disc, model, drawItem } from './models.js';
+import { box, model, drawItem } from './models.js';
 import { createPcView, free } from './pcview.js';
 import { createRoom, FLOOR } from './room.js';
 import { createHands } from './hands.js';
+import { createPressView } from './pressview.js';
 import { CornerPass, softenShadows } from './effects.js';
 import { improveGlow, halos } from './glow.js';
 import { drawWorld } from './depth.js';
@@ -23,7 +24,7 @@ import { wireEnds } from './benchtop.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPause, onFrame, onSound, onEnter, onSlow, onReady }) {
+export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPause, onFrame, onSound, onEnter, onSlow, onReady, onPress }) {
   softenShadows(); // before any material is made
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !saving.on, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = !saving.on;
@@ -61,7 +62,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
 
   // ---------- The PC on the bench ----------
   const pcView = createPcView(scene, { still, lit: true, wireEnds });
-  const pcGroup = pcView.group;
+  const pcGroup = pcView.group; const pressing = createPressView(pcView, { box }); // memory or a card on its way into its slot
   pcGroup.userData.go = 'bench';
   pcGroup.position.y = 0.52; // feet on the mat
   const moving = [];
@@ -98,7 +99,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
   // A closed PC, or the box of parts for one that is still to be built.
   function waitingPc(caseId, name) {
-    const g = new THREE.Group(); if (name) { const front = caseId ? new THREE.Box3().setFromObject(model('shelf', caseId)).max.z : 1.3; tag(g, name, 2.3, 0, 0.2, front + 0.03); }
+    const g = new THREE.Group(); if (name) { const b = caseId ? new THREE.Box3().setFromObject(model('shelf', caseId)) : null; const wide = b ? Math.min(2.3, (b.max.x - b.min.x) * 0.9, (b.max.y - b.min.y) * 1.8) : 2.3; tag(g, name, wide, b && wide < 2.3 ? (b.min.x + b.max.x) / 2 : 0, b ? Math.min(0.2, b.max.y - wide * 0.24) : 0.2, (b ? b.max.z : 1.3) + 0.03); } // small cases have small tags
     if (caseId) g.add(model('shelf', caseId)); else box(g, 4.4, 4.6, 2.6, 0xffffff, 0, -0.57, 0, { tex: 'card', tile: 2, rough: 0.95, round: 0.05 });
     return g;
   }
@@ -133,7 +134,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
   let drawnRoom = '';
   function setRoom({ pcs, boxes, spare = null, shown = [], keepsake = null, dark = false }) {
-    windows.forEach((w, i) => { const pc = shown[i] || null; if (w.pc !== pc || w.dark !== dark) { stale = 2; w.pc = pc; w.dark = dark; w.v.set(pc && { ...pc, on: !dark }); } });
+    windows.forEach((w, i) => { const pc = shown[i] || null; if (w.pc !== pc || w.dark !== dark) { stale = 2; w.pc = pc; w.dark = dark; w.v.set(pc && { ...pc, on: !dark }); w.v.shine(0); } });
     const same = JSON.stringify([pcs, boxes, spare, keepsake, room.annex.visible, room.store.visible]); if (same === drawnRoom) return;
     drawnRoom = same; stale = 2;
     free(second); second.clear();
@@ -151,7 +152,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     free(honour); honour.clear();
     if (keepsake) {
       // It has the top of the shelf to itself, until there is a showroom to put it in.
-      const next = room.annex.visible; const g = waitingPc(keepsake); g.scale.setScalar(SMALL); (next ? honour : waiting).add(g);
+      const next = room.annex.visible; const g = waitingPc(keepsake); g.scale.setScalar(SMALL); (next ? honour : room.store.visible ? more : waiting).add(g);
       if (next) { g.position.set(1.4, FLOOR + 4.42, 17.3); g.rotation.y = -2.2; box(honour, 1.9, 3, 1.9, 0xffffff, 1.4, FLOOR + 1.5, 17.3, { tex: 'wood', tone: 0xb98652, tile: 5, rough: 0.6 }); } else { g.position.set(0, 2.76, 0); g.rotation.y = TURNED; }
     }
     if (hold?.target.kind === 'box') stopHold();
@@ -168,7 +169,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   // Every swing knocks pieces out of the wall. They fall, bounce once and are swept up.
   const rubble = [];
   function smash(id, k) {
-    const wall = room.marks[id]; if (!wall) return; hands.reach({ x: 0, y: 0.1 }, 'push'); stale = 2; const mid = new THREE.Vector3(); wall.getWorldPosition(mid); wall.rotation.z = (k % 0.5 ? 1 : -1) * 0.012;
+    const wall = room.marks[id]; if (!wall) return; hands.swing(); stale = 2; const mid = new THREE.Vector3(); wall.getWorldPosition(mid); wall.rotation.z = (k % 0.5 ? 1 : -1) * 0.012;
     { const x = (k - 0.6) * 2.4; const h = box(wall, 0.9 + k * 0.7, 0.7 + k * 0.9, 0.03, 0x2a2521, x, 0.5 - k, -0.06, { rough: 1, round: 0 }); h.rotation.z = k * 2; } // a hole, with the dark behind it
     for (let i = 0; i < (still ? 0 : 8 + k * 14); i++) { const s = 0.18 + Math.random() * 0.34; const m = box(scene, s, s * 0.8, s * 0.6, i % 3 ? 0xd9d2c4 : 0xa9604a, mid.x + (Math.random() - 0.5) * 3, mid.y + (Math.random() - 0.5) * 3, mid.z - 0.3, { rough: 1, round: 0 }); m.castShadow = false; rubble.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 4, -2 - Math.random() * 5), t: 0 }); }
   }
@@ -182,9 +183,9 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   const player = { x: 0, z: 11, yaw: 0, pitch: -0.16 };
   // Where you end up standing when you step away from the bench or the desk.
   const STAND = { bench: { x: 0, z: 7.4, yaw: 0, pitch: -0.26 }, desk: { x: -8.4, z: 4.9, yaw: 0.45, pitch: -0.22 } };
-  const SOLID = [[-4.8, 4.8, -3.7, 2.6], [-14.6, -7.6, -3.6, 2.4], [6.4, 12.8, -5, -2.1], [8, 10, 9.1, 14.1], [13.3, 17, 11.7, 15], [-16.6, -14.2, -5, -2.4]]; // bench, desk, shelf, counter, armchair, coat stand
+  const SOLID = [[-4.8, 4.8, -3.7, 2.6], [-14.6, -7.6, -3.6, 2.4], [6.4, 12.8, -5, -2.1], [8, 10, 9.1, 14.1], [13.3, 17, 11.7, 15], [-16.6, -14.2, -5, -2.4], [-7.6, -4.8, -3.7, -1.4]]; // bench, desk, shelf, counter, armchair, coat stand, desk chair
   const PARCELS = [-13.3, -11.1, 7.2, 11.4]; const BENCH2 = [-4.4, 2, 11.2, 14.6]; const DISPLAY = [14.9, 17, -5, 4.8]; const STANDS = [13.7, 17, -5, 4.8];
-  const BACK = [[8.3, 14.9, 21.9, 25]]; const WET = [13.8, 17, 16.4, 22.4]; const PILLARS = [[-3.9, -2.9, 14.6, 15.7], [4.9, 5.9, 14.6, 15.7]];
+  const BACK = [[8.3, 14.9, 21.9, 25]]; const WET = [13.8, 17, 16.4, 22.4]; const KEPT = [0.5, 2.3, 16.4, 18.2]; const PILLARS = [[-3.9, -2.9, 14.6, 15.7], [4.9, 5.9, 14.6, 15.7]];
   const BODY = 1.1;
   const REACH = 11;
   let parcelsOut = false;
@@ -200,7 +201,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     || (room.store.visible && (within(x, z, 4.1, 6.3, 13, 17.5) || within(x, z, 4.4, 15.9, 16.5, 23.8)))
     || (room.whole && (within(x, z, -10.1, 12.1, 13, 17.5) || within(x, z, 1.5, 5, 16.5, 20.4)));
   const blocked = (x, z) => !inside(x, z)
-    || [...SOLID, ...(parcelsOut ? [PARCELS] : []), ...(room.bench2.visible ? [BENCH2] : []), ...(room.front.solid ? [room.plinth.visible ? STANDS : DISPLAY] : []), ...(room.store.visible ? BACK : []), ...(room.wet && room.store.visible ? [WET] : []), ...(room.whole ? PILLARS : [])].some(([x0, x1, z0, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);
+    || [...SOLID, ...(parcelsOut ? [PARCELS] : []), ...(room.bench2.visible ? [BENCH2] : []), ...(room.front.solid ? [room.plinth.visible ? STANDS : DISPLAY] : []), ...(room.store.visible ? BACK : []), ...(room.wet && room.store.visible ? [WET] : []), ...(room.whole ? PILLARS : []), ...(honour.children.length ? [KEPT] : [])].some(([x0, x1, z0, z1]) => x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY);
   const facing = () => new THREE.Vector3(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
   const eye = () => new THREE.Vector3(player.x, EYE + (still ? 0 : Math.abs(Math.sin(stride)) * 0.14 * walking), player.z);
   function turn(dx, dy) {
@@ -220,8 +221,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     const { x, z } = player;
     // A parcel can land where you stand, so someone already inside a solid may always walk out.
     const stuck = blocked(x, z);
-    if (stuck || !blocked(x + dx, z)) player.x += dx;
-    if (stuck || !blocked(player.x, z + dz)) player.z += dz;
+    if (stuck ? inside(x + dx, z) : !blocked(x + dx, z)) player.x += dx;
+    if (stuck ? inside(player.x, z + dz) : !blocked(player.x, z + dz)) player.z += dz;
     const moved = Math.hypot(player.x - x, player.z - z) / (pace * dt || 1);
     walking += (Math.min(moved, 1) - walking) * Math.min(dt * 10, 1);
     const foot = Math.floor(stride / Math.PI);
@@ -243,9 +244,11 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     let p; let t;
     if (name === 'room') { stride = 0; walking = 0; p = eye(); t = p.clone().add(facing().multiplyScalar(8)); } else {
       Object.assign(player, STAND[name] || { x: 10.4, z: 6.4, yaw: 1.05, pitch: -0.12 }); // the title and the door both start the day just inside, clear of the way in
+      if (stance === 'press' && pressing.on) VIEWS.press = pressing.from();
       [p, t] = VIEWS[name === 'bench' ? stance : name].map((v) => new THREE.Vector3(...v));
       // Pull back on narrow screens so the whole PC stays in frame.
       p.sub(t).multiplyScalar(Math.min(Math.max(1, 1.05 / camera.aspect), 1.8)).add(t);
+      if (name === 'bench') p.sub(t).clampLength(0, controls.maxDistance).add(t); // no further than the mouse wheel goes, or the picture jumps once it is there
       // At the desk, look at the monitor square on, so the page can lie exactly over its glass.
       if (name === 'desk') { room.monitor.getWorldPosition(t); p.copy(room.monitor.getWorldDirection(new THREE.Vector3())).multiplyScalar(deskDistance()).add(t); }
     }
@@ -274,17 +277,18 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
   const aim = (e) => ray.setFromCamera(new THREE.Vector2(...Object.values(toScreen(e.clientX, e.clientY))), camera);
   const up = (o, key) => { while (o && o.userData[key] === undefined) o = o.parent; return o?.userData[key]; };
+  const shows = (o) => { while (o?.visible) o = o.parent; return !o; }; // a thing in a hidden group is hidden too, but the ray does not know
   function targetAt(e) {
     aim(e);
     return pcView.pick(ray);
   }
   // The screen, the lamp and the radio on the bench. The PC in front of them comes first.
-  function thingAt(e) { aim(e); const hit = ray.intersectObjects([room.bench, pcGroup], true).find((h) => h.object.visible); const go = hit && up(hit.object, 'go'); return ['screen', 'lamp', 'radio'].includes(go) ? { kind: 'thing', slot: go, i: 0, label: '' } : null; }
-  function slotAt(e) { aim(e); return up(ray.intersectObject(pcGroup, true).find((h) => h.object.visible)?.object, 'slot'); }
+  function thingAt(e) { aim(e); const hit = ray.intersectObjects([room.bench, pcGroup], true).find((h) => shows(h.object)); const go = hit && up(hit.object, 'go'); return ['screen', 'lamp', 'radio'].includes(go) ? { kind: 'thing', slot: go, i: 0, label: '' } : null; }
+  function slotAt(e) { aim(e); return up(ray.intersectObject(pcGroup, true).find((h) => shows(h.object))?.object, 'slot'); }
   // What the player is looking at in the room, if it is close enough to use.
   function placeAt(at, reach = REACH) {
     ray.setFromCamera(new THREE.Vector2(at.x, at.y), camera); ray.far = reach; // what is too far away need not be looked through
-    const hit = ray.intersectObjects([...room.targets, room.looks, visitors.group, pcGroup, parcels], true).find((h) => h.object.visible); ray.far = Infinity;
+    const hit = ray.intersectObjects([...room.targets, room.looks, visitors.group, pcGroup, parcels], true).find((h) => shows(h.object)); ray.far = Infinity;
     return hit ? up(hit.object, 'go') : null;
   }
   let looking = null;
@@ -315,18 +319,20 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   let hold = null;
   let down = null;
   function startHold(target, x, y) { hold = { target, x, y, k: 0 }; }
-  function stopHold() { if (hold?.target.kind === 'box') lids.get(hold.target.go)?.open(0); else if (hold && onBench) { const s = pcView.screw(hold.target); const p = hold.target.slot === 'panel' ? onBench.panel : onBench.parts[hold.target.slot]; if (s?.userData.body && !p?.screws[hold.target.i]) s.userData.body.visible = false; } hold = null; onHover(null); }
+  function stopHold() { if (hold?.target.kind === 'box') { lids.get(hold.target.go)?.open(0); hands.setTool('none'); } else if (hold && onBench) { const s = pcView.screw(hold.target); const p = hold.target.slot === 'panel' ? onBench.panel : onBench.parts[hold.target.slot]; if (s?.userData.body && !p?.screws[hold.target.i]) s.userData.body.visible = false; } hold = null; onHover(null); }
   canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY };
     if (view === 'room' && !locked()) canvas.setPointerCapture(e.pointerId); // a drag may leave the canvas
     if (view === 'room' && locked() && looking?.startsWith('box:')) { down = null; use(); return; } // held down, like a screw
     if (view !== 'bench') return;
+    if (pressing.on) { if (e.pointerType !== 'touch') onPress('down'); return; }
     const t = targetAt(e);
     if (HELD.includes(t?.kind)) { controls.enabled = false; down = null; startHold(t, e.clientX, e.clientY); } // letting go is not a click
   });
   addEventListener('pointerup', (e) => {
     if (hold) stopHold();
-    if (!glide) controls.enabled = view === 'bench';
+    if (!glide) controls.enabled = view === 'bench' && !pressing.on;
+    if (pressing.on) { down = null; onPress('up'); return; }
     if (!down || e.target !== canvas) { down = null; return; }
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
@@ -340,7 +346,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     if (t && !HELD.includes(t.kind)) onAct(t);
     else if (!t) { const thing = thingAt(e); const slot = !thing && slotAt(e); if (thing) onGo(thing.slot); else if (slot) onMiss(slot); }
   });
-  addEventListener('pointercancel', () => { down = null; if (hold) stopHold(); if (!glide) controls.enabled = view === 'bench'; });
+  addEventListener('pointercancel', () => { down = null; if (hold) stopHold(); if (pressing.on) onPress('up'); if (!glide) controls.enabled = view === 'bench' && !pressing.on; });
   canvas.addEventListener('pointermove', (e) => {
     if (view === 'room') {
       if (locked()) turn(e.movementX * 0.0024 * mouseSpeed, e.movementY * 0.0024 * mouseSpeed);
@@ -350,6 +356,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     }
     if (view !== 'bench') return;
     hands.follow(toScreen(e.clientX, e.clientY));
+    // The part follows the mouse along its slot, and a finger that drags it.
+    if (pressing.on) { if (e.pointerType !== 'touch' || down) { const [x, y] = pressing.way(camera, canvas.clientWidth, canvas.clientHeight); onPress('move', (e.movementX * x + e.movementY * y) / (x * x + y * y)); } return; }
     if (hold || e.buttons || e.pointerType === 'touch') return;
     pointed = e;
   });
@@ -363,7 +371,7 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
   }
   canvas.addEventListener('pointerleave', () => { pointed = null; if (!hold) onHover(null); });
 
-  const hands = createHands({ box, disc, still, drawItem, reflections });
+  const hands = createHands({ still, drawItem, reflections });
   // Everything goes through the composer, except in compatibility mode: that smooths the edges once, on the finished picture. High quality adds shade in the
   // corners, sunbeams, and a glow round anything brighter than white.
   let fancy = false;
@@ -409,8 +417,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     onFrame(dt); hover(); if (rubble.length) fall(dt);
     if (hold?.target.kind === 'box') {
       const { go } = hold.target; const from = hold.k; hold.k += dt / 0.9; lids.get(go)?.open(Math.min(1, hold.k)); if (!from || (from < 0.65 && hold.k >= 0.65)) onSound(from ? 'part' : 'tape');
-      onHover({ target: hold.target, x: hold.x, y: hold.y, progress: Math.min(hold.k, 1) }); hands.reach({ x: 0.25, y: -0.62 }, 'push');
-      if (hold.k >= 1) { hold = null; onHover(null); onGo(go); } else if (looking !== go) stopHold();
+      onHover({ target: hold.target, x: hold.x, y: hold.y, progress: Math.min(hold.k, 1) }); hands.setTool('knife'); hands.reach({ x: 0.02, y: 0.12 - 0.5 * Math.min(1, hold.k / 0.65) }, 'slice');
+      if (hold.k >= 1) { hold = null; hands.setTool('none'); onHover(null); onGo(go); } else if (looking !== go) stopHold();
     } else if (hold) {
       hold.k += dt / holdTime;
       hold.click = (hold.click || 0) + dt;
@@ -440,8 +448,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
       camera.fov = glide.f0 + (glide.f - glide.f0) * k;
       camera.updateProjectionMatrix();
       camera.lookAt(controls.target);
-      if (glide.k === 1) { glide = null; controls.enabled = view === 'bench'; }
-    } else if (view === 'bench') controls.update();
+      if (glide.k === 1) { glide = null; controls.enabled = view === 'bench' && !pressing.on; }
+    } else if (view === 'bench') { if (!pressing.on) controls.update(); }
     else if (view === 'title' && !still) { const [p] = VIEWS.title; camera.position.set(p[0] + Math.sin(now / 9000) * 3.2, p[1] + Math.sin(now / 13000) * 0.5, p[2]); camera.lookAt(controls.target); }
     else if (view === 'room') {
       if (busy()) keys.clear();
@@ -471,8 +479,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     // At the desk the page covers the monitor, and only the wall behind it shows. A few pictures a second are plenty.
     if (view === 'desk' && !glide && drawn && now - drawn < 150) return;
     drawn = now;
+    if (stale > 0) { renderer.shadowMap.needsUpdate = true; stale--; } // before the chores: until there are shadows once, the graphics card refuses to draw the room, and `hopeless` would time an empty picture
     chore();
-    if (stale > 0) { renderer.shadowMap.needsUpdate = true; stale--; }
     // Whoever walks in has a quick look round before the first picture. Otherwise the game stops for a moment, several times, when they first turn round.
     if (arrived) { arrived = false; for (let i = 0; i < 4; i++) { camera.rotateOnWorldAxis(camera.up, Math.PI / 2); if (i < 3) { if (saving.on) { renderer.clear(); renderer.render(scene, camera); } else composer.render(); } } }
     const showHands = view === 'room' || view === 'bench';
@@ -497,6 +505,8 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     setGuest: visitors.set, guestReady: visitors.ready, guestTakes: visitors.takesPc, guestTalk: visitors.talk, guestReact: visitors.react,
     faceGuest() { gaze = visitors.face(); },
     setRank(n) { room.setRank(n); },
+    // A part over its slot: `at` says which and how it hangs there, and nothing means that it is over.
+    press(at, dt = 0) { if (!at) { if (pressing.on) { pressing.end(); hands.push(null); stale = 2; } return; } pressing.show(at.slot, at.kind); if (pressing.on) { pressing.pose(at, dt); stale = 1; const p = pressing.grab(camera); hands.push(p && at.force > 0 ? { ...p, force: at.force } : null); } },
     // Moves to another side of the work at the bench. Whoever turned the camera by hand keeps it until then.
     stand(where) { if (where === stance) return; stance = where; if (view === 'bench') { view = ''; setView('bench'); } },
     setFront(what) { if (room.front.set(what)) stale = 2; }, get outdoors() { return view === 'room' && outdoors(); },
@@ -533,6 +543,11 @@ export function createScene(canvas, { onAct, onMiss, onHover, onGo, onLook, onPa
     reach(at, kind) { hands.reach(toScreen(at.x, at.y), kind); },
     setHands: hands.setLook,
     setHoldTime(s) { holdTime = s; },
+    // Where something in the room is on the screen, as shares of it, for the arrow of the guide. Nothing when it is behind you.
+    find(go) {
+      let at = null; scene.traverseVisible((o) => { if (!at && o.userData.go === go) at = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); }); if (!at || view !== 'room') return null;
+      const ahead = at.clone().sub(camera.position).dot(facing()) > 0; at.project(camera); return ahead ? { x: Math.max(0.05, Math.min(0.95, (at.x + 1) / 2)), y: Math.max(0.2, Math.min(0.85, (1 - at.y) / 2)) } : { x: at.x < 0 ? 0.97 : 0.03, y: 0.5, away: true };
+    },
     // Screen position of a target, used for keyboard play.
     where(target) {
       const m = pcView.spot(target);

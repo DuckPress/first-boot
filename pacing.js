@@ -15,7 +15,7 @@ const PLAYERS = {
   new: { slow: 2.6, think: 85, slip: 0.4, wrong: 0.28, spare: 350 },
 };
 const SECONDS = { screw: 1.7, part: 2.4, slot: 2.6, cable: 1.9, tie: 2, dust: 1.1, wire: 1.2, plug: 1.8, pull: 1, dock: 2.5, paste: 2.4, fill: 2, drain: 2, solder: 4, tune: 45, keys: 60, box: 5, pick: 1.8, route: 1.8, untie: 1.8, look: 6 }; // the rescue rig moves the clock by itself
-const SKILLS = ['ear', 'charm', 'word', 'trade', 'eye', 'neat', 'patience', 'salvage', 'bulk', 'prep', 'restorer', 'stylist'];
+const SKILLS = ['ear', 'charm', 'word', 'trade', 'sure', 'eye', 'neat', 'patience', 'salvage', 'bulk', 'prep', 'restorer', 'stylist'];
 
 function game(kind, seed) {
   let n = seed; const rng = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
@@ -59,8 +59,8 @@ function game(kind, seed) {
     if (job.pc.virus) spend(16);
     const before = s.time;
     let night = false; let since = 0;
-    robot(s, job, { overnight() { night = true; job.pc.coolant.tested = true; }, did(move) {
-      const by = R.owns(s, 'auto') && move === 'screw' ? 0.4 : R.owns(s, 'quick') && move === 'screw' ? 1.2 : R.owns(s, 'cables') && move === 'cable' ? 0.6 : R.owns(s, 'blower') && move === 'dust' ? 0.3 : SECONDS[move] ?? 0;
+    robot(s, job, { overnight() { night = true; job.pc.coolant.tested = true; }, did(move, slot) {
+      const by = R.owns(s, 'auto') && move === 'screw' ? 0.4 : R.owns(s, 'quick') && move === 'screw' ? 1.2 : R.owns(s, 'cables') && move === 'cable' ? 0.6 : R.owns(s, 'blower') && move === 'dust' ? 0.3 : (SECONDS[move] ?? 0) + (move === 'slot' && /^(ram|gpu)/.test(slot) && !R.owns(s, 'sure') ? 4 : 0); // lining it up and pressing it in
       spend(by); since += by; if (since > 25) { since = 0; counter(); } // someone at the counter is seen to between moves
     } });
     if (job.ordered) s.cash += R.deliveryPrice(s, 'fast') - R.deliveryPrice(s, 'slow'); // the robot always pays for speed, but these came overnight

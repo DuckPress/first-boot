@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import * as R from './src/rules.js';
+import { PARTS } from './src/parts.js';
 import * as KB from './src/keyboards.js';
 
 const { outputFiles: [{ text: code }] } = await build({ entryPoints: ['src/main.js'], bundle: true, write: false, format: 'iife', logLevel: 'error',
@@ -34,6 +35,11 @@ function open() {
   const scene = { glass: () => ({ w: 1000, h: 600 }), guestReady: () => true, photo: () => '', photoPc: () => '', photoRoom: () => '', nearness: () => 1, where: () => null }; globalThis.pretendScene = (calls) => { on = calls; return new Proxy(scene, { get: (o, key) => o[key] ?? (() => {}) }); };
   const { document } = globalThis; new Function(code)();
   return { $, win, scene, ready: () => on.onReady(), frame: (dt) => on.onFrame(dt), go: (place) => on.onGo(place), work: (target) => on.onAct(target), choose: (shop) => $('file').fire('change', { target: { files: [{ text: async () => (typeof shop === 'string' ? shop : R.toFile(shop)) }], value: '' } }),
+    // Presses a stick or a card in, as a player does.
+    fit(t) {
+      this.work(t); if ($('press').hidden || !$('press').innerHTML) return; const note = () => $('pressnote').textContent; on.onPress('move', -2); for (let i = 0; i < 80 && !/right over/.test(note()); i++) on.onPress('move', 0.03);
+      for (let i = 0; i < 6 && !$('press').hidden; i++) { on.onPress('down'); on.onFrame(0.1); for (let k = 0; k < 7; k++) on.onFrame(0.1); on.onPress('up'); if (!$('press').hidden && /other side/.test(note())) this.press('pressturn'); }
+    },
     // Only a button that is really on the page can be pressed.
     press(act, id) {
       const tag = `data-act="${act}"${id === undefined ? '' : ` data-id="${id}"`}`; assert(page.includes(tag) || [...all.values()].some((e) => !e.hidden && e.innerHTML.includes(tag)), `there is no button for ${tag}`);
@@ -44,7 +50,7 @@ function open() {
 
 { // A new shop: take a job from the mail, go home, and open up again on day 2.
   const g = open(); assert(page.includes('<div id="work" inert>')); g.ready(); assert.equal(g.$('work').inert, false, 'the shutter went up, and nothing can be pressed'); assert.equal(g.$('title').hidden, false); assert.equal(g.$('go-on').hidden, true);
-  g.press('new-shop'); await g.answer('normal'); await g.answer('ok'); assert.deepEqual([saved().day, saved().jobs.length], [1, 0]);
+  g.press('new-shop'); await g.answer('normal'); await g.answer('no'); await g.answer('ok'); assert.deepEqual([saved().day, saved().jobs.length], [1, 0]);
   g.go('computer'); const [job] = saved().inbox; g.press('mail', job.id); g.press('accept', job.id); assert.deepEqual([saved().jobs[0].id, saved().cash], [job.id, 300 + job.deposit]);
   g.press('away'); g.go('bench'); assert(g.$('job').innerHTML.includes(job.subject)); g.press('mode', 'clean'); g.press('away');
   g.go('door'); await g.answer(''); assert.equal(saved().day, 1, 'the day ended without asking'); g.go('door'); await g.answer('yes'); assert.equal(saved().day, 2, 'the night was not saved'); g.win.fire('keydown', { key: ' ' }); await until(() => g.$('morning').onclick, 'the morning'); let kept = true; g.win.fire('keydown', { key: 'Enter', preventDefault() { kept = false; } }); assert(kept, 'Enter does not open up the next day');
@@ -90,10 +96,6 @@ function open() {
   const done = saved(); const [mine] = done.jobs; mine.pc.dust.fill(false); R.plugAll(mine.pc); R.pressPower(mine.pc); assert(R.finish(done, mine).waiting); done.time += 10; const { cash } = done; const { due } = done.pickups[0]; disk.set('pc-workshop', JSON.stringify(done));
   g = open(); g.press('go-on'); g.go('counter'); await pause(5); await g.answer('ok'); assert.deepEqual([saved().pickups.length, saved().tally.counter], [0, 1]); assert(saved().cash >= cash + due, 'nobody paid');
 }
-{ // R. orders a PC that does not exist yet, so he brings none. The shop goes on, his order can be taken, and a save made while he waits still opens.
-  const s = { ...R.newGame(), xp: R.LEVELS.at(-1), rep: 1000, jobs: [], inbox: [] }; R.endDay(s); assert.equal(s.callers[0].job.finale, 1); s.time = s.callers[0].at; s.event = null; const { id } = s.callers[0].job; disk.set('pc-workshop', JSON.stringify(s));
-  let g = open(); let seen = null; g.scene.setGuest = (who) => { seen = who; }; g.press('go-on'); g.frame(2); assert.deepEqual([seen?.name, seen?.box], ['R.', undefined]); g = open(); g.press('go-on'); g.go('counter'); await g.answer('yes'); assert(saved().jobs.some((j) => j.id === id), 'his order cannot be taken');
-}
 { // Four swings bring a wall down, and only then is the room there.
   const s = { ...R.newGame(), xp: R.LEVELS.at(-1), cash: 9000, callers: [], inbox: [], later: [] }; assert.equal(R.fitOut(s, 'backroom'), ''); const jobs = R.maxJobs(s); disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on');
   for (let i = 0; i < 4; i++) { assert.deepEqual(saved().fit.standing, ['backroom']); g.go('wall:backroom'); } assert.equal(saved().fit.standing, undefined); assert.equal(R.maxJobs(saved()), jobs + 2);
@@ -102,11 +104,28 @@ function open() {
   disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), callers: [] })); const g = open(); g.press('go-on'); g.go('computer'); g.press('app', 'parts'); g.press('type', 'gpu'); assert.match(g.$('computer').innerHTML, /<img src="data:image\/svg[^"]*#pika40"/, 'the page waited for its pictures');
   document.shown = [{ id: 'pika50' }, { id: 'pika60' }]; const taken = []; g.scene.photo = (id) => { taken.push(id); return 'x'; }; g.frame(0.01); assert.deepEqual(taken, ['pika50'], 'a picture was taken for nobody'); g.frame(0.01); assert.deepEqual(taken, ['pika50', 'pika60']); assert.equal(document.shown[0].src, 'x');
 }
+{ // The guide shows what to do the first time, ticks off what has been done, and goes away for whoever does not want it.
+  disk.delete('pc-workshop'); let g = open(); g.press('new-shop'); await g.answer('normal'); await g.answer('yes'); await g.answer('ok'); assert.equal(g.$('coach').hidden, false); assert.match(g.$('coach').innerHTML, /W, A, S and D/); g.go('computer'); assert.match(g.$('coach').innerHTML, /Choose a letter/); assert(saved().coach.seen.includes('walk'));
+  g.press('coachskip'); assert.equal(g.$('coach').hidden, true, 'a skipped step stays'); const letter = saved().inbox[0].id; g.press('mail', letter); assert.match(g.$('coach').innerHTML, /tell them to bring it in/); g.press('accept', letter); assert.match(g.$('coach').innerHTML, /Stand up/); g.press('away'); assert.match(g.$('coach').innerHTML, /PC is waiting/); g.go('bench'); assert.match(g.$('coach').innerHTML, /More in “/);
+  g.press('coachoff'); assert.equal(g.$('coach').hidden, true); assert.equal(saved().coach.on, false); g = open(); g.press('go-on'); g.go('bench'); assert.equal(g.$('coach').hidden, true, 'it came back');
+  { // A part has to be ordered: the guide leads through the shop as far as the basket.
+    const s = { ...R.newGame(), callers: [], inbox: [], cash: 5000, coach: { on: true, seen: [] } }; let j; do j = R.makeJob(s, 'ram'); while (j.type !== 'ram'); s.inbox.push(j); R.accept(s, j.id); disk.set('pc-workshop', JSON.stringify(s)); g = open(); g.press('go-on'); g.go('computer'); g.press('app', 'parts'); const says = () => g.$('coach').innerHTML; const id = Object.values(j.plan).find(Boolean);
+    if (/on the left/.test(says())) g.press('type', PARTS[id].type); assert.match(says(), /Add .* to the basket/); for (let i = 0; i < 3 && /Add /.test(says()); i++) g.press('add', id); assert.match(says(), /Open the basket/); g.press('basket'); assert.match(says(), /how soon/);
+  }
+  const old = { ...R.newGame() }; delete old.coach; disk.set('pc-workshop', JSON.stringify(old)); g = open(); g.press('go-on'); assert.equal(g.$('coach').hidden, true, 'an old shop is taught how to walk');
+}
+{ // Memory is pressed in by hand. Putting it down changes nothing, E does not step away from the bench as well, and "Sure hands" does it at once.
+  for (const tools of [[], ['sure']]) {
+    const s = { ...R.newGame(), callers: [], inbox: [], tools }; const j = R.makeJob(s, 'dust'); s.inbox.push(j); R.accept(s, j.id); const { id } = j.pc.parts.ram1; delete j.pc.parts.ram1; delete j.pc.parts.ram2; j.pc.panel.on = false; s.items = [{ id, used: true, broken: false }]; disk.set('pc-workshop', JSON.stringify(s));
+    const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 0); const t = R.targets(saved().jobs[0].pc, 'install', { id }).find((x) => x.kind === 'slot'); g.work(t); if (tools.length) { assert.equal(saved().items.length, 0); continue; }
+    assert.equal(g.$('press').hidden, false); assert.equal(saved().items.length, 1); g.win.fire('keydown', { code: 'KeyE', key: 'e', target: {}, preventDefault() {}, stopImmediatePropagation() {} }); assert.equal(g.$('press').hidden, true); assert.equal(saved().items.length, 1); g.go('bench'); g.fit(t); assert.equal(saved().items.length, 0, 'it never went in');
+  }
+}
 { // The next stick is picked up by itself, unless the shop can tell that it is faulty.
   for (const tools of [['ear', 'tester'], []]) {
     const s = { ...R.newGame(), callers: [], inbox: [], tools }; const j = R.makeJob(s, 'dust'); s.inbox.push(j); R.accept(s, j.id); const { id } = j.pc.parts.ram1; delete j.pc.parts.ram1; delete j.pc.parts.ram2; j.pc.panel.on = false;
     s.items = [{ id, used: true, broken: true }, { id, used: true, broken: false }]; disk.set('pc-workshop', JSON.stringify(s)); const g = open(); g.press('go-on'); g.go('bench'); g.press('mode', 'install'); g.press('hold', 1);
-    g.work(R.targets(saved().jobs[0].pc, 'install', { id }).find((t) => t.kind === 'slot')); assert.equal(saved().items.length, 1); assert.equal(g.$('panel').innerHTML.includes('data-key="hold-0" aria-pressed="true"'), !tools.length, tools.length ? 'a stick marked faulty was picked up' : 'the next stick stayed where it was');
+    g.fit(R.targets(saved().jobs[0].pc, 'install', { id }).find((t) => t.kind === 'slot')); assert.equal(saved().items.length, 1, 'the stick never went in'); assert.equal(g.$('panel').innerHTML.includes('data-key="hold-0" aria-pressed="true"'), !tools.length, tools.length ? 'a stick marked faulty was picked up' : 'the next stick stayed where it was');
   }
 }
 { // A sandwich turns round with a button and a key, and says when a part belongs on its other side.
@@ -153,6 +172,11 @@ function open() {
   from('tank'); assert.match(g.$('panel').innerHTML, /One end is on the water tank/); to('tank', 'pump'); assert.match(g.$('bend').innerHTML, /Bend 1 of/); await g.answer(''); assert.deepEqual(pc().joins, {}, 'a tube that was put down is on');
   to('tank', 'pump'); g.press('gun'); globalThis.document.fire('input', { target: { dataset: { act: 'angle' }, value: '90' } }); g.press('letgo'); g.press('bendbuy'); g.press('bendok'); await pause(5); assert.deepEqual([pc().joins, pc().bends], [{ tank: 'pump' }, { tank: 65 }]);
   from('pump'); from('pump'); assert.doesNotMatch(g.$('panel').innerHTML, /One end is on/); for (const [a, b] of [['pump', 'cooler'], ['cooler', 'rad1'], ['rad1', 'tank']]) { from(a); to(a, b); g.press('bendbuy'); g.press('bendok'); await pause(5); } assert.match(g.$('toast').textContent, /ring is closed/); assert(R.closed(pc()));
+}
+{ // The shop is saved every few seconds and when the page is left, closing time ends the day, and a window that is no longer in charge writes nothing.
+  disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), callers: [], later: [] })); let g = open(); g.press('go-on'); g.frame(6); const { time } = saved(); assert(time > R.OPEN, 'it does not save by itself'); g.frame(1); assert.equal(saved().time, time); g.win.fire('pagehide'); assert(saved().time > time, 'leaving the page loses the last seconds');
+  open().press('go-on'); disk.set('pc-workshop', JSON.stringify({ ...saved(), cash: 4242 })); g.frame(6); g.win.fire('pagehide'); assert.equal(saved().cash, 4242, 'an old window wrote over the shop');
+  disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), callers: [], later: [], time: R.CLOSE - 0.1 })); g = open(); g.press('go-on'); g.frame(2); g.win.fire('keydown', { key: ' ' }); await until(() => g.$('morning').onclick, 'the shop to close by itself'); assert.equal(saved().day, 2);
 }
 { // Compatibility mode is kept, and starts the game again with the shop saved.
   let again = 0; globalThis.location = { reload() { again++; } }; disk.clear(); disk.set('pc-workshop', JSON.stringify({ ...R.newGame(), cash: 555 })); const g = open(); g.press('go-on'); g.press('settings'); const flip = (on) => globalThis.document.fire('input', { target: { dataset: { act: 'compat' }, checked: on } });

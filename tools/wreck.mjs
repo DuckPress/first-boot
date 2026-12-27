@@ -33,4 +33,4 @@ while (performance.now() - t0 < 40000) {
     s.time = R.OPEN; robot(s, job, { overnight() { pc.coolant.tested = true; } }); if (!sendHome(s, job)) throw new Error('not accepted');
   } catch (e) { if (e === 'collected') continue; const key = `${type}: ${(e.stack || String(e)).split('\n').slice(0, 3).join(' | ').slice(0, 420)}`; (found[key] ??= { n: 0, seed, log: log.slice(-6) }).n++; }
 }
-console.log(`seed ${seed}: ${runs} jobs`, Object.keys(found).length ? JSON.stringify(found, null, 1) : 'nothing');
+console.log(`seed ${seed}: ${runs} jobs`, Object.keys(found).length ? JSON.stringify(found, null, 1) : 'nothing'); process.exitCode = Object.keys(found).length ? 1 : 0;

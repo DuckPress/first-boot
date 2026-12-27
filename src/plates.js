@@ -37,6 +37,13 @@ const JUNK = [['free_coins.exe', 'Downloads', 'today, 03:12'], ['holiday.jpg.exe
 const card = (slot, id, more = {}) => pcWith({ [slot]: id, ...more });
 
 export const PLATES = {
+  // ---------- First week ----------
+  firstday: () => ({ pc: and(pcWith(), (p) => { p.panel = { on: true, screws: [true, true] }; }), at: [['screw:panel:0', 'It comes to you like this, with everything shut.']], zoom: 1 }),
+  opening: () => ({ pc: pcWith(), at: [['part:cooler', 'This has to come off before the processor.'], ['screw:gpu:0', 'One screw holds the card.'], ['part:psu', 'The power supply has two.']], zoom: 1 }),
+  ordering: () => ({ pc: pcWith({ gpu: null }), at: [['part:gpu', 'An empty place. Only what fits here is any use.']], zoom: 0.8 }),
+  pressing: () => ({ pc: pcWith({ cooler: 'puck', ram2: null }), at: [['part:ram1', 'This one is in.'], ['part:ram2', 'The next one goes here.']], zoom: 0.4 }),
+  plugging: () => ({ pc: pcWith(), back: true, at: [['socket:inlet', 'Power.'], ['socket:gpu-:screen', 'The screen, on the card.'], ['socket:io-:usb', 'The keyboard and the mouse.']], zoom: 0.8 }),
+  sendback: () => ({ pc: and(pcWith(), (p) => { p.panel = { on: true, screws: [true, false] }; }), at: [['screw:panel:1', 'One screw is still loose.']], zoom: 1 }),
   // ---------- The five lights ----------
   noclick: () => ({ pc: and(pcWith(), (p) => { delete p.wires.power; }), back: true, at: [['socket:inlet', 'The power lead goes in here.']], zoom: 0.55 }),
   clicks: () => ({ pc: without(card('card1', 'longarm', { gpu: null }), 'pins1'), at: [['cable:pins1', 'The thin wire is missing here.']], zoom: 0.5 }),

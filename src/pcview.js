@@ -10,7 +10,7 @@ import { ENDS } from './benchtop.js';
 import { joinsOf, closed, port, gradeOf, flowOf, airIn } from './loop.js';
 import { COLOURS, faceOf, lighting, ledKey } from './style.js';
 import { texture } from './textures.js';
-import { ROUTED, routeOf } from './cables.js';
+import { ROUTED } from './cables.js';
 import { layoutOf } from './layout.js';
 import { GEAR_SLOTS, turnOf, rightTurn } from './desk.js';
 import { BAYS, HENS, HALVES, lampOf } from './special.js';
@@ -22,7 +22,7 @@ const HIGHLIGHT = 0xffc83d;
 const RANK = { knob: 0, wire: 0, plug: 0, pull: 0, screw: 0, cable: 0, dust: 0, route: 0, pick: 0, end: 0, join: 0, paste: 1, fill: 1, drain: 1, tie: 1, untie: 1, slot: 2, part: 3 };
 // Copies of moulded parts share their shapes, so only what belongs to this PC may go. Materials are left to the browser: they hold nothing
 // on the graphics card but a claim on their shader, and when the last claim goes, the next click has to wait for that shader to be built again.
-export const free = (group) => group.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); });
+export const free = (group) => group.traverse((o) => { if (!o.geometry?.userData.shared) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); });
 // A PC is drawn again after every screw. Most of its small shapes come out just as they were, so those are kept: sending a hundred of them
 // to the graphics card once more took longer than drawing the whole shop.
 const kept = new Map();

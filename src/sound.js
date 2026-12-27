@@ -66,6 +66,7 @@ export function createSound(prefs) {
     screw() { puff(1700, 45, { loud: 0.24, q: 2 }); tone(190, 70, { loud: 0.14, to: 110 }); },
     part() { puff(2600, 70, { loud: 0.09, to: 1500 }); puff(340, 130, { type: 'lowpass', at: 0.05, loud: 0.5 }); },
     slot() { puff(420, 110, { type: 'lowpass', loud: 0.55 }); puff(2300, 28, { at: 0.09, loud: 0.3, q: 3 }); tone(240, 60, { at: 0.09, loud: 0.1, to: 150 }); },
+    creak() { tone(150, 260, { loud: 0.12, type: 'triangle', to: 96 }); puff(700, 240, { loud: 0.16, q: 5, to: 420 }); puff(2300, 28, { at: 0.2, loud: 0.2, q: 3 }); },
     cable() { puff(1500, 22, { loud: 0.22, q: 3 }); puff(2700, 20, { at: 0.07, loud: 0.26, q: 4 }); },
     dust() { puff(3600, 420, { type: 'highpass', loud: 0.07, rise: 0.05 }); },
     tie() { for (let i = 0; i < 8; i++) puff(1900 + i * 190, 13, { at: i * 0.026, loud: 0.15, q: 5 }); },

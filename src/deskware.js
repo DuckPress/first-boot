@@ -1,7 +1,7 @@
 // Keyboards in 3D, key by key. One unit is 90 mm. The caps and the cases come from Blender, and are pulled out to the size they need here.
 import * as THREE from 'three';
 import { mat, cast, finish } from './models.js';
-import { shapes, pieces } from './crafted.js';
+import { piece, shapes, pieces } from './crafted.js';
 import * as KB from './keyboards.js';
 
 const U = 0.2; // one key, a little under its real 19 mm so that the largest board fits the bench
@@ -15,7 +15,6 @@ function pulled(shape, dx, dz, color, more) {
   for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) + (Math.sign(p.getX(i)) * dx) / 2); p.setZ(i, p.getZ(i) + (Math.sign(p.getZ(i)) * dz) / 2); more?.(p, i); c.setXYZ(i, c.getX(i) * paint.r, c.getY(i) * paint.g, c.getZ(i) * paint.b); }
   return g;
 }
-const piece = (g, shape, look) => { const m = finish(new THREE.Mesh(shape, mat(0xffffff, look)), 0xffffff, look); if (look.transparent) { m.material.vertexColors = true; m.castShadow = false; } else m.userData.baked = m.userData.finish; g.add(m); return m; };
 // Lies flat, facing up, with its middle at the origin.
 export function drawKeyboard(g, kb) {
   const { keys, w, h } = KB.keysOf(kb.size); const [color, look] = BODY[kb.case]; const tones = KB.COLOURWAYS[kb.colour].tones.map((c) => parseInt(c.slice(1), 16)); const flat = kb.caps === 'flat'; const acorn = kb.mods.includes('acorn'); const tall = { thin: 0.075, flat: 0.075, thick: 0.08, tall: 0.12, china: 0.09, large: 0.075 }[kb.caps];

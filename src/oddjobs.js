@@ -1,8 +1,8 @@
 // Jobs about strange parts. In many of them nothing is broken at all: `nothing` says so, and then the shop decides what to ask for it.
 // `able` keeps a job away until everything it needs is for sale. They work like the ones in jobs.js, which takes them in.
-import { PARTS, GIVES, sizeOf } from './parts.js';
-import { idsOf, everyday, fitted, withParts, assemble, openKit, planCost, idsFor, newCard, plugAll, cardSpot } from './jobs.js';
-import { SLOTS, SLOT_IDS, CARD_SLOTS, FAN_SLOTS, part, pick, emptyPc, whyNotFit, boot, ramGb, canDraw, neededCables, isFixed } from './rules.js';
+import { PARTS, GIVES } from './parts.js';
+import { idsOf, everyday, fitted, withParts, assemble, openKit, planCost, newCard, plugAll, cardSpot } from './jobs.js';
+import { SLOTS, CARD_SLOTS, FAN_SLOTS, part, pick, emptyPc, whyNotFit, boot, ramGb, neededCables, isFixed, linkOf } from './rules.js';
 import { makeTeam, isAluminium, BAYS, HENS, stifled } from './special.js';
 import { socketsOf } from './ports.js';
 
@@ -16,7 +16,6 @@ function boxed(id, level, rng) {
   Object.assign(pc, { paste: true, tidy: true }); pc.panel = { on: true, screws: [true, true] }; plugAll(pc); pc.dust = pc.dust.map(() => rng() < 0.3);
   return kit && boot(pc).ok ? pc : null;
 }
-const noFront = { fan1: null, fan2: null };
 const theirs = (id, slot, more = {}) => ({ ...fitted(id, slot, true), ...more });
 const desk = (parts) => { const pc = emptyPc(); for (const [slot, [id, more]] of Object.entries(parts)) { pc.parts[slot] = theirs(id, slot, more); if (neededCables(pc).includes(slot)) pc.cables[slot] = true; } return pc; };
 
@@ -36,11 +35,11 @@ export const ODD = {
   wrongrow: { level: 5, xp: 85, days: 3, able: have('hotwater'), make(pc) { pc.parts.beside = theirs('hotwater', 'beside', { turn: 0 }); return { pay: 95, nothing: true, goals: { steady: true } }; } },
   // ---------- Cards that bring something new ----------
   fastnet: { level: 5, xp: 95, days: 3, able: have('packhorse', 'roundabout'), make(pc, level, rng) {
-    const slot = cardSpot(pc, 'packhorse'); if (!CARD_SLOTS.includes(slot) || !withParts(pc, { [slot]: 'packhorse' })) return null; const old = rng() < 0.6; if (old) pc.parts.beside = theirs('cobble', 'beside');
+    const slot = cardSpot(pc, 'packhorse'); if (linkOf(pc, 'net').slot || !CARD_SLOTS.includes(slot) || !withParts(pc, { [slot]: 'packhorse' })) return null; const old = rng() < 0.6; if (old) pc.parts.beside = theirs('cobble', 'beside');
     const plan = { [slot]: 'packhorse', ...(old ? { beside: 'roundabout' } : {}) }; return { mail: old ? 'fastnet-box' : 'fastnet', words: { goal: GIVES.net.say(10000) }, pay: 85 + planCost(plan) * 1.12, plan, goals: { cards: { net: 10000 } } };
   } },
   faraway: { level: 6, xp: 110, days: 4, able: have('longarm', 'scarecrow'), make(pc) {
-    const slot = cardSpot(pc, 'longarm'); if (!CARD_SLOTS.includes(slot) || !withParts(pc, { [slot]: 'longarm' })) return null; const plan = { [slot]: 'longarm', beside: 'scarecrow' };
+    const slot = cardSpot(pc, 'longarm'); if (linkOf(pc, 'remote').slot || !CARD_SLOTS.includes(slot) || !withParts(pc, { [slot]: 'longarm' })) return null; const plan = { [slot]: 'longarm', beside: 'scarecrow' };
     return { pay: 100 + planCost(plan) * 1.12, plan, goals: { cards: { remote: 1080 }, poses: true } };
   } },
   deadbutton: { level: 6, xp: 100, days: 3, able: have('longarm'), make(pc) {

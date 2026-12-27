@@ -42,7 +42,7 @@ npm run build
 npm test
 ```
 
-The things from Blender are packed with `blender --background models/shop.blend --python tools/things.py`, and the PC cases with the same line for `models/cases.blend`. The PC parts are modelled by the scripts in `tools/parts/`: `node tools/parts.mjs <path to blender>` makes them all again.
+The things from Blender are packed with `blender --background models/shop.blend --python tools/things.py`, and the PC cases with the same line for `models/cases.blend`. The PC parts are modelled by the scripts in `tools/parts/`: `node tools/parts.mjs <path to blender>` makes them all again. The player's hand comes from `node tools/hand.mjs <path to blender>`, and `node tools/grips.mjs` closes it round the tools.
 
 The page loads `game.js`, which is built from `src/`, so build again after every change. `HANDOVER.md` explains how the code fits together.
 

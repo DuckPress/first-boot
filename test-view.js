@@ -35,14 +35,18 @@ function reachable(t) {
   return false;
 }
 
-const only = process.argv[2]; // shapes, parts or sizes. Together they check everything
+const only = process.argv[2]; assert(!only || ['shapes', 'parts', 'sizes'].includes(only), 'no such part'); // shapes, parts or sizes. Together they check everything
+const FLAT = { case: 'bakingtray', psu: 'pencil500', board: 'slatei', cpu: 'ember3s', ram1: 'swift16', ram2: null, gpu: null, cooler: 'coaster', fan1: null, hub: null, card1: null, card2: null, hdd: null, screen: null, sleeves: null }; // server parts that only go with each other
 if (!only || only === 'shapes') {
-{ // The hand is one closed skin: every edge is shared by two faces, and every point follows its bones completely.
-  const g = handGeometry(0.03); const index = g.index.array; const edges = new Map();
-  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const [a, b] = [index[i + k], index[i + ((k + 1) % 3)]]; assert(a >= 0 && b >= 0); const key = `${Math.min(a, b)} ${Math.max(a, b)}`; edges.set(key, (edges.get(key) || 0) + 1); }
-  const { position, skinWeight } = g.attributes; const open = [...edges].filter(([key, n]) => n % 2 && position.getZ(Number(key.split(' ')[0])) < 1.35);
-  assert.equal(open.length, 0, 'there is a hole in the hand');
-  for (let i = 0; i < position.count; i++) { assert(Number.isFinite(position.getX(i) + g.attributes.normal.getX(i))); assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1) < 1e-4); }
+{ // The hand is one closed skin, except where the sleeve hides it: every edge is shared by two faces, and every point follows its bones completely.
+  const [g, nails] = handGeometry(); const index = g.index.array; const edges = new Map(); assert(index.length / 3 < 5000, 'the hand has grown heavy');
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const [a, b] = [index[i + k], index[i + ((k + 1) % 3)]]; const key = `${Math.min(a, b)} ${Math.max(a, b)}`; edges.set(key, (edges.get(key) || 0) + 1); }
+  assert.equal([...edges.values()].filter((n) => n !== 2).length, 0, 'there is a hole in the hand');
+  for (const { attributes: { position, normal, skinWeight, skinIndex } } of [g, nails]) for (let i = 0; i < position.count; i++) { assert(Number.isFinite(position.getX(i) + normal.getX(i))); assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1) < 1e-4); assert(skinIndex.getX(i) < 17); }
+}
+{ // Every finger that belongs on a tool touches it, and none goes through. The poses have to be made again after a change of the hand or a tool: node tools/grips.mjs
+  const { HELD, POSES } = await import('./src/held.js'); const { GRIPS } = await import('./src/grips.js'); const { gapsOf, fit } = await import('./tools/grips.mjs'); assert.deepEqual(Object.keys(GRIPS), Object.keys(HELD)); assert(Object.values(POSES).every((p) => p.fingers.length === 4 && p.thumb.length === 5 && p.wrist.length === 2));
+  for (const [name, tool] of Object.entries(HELD)) { assert.deepEqual(GRIPS[name], fit(tool).pose, `${name} was changed, and its grip was not`); gapsOf(tool, GRIPS[name]).forEach((l, i) => { if (tool.skip?.includes(i)) return; assert(Math.abs(l[2]) < 4 || Math.min(...l.map(Math.abs)) < 2.5, `finger ${i + 1} does not touch the ${name}: ${l}`); assert(Math.min(...l) > -7, `finger ${i + 1} goes through the ${name}: ${l}`); }); }
 }
 
 { // First everything large and solid without colour, then all of it. Glass and lamps must not hide what is behind them, and nothing may stay switched.
@@ -69,8 +73,9 @@ if (!only || only === 'shapes') {
   const { createHands } = await import('./src/hands.js'); const { box, disc, drawItem } = await import('./src/models.js');
   const hands = createHands({ box, disc, drawItem, still: false, reflections: null }); hands.camera.aspect = 1.6;
   const step = (n, more = {}) => { for (let i = 0; i < n; i++) hands.update(1 / 60, { walking: 1, stride: i / 9, turning: false, low: true, ...more }); hands.scene.updateMatrixWorld(true); hands.scene.traverse((o) => { for (const n2 of o.matrixWorld.elements) assert(Number.isFinite(n2), 'a hand went missing'); }); };
-  for (const [kind, id] of [['none'], ['driver'], ['can'], ['plug'], ['paste'], ['bottle'], ['item', 'panel'], ...Object.keys(PARTS).map((p) => ['item', p])]) { hands.setTool(kind, id); step(2); }
-  for (const move of ['turn', 'push', 'twist', 'spray', 'grab', 'press']) { hands.setTool('driver'); hands.reach({ x: 0.2, y: 0.1 }, move); step(60, { turning: move === 'turn' }); }
+  for (const [kind, id] of [['none'], ['driver'], ['can'], ['plug'], ['paste'], ['bottle'], ['knife'], ['hammer'], ['item', 'panel'], ...Object.keys(PARTS).map((p) => ['item', p])]) { hands.setTool(kind, id); step(2); }
+  hands.push({ ends: [{ x: -0.2, y: 0.3 }, { x: 0.1, y: -0.2 }], way: { x: 1, y: 0 }, force: 0.5 }); step(20); hands.push(null); step(5); hands.swing(); step(120);
+  for (const move of ['turn', 'push', 'twist', 'spray', 'grab', 'press', 'slice']) { hands.setTool('driver'); hands.reach({ x: 0.2, y: 0.1 }, move); step(60, { turning: move === 'turn' }); }
   hands.setLook({ skin: 0x55331f, sleeve: 0xffffff, short: false }); step(1);
 }
 { // People come in, wait, react and leave, and take their PC only when they should.
@@ -257,7 +262,7 @@ for (let i = 0, n = 0; n < 1 && i < 200; i++) { const { pc } = R.makeJob({ ...st
 const base = { case: 'gust', board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: null, gpu: 'lynx70', psu: 'brick1000', cooler: 'tower', fan1: null, fan2: null, fan3: null, hub: 'hub', strip1: null, strip2: null, strip3: null };
 const PLUMBING = { cooler: 'limpet', rad1: 'weir240', rad2: 'weir360', pump: 'otter', tank: 'pickle', fits: 'grip13', tube: 'noodle13', card1: null, card2: null, hdd: null }; const isLoop = (p) => !!p.waterblock || ['rad', 'pump', 'tank', 'fits', 'tube'].includes(p.type);
 // Server parts are in nobody's PC, and some special ones only go with each other.
-const SERVER = { board: 'flagstone', cpu: 'forge16', ram1: 'keel64', ram2: null, cooler: 'glacier' }; const FLAT = { case: 'bakingtray', psu: 'pencil500', board: 'slatei', cpu: 'ember3s', ram1: 'swift16', ram2: null, gpu: null, cooler: 'coaster', fan1: null, hub: null, card1: null, card2: null, hdd: null, screen: null, sleeves: null };
+const SERVER = { board: 'flagstone', cpu: 'forge16', ram1: 'keel64', ram2: null, cooler: 'glacier' };
 const ARM = { ...SERVER, board: 'pergola', cpu: 'orchard80' }; const WITH = { forge96: { ...SERVER, cpu: 'forge96', cooler: 'tidepool', fan3: null }, pergola: ARM, orchard80: ARM, flagstone: SERVER, keel64: SERVER, bakingtray: FLAT, pencil500: FLAT, homesick: { ...SERVER, cpu: 'homesick' }, backstairs: { case: 'backstairs', board: 'wallflower' }, wallflower: { case: 'backstairs', board: 'wallflower' }, ox24: { cpu: 'volt5s', board: 'basalt', gpu: 'ox24', fan1: 'gale' }, mole70: { cpu: 'volt5s', board: 'basalt', gpu: 'mole70' }, waxfruit: { ram1: 'flux16', ram2: 'waxfruit' }, waiter: { case: 'waiter', cooler: 'disc' },
   filing: { ...FLAT, case: 'filing', psu: 'brick450s', cpu: 'ember5g' } };
 const SLOT_OF = { rad: 'rad1', card: 'card1', ram: 'ram1', fan: 'fan1', sleeve: 'sleeves', strip: 'strip1' };
@@ -273,7 +278,7 @@ for (const [id, p] of Object.entries(PARTS)) {
 }
 // A water loop with everything on it stays inside the case, and its parts and tubes stay out of each other.
 if (!only || only === 'sizes') {
-  const { layoutOf } = await import('./src/layout.js'); const { stops, canJoin, joinsOf } = await import('./src/loop.js'); const { joinPath } = await import('./src/models.js'); const sticks = new Set(); let looked = 0; let tubes = 0;
+  const { layoutOf } = await import('./src/layout.js'); const { stops, canJoin } = await import('./src/loop.js'); const { joinPath } = await import('./src/models.js'); const sticks = new Set(); let looked = 0; let tubes = 0;
   for (const box of Object.keys(PARTS).filter((id) => PARTS[id].type === 'case' && !PARTS[id].size && PARTS[id].maxRad)) for (const gpu of ['lynx80w', 'tiger95w', 'lynx70']) for (const [rad1, rad2] of [['weir240', 'weir240'], ['weir280', 'weir280'], ['weir360', 'weir360'], ['weir360', null], [null, 'weir240']]) {
     const pc = R.withParts(R.randomPc(1, seeded(5)), { case: box, board: 'basalt', cpu: 'volt5', ram1: 'flux16', ram2: 'flux16', psu: 'brick1000', cooler: 'limpet', gpu, card1: null, card2: null, hdd: null, screen: null, hub: null, fan1: null, fan2: null, fan3: null, strip1: null, strip2: null, strip3: null, sleeves: null, rad1, rad2, pump: 'otter', tank: 'pickle', fits: 'collar14', tube: 'icicle14' });
     if (!pc) { assert(PARTS[box].maxRad < 360 && [rad1, rad2].includes('weir360') || PARTS[gpu].length > PARTS[box].maxGpu - 55, `${box} cannot hold ${rad1} and ${rad2}`); continue; }
@@ -286,10 +291,10 @@ if (!only || only === 'sizes') {
 }
 // Smaller cases: PCs of every kind are taken apart and rebuilt in each, and nothing sticks out through a wall or into the power supply.
 if (!only || only === 'sizes') {
-  const { layoutOf } = await import('./src/layout.js'); const { ROUTED, holesOf } = await import('./src/cables.js'); const sticks = {}; let looked = 0; let wires = 0; let crossed = 0;
+  const { layoutOf } = await import('./src/layout.js'); const { ROUTED, holesOf } = await import('./src/cables.js'); const sticks = {}; const built = {}; let looked = 0; let wires = 0; let crossed = 0;
   for (const box of Object.keys(PARTS).filter((id) => PARTS[id].type === 'case')) for (let i = 0, made = 0; i < 4000 && made < 14; i++) {
-    const pc = R.randomPc(1 + (i % 10), rng); const small = PARTS[box].small || i % 2; const next = pc.parts.case.id === box ? pc : R.withParts(pc, { case: box, ...(small && PARTS[box].size === 'ITX' ? { psu: ['brick450s', 'hush650s', 'brick850s'][i % 3] } : {}), ...(PARTS[box].size === 'ITX' ? { board: PARTS[pc.parts.cpu.id].socket === 'E1' ? 'slatei' : ['flinti', 'veili'][i % 2], fan1: i % 3 ? 'whiff' : null, fan2: null, fan3: i % 3 || !PARTS[box].places.includes('fan3') ? null : 'whiff', strip1: 'glowline', strip2: 'glowline', strip3: 'glowline', hub: 'hub' } : {}) });
-    if (!next) continue; made++; if (made < 5) round(JSON.parse(JSON.stringify(next)), `${box} ${i}`);
+    const pc = R.randomPc(1 + (i % 10), rng); const small = PARTS[box].small || i % 2; const next = box === 'bakingtray' ? R.withParts(pc, FLAT) : ['henhouse', 'beehive'].includes(box) ? R.makeJob({ ...R.newGame(rng), xp: R.LEVELS.at(-1) }, box === 'henhouse' ? 'henhouse' : 'soldered', rng).pc : pc.parts.case.id === box ? pc : R.withParts(pc, { case: box, ...(small && PARTS[box].size === 'ITX' ? { psu: ['brick450s', 'hush650s', 'brick850s'][i % 3] } : {}), ...(PARTS[box].size === 'ITX' ? { board: PARTS[pc.parts.cpu.id].socket === 'E1' ? 'slatei' : ['flinti', 'veili'][i % 2], fan1: i % 3 ? 'whiff' : null, fan2: null, fan3: i % 3 || !PARTS[box].places.includes('fan3') ? null : 'whiff', strip1: 'glowline', strip2: 'glowline', strip3: 'glowline', hub: 'hub' } : {}) });
+    if (!next || next.parts.case.id !== box) continue; made++; built[box] = made; if (made < 5 && box !== 'henhouse' /* its small computers hide the drive until one is out */) round(JSON.parse(JSON.stringify(next)), `${box} ${i}`);
     next.panel = { on: true, screws: [true, true] }; view.set(next); world.updateMatrixWorld(true); const L = layoutOf(next); const lift = view.group.position;
     const psu = new THREE.Box3().setFromObject(view.part('psu')).translate(lift.clone().negate());
     // Whichever way a power cable runs, it goes round the parts. Its ends may touch what they are plugged into.
@@ -303,7 +308,7 @@ if (!only || only === 'sizes') {
       else if (slot === 'gpu' && !p.shape.startsWith('flag')) { const meet = psu.max.y - (p.rad ? L.slots.gpu.at[1] - p.thick / 90 : b.min.y); /* a radiator of its own hangs far in front of the supply */ if (meet > 0.02 && b.min.x < psu.max.x) sticks[`${p.name} in the ${PARTS[next.parts.psu.id].name}, ${PARTS[box].name}`] = meet.toFixed(2); } }
   }
   assert(crossed <= wires / 200, `${crossed} of ${wires} cables run through a part`);
-  assert.deepEqual(sticks, {}, 'parts stick out'); assert(looked > 1500, `only ${looked} parts looked at`);
+  assert.deepEqual(Object.keys(PARTS).filter((id) => PARTS[id].type === 'case' && !built[id]), [], 'no PC was ever built in these cases'); assert.deepEqual(sticks, {}, 'parts stick out'); assert(looked > 1500, `only ${looked} parts looked at`);
 }
 // What lies in front of the PC can be put down and taken away, with a case of any size behind it or none at all.
 if (!only || only === 'parts') for (const pc of [R.emptyPc(), R.withParts(R.randomPc(1, rng), { case: 'crate' }), ...Array.from({ length: 200 }, (_, i) => R.randomPc(1 + (i % 10), rng)).filter((x) => PARTS[x.parts.case.id].size === 'ITX').slice(0, 2)].filter(Boolean)) {

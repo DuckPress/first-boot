@@ -41,9 +41,8 @@ export function shapes(name, coat, { skin, mirror } = {}) {
 }
 // The pieces of a PC part. They melt together with whatever is drawn in code round them: see bake() in models.js. Glass stays as it is.
 // `skin` is the surface of a piece that leaves that to the game.
-export function pieces(g, name, coat, more) {
-  return shapes(name, coat, more).map(([shape, look]) => { const m = finish(new THREE.Mesh(shape, mat(0xffffff, look)), 0xffffff, look); if (look.transparent) { m.material.vertexColors = true; m.castShadow = false; } else m.userData.baked = m.userData.finish; g.add(m); return m; });
-}
+export const piece = (g, shape, look) => { const m = finish(new THREE.Mesh(shape, mat(0xffffff, look)), 0xffffff, look); if (look.transparent) { m.material.vertexColors = true; m.castShadow = false; } else m.userData.baked = m.userData.finish; g.add(m); return m; };
+export const pieces = (g, name, coat, more) => shapes(name, coat, more).map(([shape, look]) => piece(g, shape, look));
 // One of them, standing on its feet and facing you.
 export function crafted(name) {
   const whole = new THREE.Group(); whole.name = 'keep';

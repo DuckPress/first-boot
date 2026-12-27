@@ -10,6 +10,8 @@ import { sendHome, robot as play } from './robot.js';
 import { ROUTED, HOLES, holesOf, routeOf, bestRoute, neatness } from './src/cables.js';
 import * as B from './src/bending.js';
 import * as KB from './src/keyboards.js';
+import * as P from './src/pressing.js';
+import { nextMove, pageAbout, pageFor, KINDS, say } from './src/coach.js';
 import { THEMES, styleScore, lighting } from './src/style.js';
 import { RANKS, GOALS, FINALE } from './src/goals.js';
 import { REGULARS, LETTERS, EMAILS } from './src/people.js';
@@ -22,7 +24,7 @@ const robot = (state, job) => play(state, job, { overnight: () => R.endDay(state
 const TOP = R.LEVELS.at(-1);
 const lights = new Set();
 const stateAt = (xp, more) => ({ ...R.newGame(rng), xp, cash: 9000, inbox: [], later: [], ...more });
-const [share, shares] = (process.argv[2] || '1/1').split('/').map(Number);
+const [share, shares] = (process.argv[2] || '1/1').split('/').map(Number); assert(share >= 1 && share <= shares, 'no such share');
 for (const [l, xp] of R.LEVELS.entries()) {
   for (const [t, type] of R.JOB_TYPES.entries()) {
     if ((l * 7 + t) % shares !== share - 1) continue;
@@ -162,7 +164,7 @@ for (const type of ['build', 'replace']) {
   assert.equal(R.upgrade(state, 'quick'), ''); assert.deepEqual([state.cash, state.tools], [800, ['ear', 'quick']]);
   state.cash = 10; state.xp = TOP; assert.equal(R.upgrade(state, 'tester'), 'You cannot afford that yet');
   // Everything can be had in the end, in some order.
-  const rich = stateAt(TOP + 3000, { cash: 1e5 }); for (let n = 0; n < 10; n++) for (const id of Object.keys(TREE)) R.upgrade(rich, id);
+  const rich = stateAt(TOP + 4000, { cash: 1e5 }); for (let n = 0; n < 10; n++) for (const id of Object.keys(TREE)) R.upgrade(rich, id);
   assert.equal(rich.tools.length, Object.keys(TREE).length);
 }
 
@@ -337,7 +339,7 @@ for (let run = 0; run < 25; run++) {
     const plain = JSON.parse(JSON.stringify(s)); assert.deepEqual(R.fromFile(R.toFile(s)), plain, 'a shop changed on its way through a file');
   }
   const broken = (change) => { const s = JSON.parse(R.toFile(R.newGame(seeded(9)))); change(s.shop, s); return R.fromFile(JSON.stringify(s)); };
-  assert(broken(() => {})); assert.equal(R.fromFile(''), null); assert.equal(R.fromFile('[]'), null); assert.equal(R.fromFile('null'), null); assert.equal(R.fromFile('{"v":2}'), null); assert.equal(R.fromFile(`${' '.repeat(3e6)}{}`), null);
+  assert(broken(() => {})); assert(broken((s) => { for (const key of ['brews', 'front', 'boxes', 'later', 'recent']) delete s[key]; }), 'a file from an older version does not open'); assert.equal(R.fromFile(''), null); assert.equal(R.fromFile('[]'), null); assert.equal(R.fromFile('null'), null); assert.equal(R.fromFile('{"v":2}'), null); assert.equal(R.fromFile(`${' '.repeat(3e6)}{}`), null);
   const listing = () => R.makeListing(stateAt(TOP), seeded(9)); assert(broken((s) => { s.market = [listing()]; }), 'a whole used PC was refused');
   for (const found of [3, [null], [{ name: 'x' }]]) { const s = broken((x) => { x.inbox[0].pc.virus = true; x.inbox[0].pc.found = found; }); assert.equal(s.inbox[0].pc.found, null); assert(R.scanFiles(s.inbox[0].pc, seeded(9)).length, 'a scan cannot be run again'); }
   for (const [why, change] of Object.entries({
@@ -347,6 +349,7 @@ for (let run = 0; run < 25; run++) {
     'a used PC from nobody': (s) => { s.market = [listing()]; delete s.market[0].seller; }, 'a used PC without a price': (s) => { s.market = [listing()]; delete s.market[0].price; }, 'a job without experience': (s) => { delete s.inbox[0].xp; }, 'a job without a deposit': (s) => { delete s.inbox[0].deposit; }, 'a PC in the window without experience': (s) => { s.display = [{ pc: listing().pc, subject: 'x', paid: 1 }]; },
     'a job on the bench without a deadline': (s) => { s.jobs = [s.inbox.pop()]; }, 'a customer who collects for nothing': (s) => { s.pickups = [{ name: 'Jin', stars: 5, due: 5, at: 600 }]; }, 'a used PC without a processor': (s) => { s.market = [listing()]; delete s.market[0].pc.parts.cpu; },
   })) assert.equal(broken(change), null, `opened a file with ${why}`);
+  assert.equal(broken((s) => { s.coach = { on: true }; }).coach, undefined, 'a guide that has forgotten everything stops the shop'); // that much can be mended
 }
 
 // Free build: everything is there, nothing costs anything, and PCs move between the bench, the shelf and the window.
@@ -941,5 +944,44 @@ for (const xp of [0, R.LEVELS[4], TOP]) {
     assert(state.inbox.some((j) => !j.rush && (j.type === 'virus' || j.type === 'dust')), 'a day with no free job');
     assert(state.inbox.filter((j) => !j.school).length <= 8 && state.market.length <= 2 && state.time === R.OPEN);
   }
+}
+// Nothing is worth more in pieces than whole, nobody keeps what belongs to a customer, and nothing breaks that nobody sells.
+{
+  const rng = seeded(83); const s = stateAt(TOP, { cash: 9000 }); const worth = (id, more = {}) => R.sellPrice(s, { id, used: false, ...more });
+  assert(worth('twins900', { halves: {} }) + 2 * worth('halfbrick') <= worth('twins900') + 2, 'a power supply in two halves is worth more in pieces');
+  for (const id of Object.keys(PARTS).filter((x) => PARTS[x].kit)) assert(worth(id, { holds: {} }) + Object.values(PARTS[id].kit).filter((x) => !PARTS[x].made).reduce((sum, x) => sum + worth(x), 0) <= worth(id) + 6, `${id} is worth more in pieces`);
+  const take = (type) => { let job; do job = R.makeJob(s, type, rng); while (job.type !== type); s.inbox.push(job); R.accept(s, job.id); return job; };
+  { const job = take('soldered'); delete job.pc.parts.ssd; const owed = R.missingParts(job); assert(owed > 0); const { cash } = s; const d = R.refuse(s, job); assert.equal(s.cash - cash, d.due - owed, 'a no costs nothing, and the drive stays here'); }
+  { let job; do job = take('deskfix'); while (!job.pc.parts.monitor); while (R.targets(job.pc, 'cable').some((t) => t.kind === 'knob' && !R.setRight(job.pc, t.slot))) R.act(s, job.pc, R.targets(job.pc, 'cable').find((t) => t.kind === 'knob' && !R.setRight(job.pc, t.slot)), null); delete job.pc.parts.monitor; job.pc.tried = true; assert.equal(R.finish(s, job), null, 'a screen stayed behind, and nobody noticed'); }
+  for (let i = 0; i < 900; i++) { const job = R.makeJob(s, i % 2 ? 'replace' : 'double', rng); for (const p of Object.values(job.pc.parts)) assert(!p.broken || !PARTS[p.id].made, `${PARTS[p.id].name} is broken, and nobody sells one`); }
+}
+// The guide for the first time. A player who does what it says, and nothing else, finishes nearly every kind of job. Where something special is left, a page says how.
+{
+  const rng = seeded(11); const special = new Set(); const NEEDS_A_PAGE = 'style lights keys gauge complaint tune steady wrongrow cuckoo whine sharing letterc caravan hotspot archive build render'.split(' '); for (const k of KINDS) assert(say(k).text);
+  for (const [t, type] of R.JOB_TYPES.entries()) for (let k = 0; k < 6; k++) {
+    const s = { ...stateAt(R.LEVELS[Math.max(R.JOBS[type].level - 1, (k * 3) % 10)], { cash: 50000, tools: k % 2 ? ['auto'] : [] }) }; const job = R.makeJob(s, type, rng); if (job.type !== type) continue;
+    s.inbox.push(job); R.accept(s, job.id); const { pc } = job; let looked = !job.vague; const log = []; let over = false;
+    for (let n = 0; n < 400 && !over; n++) {
+      const kept = JSON.stringify(job); const m = nextMove(s, job, looked); assert(m, `${type}: no idea what comes after ${log.slice(-3)}`); assert.equal(JSON.stringify(job), kept, 'the guide changed the PC'); assert(m.text && (pageFor(m, job, '') || m.kind === 'read')); log.push(`${m.kind} ${m.target?.slot || ''}`);
+      if (m.kind === 'read' || m.kind === 'keys') { special.add(type); assert(pageAbout(job, ''), type); over = true; } else if (['finish', 'refuse'].includes(m.kind)) { assert(sendHome(s, job), `${type} was not accepted`); over = true; } else if (m.kind === 'order') assert.equal(R.buy(s, m.buy, 'fast'), '', type); else if (m.kind === 'box') R.openBox(s, m.box); else if (m.kind === 'power') { R.pressPower(pc); looked = true; } else if (m.kind === 'dock') R.plugAll(pc); else if (m.kind === 'turn') pc.turned = !pc.turned;
+      else if (m.kind === 'virus') pc.virus = false; else if (m.kind === 'score') R.measure(pc); else if (m.kind === 'tryout') R.tryDesk(pc); else if (m.kind === 'night') Object.assign(pc.coolant, { tested: true, air: 0 }); else if (m.kind === 'solder') { for (const i of m.item.caps.keys()) if (R.BAD_CAPS.includes(m.item.caps[i])) R.solder(s, m.item, i); } else if (m.kind === 'waker') R.clipOn(m.item, 2, false);
+      else if (m.kind === 'rig') assert.equal(R.startRescue(s, m.item), ''); else if (m.kind === 'restore') assert.equal(R.restore(s, job), ''); else if (m.kind === 'copier') R.copyDrive(m.item, m.to); else if (m.kind === 'filling') { s.time += 200; R.passTime(s); }
+      else { if (m.first) R.act(s, pc, m.first, null); assert(m.target, `${type}: nothing to click for ${m.kind}`); R.act(s, pc, m.target, m.held); }
+    }
+    assert(over, `${type} never ends: ${[...new Set(log.slice(-8))]}`);
+  }
+  assert.deepEqual([...special].filter((x) => !NEEDS_A_PAGE.includes(x)), [], 'the guide used to know how to finish these');
+}
+// Pressing memory and cards in: over the slot, the right way round, and neither too soft nor too hard. A miss costs nothing but time, and makes the next try easier.
+{
+  assert.deepEqual(['ram1', 'ram2', 'gpu', 'ssd', 'cooler'].map(P.wantsPress), [true, true, true, false, false]);
+  const hold = (p, force) => { P.pressDown(p); for (let t = 0; t < force * 1.35 && p.down; t += 0.01) { const how = P.squeeze(p, 0.01); if (how) return how; } return P.letGo(p); }; const dice = seeded(9); let turned = 0;
+  for (let i = 0; i < 200; i++) {
+    const p = P.newPress(i % 3 ? 'ram1' : 'gpu', false, dice); assert(!P.isLined(p), 'it starts over its slot already'); if (p.turned) turned++; assert(!(p.kind === 'gpu' && p.turned)); const middle = () => (p.green[0] + p.green[1]) / 2;
+    assert.equal(hold(p, 0.8), 'no'); let lined = false; for (let n = 0; n < 40 && !lined; n++) lined = P.moveBy(p, -Math.sign(p.slide) * 0.03); assert(lined && P.isLined(p));
+    if (p.turned) { assert.equal(hold(p, 0.8), 'no'); assert.match(p.note, /notch/); assert(P.turnRound(p)); } const wide = p.green[1] - p.green[0];
+    assert.equal(hold(p, p.green[0] - 0.1), 'soft'); assert.equal(hold(p, 2), 'hard'); assert(p.green[1] - p.green[0] > wide, 'it never gets easier'); assert(P.isLined(p), 'a miss knocks it off its slot'); assert.equal(hold(p, middle()), 'in');
+  }
+  assert(turned > 40 && turned < 95, `${turned} started the wrong way round`); assert(!Array.from({ length: 50 }, () => P.newPress('ram2', true, dice).turned).includes(true), 'the second of a pair starts the wrong way round');
 }
 console.log(`${Object.keys(PARTS).length} parts, ${R.JOB_TYPES.length + 1} kinds of job. All checks passed`);

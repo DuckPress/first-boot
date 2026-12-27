@@ -1,4 +1,4 @@
-import { PARTS, specs } from './parts.js';
+import { PARTS, TYPES, specs } from './parts.js';
 import { TREE } from './tree.js';
 import { ADVERTS } from './people.js';
 import { RANKS, GOALS, FINALE, ENDING } from './goals.js';
@@ -18,11 +18,13 @@ import { createFrameMark } from './framemark.js';
 import { solderHtml } from './solder.js';
 import * as G from './gearmat.js';
 import * as B from './bending.js';
+import * as P from './pressing.js';
+import { nextMove, say as coachSays, pageAbout, pageFor } from './coach.js';
 import { tubeLine } from './loop.js';
 import * as KB from './keyboards.js';
 import { keymatHtml } from './keymat.js';
 import { ROUTED, routeOf, bestRoute } from './cables.js';
-import { achievements, spotPic, unread } from './apps.js';
+import { achievements, letters, spotPic, unread } from './apps.js';
 import { cardHtml, partsHtml, nextType, cleanName } from './freebuild.js';
 import { BOARDS, INKS, LETTERS, LONGEST, cleanSign, newFront } from './frontage.js';
 
@@ -131,7 +133,7 @@ const scene = createScene($('view'), {
     else toast('Nothing here yet.');
   },
   onPause: pause,
-  onFrame(dt) { develop(); tick(dt); },
+  onFrame(dt) { develop(); tick(dt); if (ui.press) showPress(dt); }, onPress,
   onReady() { $('work').inert = false; $('opening').classList.add('up'); },
   onEnter() { if (ui.hello && inShop()) { SOUNDS.bell(); toast(ui.hello); } ui.hello = ''; },
   onSound: (name) => SOUNDS[name](state?.fit.floor),
@@ -186,6 +188,7 @@ function doTarget(t) {
   const { pc } = job();
   const { held } = ui;
   if (t.kind === 'join' && PARTS[pc.parts.tube.id].hard && held.grade === undefined) return bend(t);
+  const byHand = t.kind === 'slot' && P.wantsPress(t.slot) && !state.free && !R.owns(state, 'sure'); if (byHand && !t.pressed) return startPress(t);
   const at = scene.where(t);
   if (at) scene.reach(at, { part: 'grab', slot: 'push', paste: 'push', cable: 'twist', wire: 'grab', plug: 'push', pull: 'grab', tie: 'grab', pick: 'grab', route: 'push', knob: 'push', end: 'grab', join: 'push', untie: 'twist', dust: 'spray', drain: 'grab', fill: 'push', screw: 'turn' }[t.kind]);
   if (t.kind === 'part') scene.slide(t.slot, true);
@@ -209,8 +212,41 @@ function doTarget(t) {
     if (t.kind === 'slot') { ui.dept = ''; if (held.id && !PARTS[held.id].rad && !['card', 'hdd', 'screen'].includes(PARTS[held.id].type) && !R.whyNowhere(pc, held.id)) { ui.held = { ...held }; ui.dept = PARTS[held.id].type; } }
   } else if (out) say(`${PARTS[out.id].name} is in your stock.`);
   render();
-  if (t.kind === 'slot') scene.slide(t.slot, false);
+  if (t.kind === 'slot' && !byHand) scene.slide(t.slot, false);
   ui.focus = null;
+}
+
+// Memory and graphics cards are pressed in by hand, until somebody has learnt "Sure hands". The PC is shown with the part in it, and only the part moves.
+function startPress(t) {
+  const pc = structuredClone(job().pc); pc.parts[t.slot] = { ...ui.held, screws: Array(R.screwCount(ui.held.id, t.slot)).fill(true) };
+  ui.press = { ...P.newPress(t.slot, ui.lastPress === ui.held.id), target: t, pc }; ui.busy = 'press'; ui.focus = null; $('tip').hidden = true;
+  $('press').innerHTML = P.pressHtml(ui.press, PARTS[ui.held.id].name); render(); $('pressbutton').focus?.({ preventScroll: true });
+}
+function endPress(fits) {
+  const { target } = ui.press; ui.press = null; ui.busy = '';
+  if (!fits) return render();
+  ui.lastPress = ui.held.id; doTarget({ ...target, pressed: true });
+}
+function onPress(what, by) {
+  const p = ui.press; if (!p) return; let how = '';
+  if (what === 'move') { if (P.moveBy(p, by)) SOUNDS.tap(); } else if (what === 'turn') { if (P.turnRound(p)) SOUNDS.pick(); } else if (what === 'down') P.pressDown(p); else if (what === 'up') how = P.letGo(p); else how = P.squeeze(p, by);
+  if (how === 'in') return endPress(true);
+  if (how) SOUNDS[how === 'hard' ? 'creak' : 'cable']();
+  const note = $('pressnote'); if (note.textContent !== p.note) note.textContent = p.note;
+}
+// Where the part hangs now. Without one the bench is free again, also when another window has taken the shop over.
+function pressPose(dt = 0) { const p = ui.press; scene.press(p ? { slot: p.slot, kind: p.kind, slide: P.isLined(p) ? 0 : p.slide, turned: p.turned, high: P.heightOf(p), force: p.down ? 0.15 + p.force : 0 } : null, dt); }
+function showPress(dt) {
+  onPress('on', dt); const p = ui.press; if (!p) return;
+  pressPose(dt);
+  $('forcebar').style.setProperty('--at', p.force); $('forcegreen').style.setProperty('--from', p.green[0]); $('forcegreen').style.setProperty('--to', p.green[1]); $('force').setAttribute('aria-valuenow', Math.round(p.force * 100));
+}
+function pressKey(e, up) {
+  if (!up && (/^(Key[ER]|Escape)$/.test(e.code) || e.key.startsWith('Arrow'))) e.stopImmediatePropagation(); // or E would step back from the bench as well
+  if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest?.('button:not(#pressbutton)')) return; e.preventDefault(); if (!e.repeat) onPress(up ? 'up' : 'down'); return; }
+  if (up) return;
+  const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (by) { e.preventDefault(); onPress('move', by * 0.03); }
+  if (e.code === 'KeyR' && !e.repeat) onPress('turn'); if (e.code === 'KeyE' || e.key === 'Escape') endPress(false);
 }
 
 function describe(slot) {
@@ -231,8 +267,8 @@ function showTip(h) {
 }
 
 // Keyboard play at the bench: arrow keys choose a highlighted spot, Enter or Space works it.
-$('view').addEventListener('keydown', (e) => {
-  if (ui.view !== 'bench') return;
+addEventListener('keydown', (e) => {
+  if (ui.view !== 'bench' || ui.press || ui.cl.open || $('dialog').open || ![$('view'), document.body].includes(e.target)) return; // the page itself has the focus once the button that had it is gone
   const list = targets();
   if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) {
     e.preventDefault();
@@ -242,24 +278,24 @@ $('view').addEventListener('keydown', (e) => {
     draw();
     say(ui.focus.label);
   } else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && ui.focus) {
-    e.preventDefault();
+    e.preventDefault(); e.stopImmediatePropagation(); // or the same key would start to press the part in
     const at = scene.where(ui.focus);
     if (!at) return;
     if (['screw', 'fill'].includes(ui.focus.kind)) scene.startHold(ui.focus, at.x, at.y); else doTarget(ui.focus);
   }
 });
-$('view').addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') scene.stopHold(); });
+addEventListener('keyup', (e) => { if (ui.view === 'bench' && (e.key === 'Enter' || e.key === ' ')) scene.stopHold(); });
 
 function draw() {
   if (state) for (const x of [...state.jobs, ...state.callers.map((c) => c.job), ...state.later.map((c) => c.job), ...state.inbox]) scene.prepare(x.pc); // so that nobody waits for them later
-  if (ui.view === 'title' || !state) { if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); if (state) scene.setFront(state.front); scene.setBenchtop({ shows: 'desk|#1f5f63|#ffc83d|', lit: true }); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
+  if (ui.view === 'title' || !state) { pressPose(); if (state) { scene.dress(state.fit); scene.setRank(R.rankOf(state)); } scene.setPc(demo, [], 'ok'); if (state) scene.setFront(state.front); scene.setBenchtop({ shows: 'desk|#1f5f63|#ffc83d|', lit: true }); scene.setRoom({ pcs: [], boxes: [] }); hear(); return; }
   const j = job();
   if (j?.pc.on) j.pc.heat = R.temperature(j.pc);
   const back = ui.view === 'bench' && ui.mode === 'back'; const mat = !!j && R.goalsWithoutPc(j); const { pc } = j || {};
-  scene.setPc(pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus, back);
-  const mini = PARTS[pc?.parts.case?.id]?.mini; scene.stand(mat ? 'mat' : back ? (mini ? 'smallback' : 'back') : pc && (pc.on || ui.busy) ? 'screen' : mini ? 'small' : 'bench');
+  scene.setPc(ui.press?.pc || pc, ui.view === 'bench' ? targets() : [], ui.light, ui.focus || ui.coach?.target || null, back); pressPose();
+  const mini = PARTS[pc?.parts.case?.id]?.mini; scene.stand(ui.press ? 'press' : mat ? 'mat' : back ? (mini ? 'smallback' : 'back') : pc && (pc.on || ui.busy) ? 'screen' : mini ? 'small' : 'bench');
   const { wall } = pc ? deskOf(j) : {}; const { shows } = ui.cl;
-  scene.setBenchtop({ shows: shows === 'desk' ? `desk|${wall.join('|')}|${ui.cl.app}` : shows, tray: pc ? R.inTray(pc) : 0, back, keys: !mat && !(pc && !back && R.DESK_SLOTS.some((s) => s !== 'headset' && pc.parts[s])), docked: docked() && R.hasFitting(state, 'dock'), lit: !!prefs.lamp && !R.powerOut(state), music: prefs.music && prefs.sound });
+  scene.setBenchtop({ shows: shows === 'desk' ? `desk|${wall.join('|')}|${ui.cl.app ? 'app' : ''}` : shows, tray: pc ? R.inTray(pc) : 0, back, keys: !mat && !(pc && !back && R.DESK_SLOTS.some((s) => s !== 'headset' && pc.parts[s])), docked: docked() && R.hasFitting(state, 'dock'), lit: !!prefs.lamp && !R.powerOut(state), music: prefs.music && prefs.sound });
   applyHands(); scene.setDeskKeys(state.desk || KB.OFFICE);
   scene.setHoldTime(R.owns(state, 'quick') ? 0.2 : 0.55);
   const { spare, rest } = waiting(); const closed = (x) => ({ id: x.id, box: x.pc.parts.case?.id, name: x.name });
@@ -267,7 +303,7 @@ function draw() {
   scene.setRoom({ keepsake: state.keepsake, dark: R.powerOut(state), pcs: rest.map(closed), spare: spare && closed(spare), boxes: state.boxes.map(({ id, shop }) => ({ id, shop })), shown: state.display.map((d) => { d.pc.heat = 50; return d.pc; }) });
   hear();
   const { held } = ui;
-  if (ui.view !== 'bench') scene.setTool('none');
+  if (ui.view !== 'bench' || ui.press) scene.setTool('none');
   else if (held === 'paste') scene.setTool('paste');
   else if (held?.coolant) scene.setTool('bottle');
   else if (held?.cable || held?.tube || held?.wire) scene.setTool('plug');
@@ -309,9 +345,10 @@ async function fillSpot(i) {
 }
 // The sign is drawn again with every letter, and hung up when the ladder goes away.
 function drawSignBox() {
-  const s = ui.sign; const row = (act, set, now, look) => `<div class="hues" role="group">${Object.entries(set).map(([id, x]) => `<button data-act="${act}" data-id="${id}" aria-pressed="${now === id}" aria-label="${x[0]}" title="${x[0]}" style="${look(x)}">${act === 'letters' ? x[0] : ''}</button>`).join('')}</div>`; const font = (css) => css.replace('{}px ', '18px ').replaceAll('"', "'");
+  const s = ui.sign; const at = document.activeElement?.dataset; const row = (act, set, now, look) => `<div class="hues" role="group">${Object.entries(set).map(([id, x]) => `<button data-act="${act}" data-id="${id}" aria-pressed="${now === id}" aria-label="${x[0]}" title="${x[0]}" style="${look(x)}">${act === 'letters' ? x[0] : ''}</button>`).join('')}</div>`; const font = (css) => css.replace('{}px ', '18px ').replaceAll('"', "'");
   $('signbox').innerHTML = `<div class="signview" style="background:${BOARDS[s.board][1]};color:${INKS[s.ink][1]};font:${font(LETTERS[s.letters][1])}"><span>${s.name.trim() || 'Repairs'}</span></div><h3>Board</h3>${row('board', BOARDS, s.board, (x) => `--c:${x[1]}`)}<h3>Paint</h3>${row('ink', INKS, s.ink, (x) => `--c:${x[1]}`)}<h3>Letters</h3>${row('letters', LETTERS, s.letters, (x) => `font:${font(x[1])}`)}
     <button class="wide" data-act="signlit" aria-pressed="${s.lit}" ${R.hasFitting(state, 'window') ? '' : 'disabled'}>${R.hasFitting(state, 'window') ? `Lamps over the sign: ${s.lit ? 'on' : 'off'}` : 'There are no lamps over it yet'}</button>`;
+  if (at?.act) $('signbox').querySelector(`[data-act="${at.act}"]${at.id ? `[data-id="${at.id}"]` : ''}`)?.focus({ preventScroll: true });
 }
 async function editSign(first = false) {
   ui.sign = { ...state.front.sign };
@@ -364,7 +401,7 @@ for (const [type, up] of [['keydown', false], ['keyup', true]]) addEventListener
 // ---------- Screens ----------
 function renderTop() {
   $('top').hidden = !inShop();
-  $('away').hidden = !['bench', 'computer'].includes(ui.view) || ui.cl.open; $('awayword').textContent = ui.view === 'computer' ? 'Stand up' : 'Step away';
+  $('away').hidden = !['bench', 'computer'].includes(ui.view) || ui.cl.open || !!ui.press; $('press').hidden = !ui.press; $('work').classList.toggle('pressing', !!ui.press); $('awayword').textContent = ui.view === 'computer' ? 'Stand up' : 'Step away';
   $('walk').hidden = ui.view !== 'room';
   if ($('top').hidden) return;
   if (state.free) { $('top').innerHTML = '<b>Free build</b><span>Every part is yours, and nobody is waiting.</span><span class="end"></span><button data-act="pause" data-key="pause">Menu</button>'; return; }
@@ -614,9 +651,65 @@ function render() {
   renderTitle(); renderTop(); renderJob(); renderPanel(); renderClient(); renderComputer();
   const again = key && (document.querySelector(`#client:not([hidden]) [data-key="${key}"], #computer:not([hidden]) [data-key="${key}"]`) || document.querySelector(`[data-key="${key}"]`));
   if (again) { again.focus({ preventScroll: true }); if (caret !== null) again.setSelectionRange(caret, caret); }
-  draw();
+  coachOn(); showCoach(); draw();
   if (inShop()) store();
 }
+
+// ---------- The guide for the first time ----------
+// `state.coach` says whether somebody wants it, and which steps and kinds of job they have been through. Each comes up once, and can be skipped.
+const APPROACH = ['walk', 'mail', 'letter', 'accept', 'leavedesk', 'shelf', 'counter', 'hold'];
+function coachStep() {
+  const c = state?.coach; if (!c?.on || !inShop() || state.free || (ui.busy && !ui.press) || ui.cl.open || $('dialog').open) return null;
+  const say = coachSays; const j = job() || state.jobs[0]; if (ui.view === 'bench' && j && (ui.screen || j.pc.on)) c.looked = j.id;
+  if (ui.press) return { ...say(!P.isLined(ui.press) ? 'line' : ui.press.kind === 'ram' && ui.press.turned ? 'notch' : 'press'), job: j };
+  const m = j && nextMove(state, j, !(j.vague || j.type === 'flip') || c.looked === j.id); const step = (kind, more) => ({ ...say(kind), under: m?.kind, job: j, ...more });
+  if (ui.view === 'room') {
+    if (ui.guest && scene.guestReady() && !c.seen.includes('counter')) return step('counter', { place: 'counter' });
+    if (!j) return state.inbox.length ? step('walk', { place: 'computer' }) : null;
+    if (m.kind === 'order') return { ...m, under: m.kind, job: j, place: 'computer' }; if (m.kind === 'box') return { ...m, under: m.kind, job: j, place: `box:${topOf(m.box)}` };
+    return ['tomorrow', 'night', 'filling'].includes(m.kind) ? { ...m, under: m.kind, job: j, place: 'door' } : step('shelf', { place: job() ? 'bench' : 'shelf' });
+  }
+  if (ui.view === 'computer') {
+    const open = (app) => ui.win.some((w) => w.app === app && !w.min);
+    if (!j) {
+      const mail = letters({ state }).find((x) => x.job); if (!mail) return null; if (!open('mail')) return step('mail', { act: ['app', 'mail'] });
+      return state.inbox.some((x) => x.id === ui.mailAt) ? step('accept', { act: ['accept', ui.mailAt] }) : step('letter', { act: ['mail', mail.id] });
+    }
+    if (m.kind !== 'order') return step('leavedesk', { act: ['away', ''] });
+    const left = [...m.buy]; for (const id of ui.basket) { const i = left.indexOf(id); if (i >= 0) left.splice(i, 1); } const at = (text, act) => ({ ...m, text, under: m.kind, job: j, act }); const part = PARTS[left[0]];
+    if (!open('web') || ui.site !== 'parts') return at('Open Parts & Parcel.', ['app', 'parts']);
+    if (!left.length) return ui.shop.page === 'basket' ? at('Choose how soon you want it. The courier is quicker, tomorrow is cheaper.', ['buy', 'fast']) : at('That is everything. Open the basket.', ['basket', '']);
+    if (ui.type !== part.type || ui.shop.find) return at(`You need ${part.name}. Choose “${TYPES[part.type]}” on the left.`, ['type', part.type]);
+    return at(`Add ${part.name} to the basket.`, ['add', left[0]]);
+  }
+  const it = { ...m, under: m.kind, job: j }; if (ui.view !== 'bench' || !job()) return null;
+  if (['order', 'box', 'tomorrow', 'night', 'filling'].includes(m.kind)) return { ...it, act: ['away', ''] };
+  if (m.flip) return it; if (m.mode && m.mode !== ui.mode) return { ...it, act: m.mode === 'back' ? ['turn', ''] : ['mode', m.mode] }; if (!m.mode && ui.mode === 'back' && m.kind !== 'dock') return { ...it, act: ['turn', ''] };
+  const same = m.held && (typeof m.held === 'string' || m.held.id ? ui.held === m.held : ['wire', 'tube', 'cable', 'coolant'].some((k) => m.held[k] && m.held[k] === ui.held?.[k]));
+  if (m.held && !same) return m.first ? { ...it, target: m.first } : { ...(m.kind === 'place' ? { ...say('hold'), under: m.kind, job: j } : it), target: null, act: ['hold', typeof m.held === 'string' ? m.held : m.held.coolant ? `coolant-${m.held.coolant}` : state.items.indexOf(m.held)] };
+  return it;
+}
+// Boxes lie in two piles, and only the one on top of a pile answers.
+const topOf = (id) => { const out = state.boxes.slice(0, 6); const at = out.findIndex((b) => b.id === id); return out.filter((_, i) => i % 2 === at % 2).at(-1)?.id ?? id; };
+const problemOf = (j) => `job:${j.type}`;
+// Works out the step, ticks off what is behind the player, and says whether something new has to be shown.
+function coachOn() {
+  const c = state?.coach; const s = coachStep(); const was = ui.coach; if (!c) return false;
+  const learn = (what) => { if (!c.seen.includes(what)) c.seen.push(what); };
+  if (was && c.on && ((APPROACH.includes(was.kind) ? s && s.kind !== was.kind : s && s.under && s.under !== was.under && s.job === was.job) || (['line', 'notch', 'press'].includes(was.kind) && s?.kind !== was.kind && (s?.kind !== 'line')))) learn(was.kind);
+  if (c.at && !state.jobs.some((j) => j.id === c.at[0])) { learn(c.at[1]); delete c.at; } // that job is behind them
+  if (s?.job && ui.view === 'bench') c.at = [s.job.id, problemOf(s.job)];
+  const show = s && (!c.seen.includes(s.kind) || (s.job && !APPROACH.includes(s.kind) && !c.seen.includes(problemOf(s.job)))) ? s : null; ui.coach = show;
+  const key = show ? JSON.stringify([show.kind, show.text, show.act, show.target, show.place, show.left, ui.screen]) : ''; if (key === ui.coachKey) return false; ui.coachKey = key; return true;
+}
+function showCoach() {
+  const s = ui.coach; $('coach').hidden = !s; for (const x of document.querySelectorAll('.coached')) x.classList.remove('coached'); $('coachmark').hidden = !s?.place; if (!s) return;
+  const j = s.job; const fresh = j && !state.coach.seen.includes(problemOf(j)); const page = s.kind === 'read' ? pageAbout(j, ui.screen) : pageFor(s, j, ui.screen); const about = fresh && !APPROACH.includes(s.kind) && pageAbout(j, ui.screen);
+  $('coach').innerHTML = `<small>${about ? about.title : 'For the first time'}</small><p>${s.text}</p>${s.kind === 'read' && page ? `<ul>${page.steps.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+    ${page ? `<p class="soft">More in “${page.title}”, under Guides on the shop computer.</p>` : ''}<div class="row"><button data-act="coachskip" data-key="coachskip">Skip this</button><button data-act="coachoff" data-key="coachoff">Turn the guide off</button></div>`;
+  if (s.act) document.querySelector(`[data-act="${s.act[0]}"]${s.act[1] === '' ? '' : `[data-id="${s.act[1]}"]`}`)?.classList.add('coached');
+}
+function pointCoach() { const at = ui.coach?.place && scene.find(ui.coach.place); const m = $('coachmark'); m.hidden = !at; if (at) { m.style.setProperty('--x', at.x); m.style.setProperty('--y', at.y); m.className = at.away ? (at.x > 0.5 ? 'right' : 'left') : ''; } }
 
 // ---------- The clock ----------
 let sinceBled = 0; let sinceSave = 0; let sinceHeard = 0; let shownMinute = -1;
@@ -632,7 +725,7 @@ function watchSpeed(dt) {
 function tick(dt) {
   if (!state || !inShop()) return;
   watchSpeed(dt);
-  if ((sinceHeard += dt) > 0.25) { sinceHeard = 0; hear(); } // the PC gets quieter as you walk away
+  if ((sinceHeard += dt) > 0.25) { sinceHeard = 0; hear(); if (coachOn()) { showCoach(); draw(); } } if (ui.coach?.place) pointCoach(); // the PC gets quieter as you walk away
   if (!running()) return;
   if ((sinceBled += dt) > 1) { const pc = job()?.pc; if (pc?.on && !ui.busy && R.airIn(pc)) { const was = Math.ceil(R.airIn(pc) * 10); R.bleed(pc, sinceBled); if (Math.ceil(R.airIn(pc) * 10) !== was) { if (R.airIn(pc) > 0.3) SOUNDS.gurgle(); if (ui.view === 'bench') render(); } } sinceBled = 0; }
   if (ui.cheers.length && $('toast').hidden) { SOUNDS.good(); toast(ui.cheers.shift()); }
@@ -644,7 +737,7 @@ function tick(dt) {
   shownMinute = minute;
   electricity();
   visit();
-  if (!state.relaxed) for (const name of R.passTime(state)) { SOUNDS.bell(); toast(`Something at ${name}'s PC has gone green.`); render(); }
+  for (const name of R.passTime(state)) { SOUNDS.bell(); toast(`Something at ${name}'s PC has gone green.`); render(); }
   const mail = R.bringMail(state); if (mail.length) { SOUNDS.page(); toast(`New email from ${mail[0].name}: ${mail[0].subject}`); render(); }
   for (const i of state.items) if (i.until && !R.reading(state, i)) { i.until = 0; SOUNDS.bell(); toast('The rescue rig beeps. It has read the whole drive.'); render(); }
   // Without a clock, the day never moves on and the wall shows the real time.
@@ -657,6 +750,7 @@ function tick(dt) {
   const guest = ui.guest?.caller;
   if (guest && guest.until - state.time <= 20 && !guest.job.finale) once(`wait${guest.job.id}`, `${guest.job.name} is looking at the door.`);
   for (const j of state.jobs) if (j.rush && !R.rushMissed(state, j) && j.rush.by - state.time <= 30) once(`rush${j.id}`, `${j.name} needs that PC by ${R.clockText(j.rush.by)}.`);
+  if (state.time >= R.CLOSE && ui.press && !ui.press.down) endPress(false);
   if (state.time >= R.CLOSE && !ui.busy) closeShop();
 }
 
@@ -744,8 +838,9 @@ async function newShop() {
   const how = await dialog(`<h2>New shop</h2>${state ? `<p class="bad">This replaces your shop on day ${state.day}.</p>` : ''}<p><b>Normal:</b> the shop is open from 9:00 to 18:00, about twelve minutes. Rush jobs pay extra.</p><p><b>Relaxed:</b> no clock. You go home when you feel like it.</p>`, [['normal', 'Normal'], ['relaxed', 'Relaxed'], ...(state ? [['file', 'Save the old one to a file first']] : []), ['', 'Back']]);
   if (!how) return;
   if (how === 'file') { saveFile(); return newShop(); }
+  const first = await dialog('<h2>Have you done this before?</h2><p>With the guide, a small card says what to do whenever something comes up for the first time. You can skip any of it, and turn it off in Settings.</p>', [['yes', 'Show me how'], ['no', 'I know my way'], ['', 'Back']]); if (!first) return newShop();
   claim();
-  state = R.newGame(Math.random, how === 'relaxed');
+  state = R.newGame(Math.random, how === 'relaxed'); state.coach = { on: first === 'yes', seen: [] };
   saved = state;
   scene.setView('door', true); // start by the door
   openShop();
@@ -809,7 +904,7 @@ function settings() {
   const slide = (act, name, min, max, step) => `<label class="tick">${name} <input type="range" data-act="${act}" min="${min}" max="${max}" step="${step}" value="${prefs[act]}"></label>`; const tick = (act, name, on, off = '') => `<label class="tick"><input type="checkbox" data-act="${act}" ${on ? 'checked' : ''} ${off}> ${name}</label>`;
   return dialog(`<h2>Settings</h2><div class="sides"><div>${tick('sound', 'Sound', prefs.sound)}${slide('volume', 'Sound volume', 0, 1, 0.05)}${tick('music', 'Music', prefs.music)}${slide('tunes', 'Music volume', 0, 1, 0.05)}${slide('mouse', 'Mouse speed', 0.3, 2.5, 0.1)}</div>
     <div>${tick('high', 'High quality graphics', prefs.high && !saving.on, saving.on ? 'disabled' : '')}${tick('compat', '<span>Compatibility mode<small>For slow devices. The game starts again.</small></span>', saving.on)}${tick('full', 'Full screen', document.fullscreenElement)}<label class="tick">Text size <select data-act="text">${TEXT.map(([n, name]) => `<option value="${n}" ${prefs.text === n ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
-    <div class="tick">Your hands <div class="swatches">${SKINS.map((c, i) => `<button data-act="skin" data-id="${i}" aria-pressed="${prefs.skin === i}" aria-label="Skin tone ${i + 1} of ${SKINS.length}" style="--c:#${c.toString(16)}"></button>`).join('')}</div></div></div></div>
+    ${state && !state.free ? tick('coach', 'Guide for the first time', !!state.coach?.on) : ''}<div class="tick">Your hands <div class="swatches">${SKINS.map((c, i) => `<button data-act="skin" data-id="${i}" aria-pressed="${prefs.skin === i}" aria-label="Skin tone ${i + 1} of ${SKINS.length}" style="--c:#${c.toString(16)}"></button>`).join('')}</div></div></div></div>
     <h3>Keys</h3><dl class="keylist">${KEYS.map(([key, does]) => `<div><dt>${key}</dt><dd>${does}</dd></div>`).join('')}</dl>`, [['ok', 'Done']], 'prefs');
 }
 async function pause() {
@@ -817,7 +912,7 @@ async function pause() {
   if (!mine()) return movedAway();
   const pick = await dialog(`<h2>Paused</h2><p class="soft">${state.relaxed ? '' : 'The clock has stopped. '}${store() ? 'Your shop is saved.</p>' : `</p><p class="bad">${NOT_SAVED}</p>`}${state.free ? '' : standing()}`, [['', 'Carry on'], ...(state.free ? [] : [['won', 'Achievements']]), ['set', 'Settings'], ['file', 'Save to a file'], ['quit', 'Quit to title']], 'stack');
   if (pick === 'won') await dialog(`<h2>Achievements</h2>${achievements({ state, money })}`, [['ok', 'Close']], 'awards');
-  if (pick === 'set') await settings();
+  if (pick === 'set') { await settings(); render(); }
   if (pick === 'file') saveFile();
   if (pick === 'quit') leave(); else if (pick) pause();
 }
@@ -843,7 +938,7 @@ async function power() {
   const { pc } = job();
   if (pc.on) { SOUNDS.click(); pc.on = false; quiet(); render(); return; }
   if (R.powerOut(state)) { SOUNDS.click(); return toast('Click. Nothing. There is no electricity.'); }
-  const result = R.start(pc); const seen = R.signal(pc); // the result is held back until the lights have run
+  let result = R.start(pc); const seen = R.signal(pc); // the result is held back until the lights have run
   const { open } = ui.cl; quiet();
   Object.assign(ui, { busy: 'boot', held: null }); ui.cl.open = open;
   const shows = async (what, ms) => { ui.cl.shows = what; render(); await wait(ms); };
@@ -860,7 +955,7 @@ async function power() {
   } else { render(); await wait(700); }
   if (alive) { ui.light = 'ok'; if (seen && pc.wires.keys) { await shows('logo', 900); if (!result.ok) await shows('desk', 900); } else await shows(seen ? 'nokeys' : 'nosignal', 900); } // some only die once they are up
   const forgot = pc.tune && !result.ok ? '<br>It has forgotten its tuning.' : '';
-  R.pressPower(pc);
+  result = R.pressPower(pc); // one warm minute can change the answer
   Object.assign(ui, { busy: '', light: result.light, screen: result.text + forgot + (!result.ok && R.owns(state, 'ear') ? `<br>${wrongText(R.faultCount(pc))}` : '') });
   ui.cl.shows = result.ok ? R.picture(pc) : !seen ? (result.light === 'none' ? 'dark' : 'nosignal') : result.light === 'boot' ? 'nodisk' : ['cpu', 'dram', 'vga', 'all'].includes(result.light) ? 'nosignal' : 'dark';
   if (ui.cl.shows === 'desk' && pc.virus) ui.cl.ads = adverts();
@@ -1007,6 +1102,8 @@ const ACTIONS = {
     ui.held = ui.held === item ? null : item; ui.focus = null;
     otherSide(); render();
   },
+  coachskip() { const { coach: s } = ui; const { seen } = state.coach; if (s) for (const x of [s.kind, s.job && problemOf(s.job)]) if (x && !seen.includes(x)) seen.push(x); render(); }, coachoff() { state.coach.on = false; toast('The guide is off. You can turn it on again in Settings.'); render(); },
+  pressturn() { onPress('turn'); }, pressdrop() { endPress(false); },
   bench: (id) => { toBench(Number(id)); render(); },
   colour(name) { job().pc.glow.color = name; SOUNDS.cable(); render(); },
   sync() { const { glow } = job().pc; if (glow.fault === 'odd') { glow.fault = ''; SOUNDS.good(); } else SOUNDS.cable(); render(); },
@@ -1018,12 +1115,12 @@ const ACTIONS = {
   spotput(id) { if (R.setSpot(state, spotNow, choices[id] || null)) SOUNDS.slot(); if (ui.held && !state.items.includes(ui.held)) ui.held = null; $('dialog').close('put'); },
   board(id) { ui.sign.board = id; drawSignBox(); }, ink(id) { ui.sign.ink = id; drawSignBox(); }, letters(id) { ui.sign.letters = id; drawSignBox(); }, signlit() { ui.sign.lit = !ui.sign.lit; drawSignBox(); },
   async refuse() {
-    const j = job(); const n = R.instead(state, j); const other = n < 0 ? null : state.display[n];
-    const say = await dialog(`<h2>Tell ${j.name} that it cannot be done?</h2><p>If that is true, they will want to know why, and pay for your time. If it is not, they will hear that from somebody else.</p>`, [['', 'Not yet'], ['no', 'It cannot be done'], ...(j.cannot && other ? [['sell', `It cannot, but ${other.subject} in the window can, for ${money(R.resale(state, other.pc))}`]] : [])]);
+    const j = job(); const n = R.instead(state, j); const other = n < 0 ? null : state.display[n]; const owed = R.missingParts(j);
+    const say = await dialog(`<h2>Tell ${j.name} that it cannot be done?</h2><p>If that is true, they will want to know why, and pay for your time. If it is not, they will hear that from somebody else.</p>${owed ? `<p class="bad">Parts are missing from the PC. You will be charged ${money(owed)} for them.</p>` : ''}`, [['', 'Not yet'], ['no', 'It cannot be done'], ...(j.cannot && other ? [['sell', `It cannot, but ${other.subject} in the window can, for ${money(R.resale(state, other.pc))}`]] : [])]);
     if (!say) return; const d = R.refuse(state, j, say === 'sell'); toBench(state.bench); if (!state.jobs.length) go('room'); else render();
     if (d) showResult(d, '', ''); else { SOUNDS.bad(); toast(`${j.name} takes the PC to somebody who can. It was possible after all.`); }
   },
-  trydesk() { ui.trial = R.tryDesk(job().pc); SOUNDS[job().pc.tried ? 'good' : 'bad'](); render(); },
+  trydesk() { if (R.powerOut(state)) return toast('Nothing on the desk does anything. There is no electricity.'); ui.trial = R.tryDesk(job().pc); SOUNDS[job().pc.tried ? 'good' : 'bad'](); render(); },
   mains() { const { pc } = job(); const text = R.pullMains(pc); if (!pc.on) quiet(); ui.screen = pc.on ? '' : text; SOUNDS[pc.on ? 'good' : 'bad'](); toast(text); render(); },
   async boardpage() { const { pc } = job(); SOUNDS.beep(0); await dialog(`<div id="mat">${G.boardHtml(pc)}</div>`, [['ok', 'Leave the settings']], 'settings-page'); quiet(); render(); },
   boardset(id) { const [key, v] = id.split(':'); const { pc } = job(); R.setBoard(pc, key, v === 'true' ? true : v === 'false' ? false : Number(v)); SOUNDS.tap(); drawGear(G.boardHtml(pc)); },
@@ -1067,7 +1164,7 @@ const ACTIONS = {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b && !ui.busy && ui.cl.shows === 'desk' && e.target.closest('#client .frame') && job() && !R.usable(job().pc)) toast("The pointer doesn't move.");
-  if (!b || (ui.busy && !['skip', 'sit', 'leave'].includes(b.dataset.act))) return;
+  if (!b || (ui.busy && !(ui.press && b.dataset.act === 'pause') && !['skip', 'sit', 'leave', 'pressturn', 'pressdrop', 'coachskip', 'coachoff'].includes(b.dataset.act))) return;
   if (b.closest('#computer, #client')) SOUNDS.tap();
   ACTIONS[b.dataset.act](b.dataset.id);
 });
@@ -1093,17 +1190,21 @@ document.addEventListener('input', (e) => {
   if (act === 'music') { prefs.music = on; applySound(); }
   if (act === 'volume' || act === 'tunes') { prefs[act] = Number(e.target.value); applySound(); }
   if (act === 'text') { prefs.text = Number(e.target.value); applyText(); write(PREFS, prefs); render(); }
+  if (act === 'coach' && state) { state.coach = { seen: [], ...state.coach, on }; if (inShop()) render(); else store(); }
   if (act === 'high') { prefs.high = on; applyPrefs(); }
   if (act === 'compat') {
     if (inShop() && !store()) { e.target.checked = !on; return; } // starting again would lose the shop
     prefs.compat = on; write(PREFS, prefs); location.reload();
   }
-  if (act === 'mouse') { prefs.mouse = Number(e.target.value); applyPrefs(); }
+  if (act === 'mouse') { prefs.mouse = Number(e.target.value); scene.setMouseSpeed(prefs.mouse); write(PREFS, prefs); }
   if (act === 'full') (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => { e.target.checked = !on; });
 });
+// While something is pressed in, the keys belong to that.
+addEventListener('keydown', (e) => { if (ui.press && !$('dialog').open) pressKey(e, false); }); addEventListener('keyup', (e) => { if (ui.press) pressKey(e, true); }); addEventListener('blur', () => onPress('up'));
+addEventListener('pointerdown', (e) => { if (ui.press && e.target.closest?.('#pressbutton')) { e.preventDefault(); onPress('down'); } });
 // E uses whatever you are looking at, and steps back again from the bench or the computer.
 addEventListener('keydown', (e) => {
-  if (e.repeat || ui.busy || !inShop() || $('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat || (ui.busy && !ui.cl.open) || !inShop() || $('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest?.('select, input[type=search], input[type=text]') && e.key !== 'Escape') return; // letters belong to the list or the search there
   if (ui.view === 'bench' && ui.cl.open && (e.code === 'KeyE' || e.key === 'Escape')) return ACTIONS.leave();
   if (e.code === 'KeyE') { if (ui.view === 'room') scene.use(); else go('room'); }

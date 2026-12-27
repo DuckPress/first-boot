@@ -1,6 +1,7 @@
 // Run with: npm test. Draws every page of every app for shops of all sizes, without a browser:
 // nothing may be missing, no tag left open, and every button must do something.
 import assert from 'node:assert';
+import { transformSync } from 'esbuild';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PARTS } from './src/parts.js';
 import { TREE } from './src/tree.js';
@@ -180,6 +181,6 @@ for (const file of readdirSync('src')) readFileSync(`src/${file}`, 'utf8').split
 }
 
 // Every button and field has something behind it.
-const main = readFileSync('src/main.js', 'utf8'); const actions = main.slice(main.indexOf('const ACTIONS'));
-for (const act of acts) assert(actions.includes(`act === '${act}'`) || [`${act}(`, `${act}:`, `'${act}':`, `'${act}'(`, ` ${act},`].some((form) => actions.includes(form)), `nothing happens when you press "${act}"`);
+const main = readFileSync('src/main.js', 'utf8'); const tidied = transformSync(main).code; const list = tidied.slice(tidied.indexOf('const ACTIONS = {')); const named = new Set([...list.slice(0, list.indexOf('\n};')).matchAll(/^  (?:async )?"?([\w-]+)"?(?:\(|:|,|$)/gm)].map((m) => m[1]));
+for (const act of acts) assert(named.has(act) || main.includes(`act === '${act}'`), `nothing happens when you press "${act}"`);
 console.log(`${pages} pages drawn on the shop computer and customers' PCs, with ${acts.size} kinds of button`);

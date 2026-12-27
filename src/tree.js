@@ -9,6 +9,7 @@ export const TREE = {
   cables:   { branch: 'bench', needs: 'quick', name: 'Cable kit', price: 350, level: 3, text: 'One click plugs in every cable.' },
   neat:     { branch: 'bench', needs: 'cables', name: 'Neat by nature', text: 'Cables find the best way by themselves, and are tied down as soon as the last one is in.' },
   stylist:  { branch: 'bench', needs: 'neat', name: 'Eye for colour', text: 'Customers pay half as much again for a PC that looks great.' },
+  sure:     { branch: 'bench', name: 'Sure hands', text: 'Memory and graphics cards click in by themselves. No more lining up and pressing.' },
   prep:     { branch: 'bench', name: 'Second screen', text: 'Virus scans and FrameMark take half as long.' },
   blower:   { branch: 'bench', needs: 'prep', name: 'Air blower', price: 250, level: 4, text: 'One click clears all the dust.' },
 
