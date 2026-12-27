@@ -110,3 +110,22 @@ for k in range(4):
     a = PI / 4 + k * HALF; T = Matrix.Translation((F + 0.17, y, zm)) @ Matrix.Rotation(a, 4, 'X')
     o = box(C, 0.05, 1.28, 0.06, 0, 0, 0, oak, 0.01); o.matrix_world = T @ Matrix.Translation((0, 0.64, 0)); o = box(C, 0.02, 0.85, 0.32, 0, 0, 0, cream, 0.004); o.matrix_world = T @ Matrix.Translation((0.01, 0.83, 0.19)); [setattr(box(C, 0.03, 0.02, 0.33, 0, 0, 0, red, 0.003), 'matrix_world', T @ Matrix.Translation((0.014, 0.44 + i * 0.195, 0.19))) for i in range(5)]
 cyl(C, 0.13, 0.1, F + 0.2, y, zm, red, 'x', 20, 0.02); knob(C, F + 0.12, b + 0.14, z1 - 0.16, 0.08, STEEL)
+# Backstairs: a flight of steps up the front, and a lamp at the top
+C, F, b, t, z0, z1, zm, c = front('backstairs'); m = P(c); bl(C, F, F + 0.07, b, t, z0, z1, m, 0.03); n = 12; w = z1 - z0
+for i in range(n): f_ = i / (n - 1); bl(C, F + 0.06, F + 0.23 - 0.12 * f_, b + 0.3 + i * (t - b - 1.1) / n, b + 0.3 + (i + 0.82) * (t - b - 1.1) / n, z0 + 0.22 + f_ * 0.18, z1 - 0.22 - f_ * 0.18, m, 0.018)
+oak = grain('stair wood', 0xa8703c, 0.5); [planks(C, 0.05, t - b - 0.8, 0.06, F + 0.19, (b + t) / 2 - 0.15, zm + s * (w / 2 - 0.14), oak, 'y', 0.02) for s in (-1, 1)]; turned(C, [(0.13, 0), (0.14, 0.03), (0.1, 0.1), (0.001, 0.12)], F + 0.07, t - 0.42, zm, col(0xffe0a0, 0.3), 'x', 24); knob(C, F + 0.07, t - 0.2, z1 - 0.3, 0.09, STEEL)
+# Larder: a pantry door with wire mesh above, and the drawers left open below
+C, F, b, t, z0, z1, zm, c = front('larder'); m = P(c); oak = grain('larder wood', 0xb98652, 0.55); w = z1 - z0; cutoff = BOXES['larder']['bottom'] + 1.62
+bl(C, F, F + 0.05, cutoff, t, z0, z1, m, 0.02); [planks(C, 0.08, 0.2, w - 0.02, F + 0.08, yy, zm, oak, 'z', 0.02) for yy in (t - 0.12, cutoff + 0.12)]; [planks(C, 0.08, t - cutoff - 0.4, 0.2, F + 0.08, (t + cutoff) / 2, zm + s * (w / 2 - 0.11), oak, 'y', 0.02) for s in (-1, 1)]
+quad(C, t - cutoff - 0.4, w - 0.4, F + 0.052, (t + cutoff) / 2, zm, INK, '+x'); [box(C, 0.012, 0.012, w - 0.4, F + 0.07, cutoff + 0.28 + i * 0.13, zm, STEEL, 0) for i in range(int((t - cutoff - 0.5) / 0.13))]; [box(C, 0.012, t - cutoff - 0.44, 0.012, F + 0.074, (t + cutoff) / 2, z0 + 0.26 + i * 0.13, STEEL, 0) for i in range(int((w - 0.44) / 0.13))]
+knob(C, F + 0.12, (t + cutoff) / 2, z1 - 0.12, 0.07, SH(0xc99a2e)); [bl(C, F, F + 0.05, b, cutoff, za, zb, m, 0.012) for za, zb in ((z0, -0.56), (0.56, z1))]; bl(C, F, F + 0.05, b, BOXES['larder']['bottom'] + 0.08, z0, z1, m, 0.012); knob(C, F + 0.05, b + 0.5, z1 - 0.3, 0.09, STEEL)
+# Filing Cabinet: a rail round four drawers, and a card with the alphabet
+d = BOXES['filing']; shell('filing', d, CB); side('filing', d, CB)
+C, F, b, t, z0, z1, zm, c = front('filing'); m = P(c); [bl(C, F, F + 0.05, b, t, za, zb, m, 0.015) for za, zb in ((z0, -0.54), (0.54, z1))]; ys_ = [d['bottom'] + 0.45 + 0.78 * i for i in range(4)]
+for lo, hi_ in zip([b] + [y + 0.18 for y in ys_], [y - 0.18 for y in ys_] + [t]): bl(C, F, F + 0.05, lo, hi_, -0.56, 0.56, m, 0.008)
+for i, (y, s) in enumerate(zip(ys_[::-1], ('A-F', 'G-L', 'M-R', 'S-Z'))): box(C, 0.02, 0.15, 0.42, F + 0.06, y + 0.29, 0, SH(0xc99a2e), 0.008); quad(C, 0.11, 0.36, F + 0.0712, y + 0.29, 0, PAPER, '+x'); words(C, s, 0.1, F + 0.072, y + 0.29, 0, R(0x3a3a38), '+x', 0.001, 0)
+knob(C, F + 0.05, b + 0.16, z1 - 0.2, 0.07, STEEL)
+# Dumb Waiter: a hatch in a hotel kitchen, with a rope and a bell
+C, F, b, t, z0, z1, zm, c = front('waiter'); m = SH(0x8b979f); w = z1 - z0; cutoff = BOXES['waiter']['bottom'] + 1.62; bl(C, F, F + 0.05, cutoff, t, z0, z1, m, 0.012); [bl(C, F, F + 0.05, b, cutoff, za, zb, m, 0.012) for za, zb in ((z0, -0.56), (0.56, z1))]; bl(C, F, F + 0.05, b, BOXES['waiter']['bottom'] + 0.08, z0, z1, m, 0.012)
+bl(C, F + 0.05, F + 0.09, cutoff + 0.3, t - 0.5, z0 + 0.3, z1 - 0.5, D(0x4a5157), 0.012); [box(C, 0.02, 0.03, w - 0.95, F + 0.1, cutoff + 0.45 + i * 0.16, zm - 0.1, INK, 0.006) for i in range(int((t - cutoff - 1.0) / 0.16))]; [box(C, 0.14, 0.08, 0.3, F + 0.12, cutoff + 0.38, zm - 0.1 + s * 0.4, SH(0xc9d1d6), 0.02, 2) for s in (-1, 1)]
+wire(C, [(F + 0.1, t - 0.12, z1 - 0.22), (F + 0.13, (t + cutoff) / 2, z1 - 0.21), (F + 0.1, cutoff + 0.2, z1 - 0.22)], 0.03, R(0xc9a56a), 7, 4); turned(C, [(0.13, 0), (0.12, 0.02), (0.1, 0.09), (0.03, 0.12), (0.001, 0.13)], F + 0.05, t - 0.24, zm - 0.1, SH(0xc99a2e), 'x', 24); knob(C, F + 0.05, t - 0.24, zm + 0.3, 0.08, STEEL)

@@ -50,7 +50,7 @@ export const SPECIALTY = {
   weathervane: { ...wire, type: 'card', name: 'Weathervane', price: 150, level: 8, gives: 'usb', rate: 80, feed: true, pins: true, shell: 0x2b2d30, color: 0x59cfff, tones: ['black', 'blue'] },
   attic:     { ...wire, type: 'card', work: true, name: 'Attic card', price: 950, level: 10, gives: 'memory', rate: 256, feed: true, color: 0x2b2f33, tones: ['black', 'brass'] },
   // ---------- R7: what the board has to be told ----------
-  pouch:     { ...wire, type: 'gpu', name: 'Lynx 65 Pouch', price: 380, level: 5, speed: 142, watts: 165, length: 245, high: 120, thick: 40, noise: 29, shape: 'duo', gives: 'space', rate: 2000, split: 2, color: 0x59636b, tones: ['black', 'grey'], about: 'with a pocket for a drive, and a 2 TB drive in it' },
+  pouch:     { ...wire, type: 'gpu', name: 'Lynx 65 Pouch', price: 380, level: 5, speed: 142, watts: 165, length: 245, high: 120, thick: 40, noise: 29, shape: 'dual', gives: 'space', rate: 2000, split: 2, color: 0x59636b, tones: ['black', 'grey'], about: 'with a pocket for a drive, and a 2 TB drive in it' },
   yaktwins:  { ...wire, type: 'gpu', name: 'Yak 48 Twins', price: 2100, level: 9, speed: 170, watts: 300, length: 290, high: 120, thick: 39, noise: 36, shape: 'blower', vram: 48, split: 2, color: 0xc99a2e, tones: ['black', 'brass'], about: 'two chips on one card' },
   eggbox:    { ...wire, type: 'card', work: true, name: 'Egg Box 4', price: 95, level: 7, gives: 'space', rate: 8000, split: 4, shell: 0xd9d6cc, color: 0xc99a2e, tones: ['cream'], about: 'four drives of 2 TB, side by side' },
   // ---------- R9: a board and a case made for each other ----------
@@ -62,23 +62,20 @@ export const SPECIALTY = {
   // ---------- R12: what nobody can change ----------
   dovecote:  { ...wire, type: 'case', odd: true, name: 'Dovecote', price: 1350, level: 9, size: 'ITX', mini: 'cube', kit: { psu: 'brick120p', board: 'doveb', cpu: 'dovec', cooler: 'dovefan', ram1: 'doveram' }, places: [], maxGpu: 0, maxCooler: 47, maxRad: 0, look: 4, air: 0.06, hush: 2, front: 'kit', color: 0xe9ebea, tones: ['white', 'blue'] },
   beehive:   { ...wire, type: 'case', odd: true, name: 'Beehive', price: 2600, level: 10, size: 'ITX', mini: 'cube', kit: { psu: 'brick120p', board: 'beeb', cpu: 'beec', cooler: 'beefan', ram1: 'beeram' }, places: [], maxGpu: 0, maxCooler: 47, maxRad: 0, look: 5, air: 0.055, hush: 2, front: 'kit', color: 0xd9a530, tones: ['brass'] },
-  doveb:     { type: 'board', made: true, mini: true, name: 'Dovecote board', price: 200, level: 1, size: 'ITX', socket: 'DV', ram: 'soldered', fans: 1, rgb: 0, argb: 0, wifi: 2400, tones: ['blue'], about: 'with everything on it' },
-  dovec:     { type: 'cpu', made: true, name: 'Dove 16', price: 500, level: 1, socket: 'DV', cores: 16, speed: 200, watts: 85, graphics: 96 },
+  doveb:     { type: 'board', made: true, mini: 'cube', color: 0x2f5f9e, name: 'Dovecote board', price: 200, level: 1, size: 'ITX', socket: 'soldered', ram: 'soldered', fans: 1, rgb: 0, argb: 0, wifi: 2400, tones: ['blue'], about: 'with everything on it' },
+  dovec:     { type: 'cpu', made: true, name: 'Dove 16', price: 500, level: 1, socket: 'soldered', cores: 16, speed: 200, watts: 85, graphics: 96 },
   dovefan:   { type: 'cooler', made: true, name: 'Dovecote fan', price: 40, level: 1, resist: 0.42, height: 47, noise: 27, shape: 'mini', only: 'Dovecote', tones: ['black'] },
   doveram:   { type: 'ram', made: true, name: 'Dovecote memory', price: 300, level: 1, ram: 'soldered', gb: 64, tall: 6, color: 0x22272b, tones: ['black'] },
-  beeb:      { type: 'board', made: true, mini: true, name: 'Beehive board', price: 300, level: 1, size: 'ITX', socket: 'BE', ram: 'soldered', fans: 1, rgb: 0, argb: 0, wifi: 5760, tones: ['brass'], about: 'with everything on it' },
-  beec:      { type: 'cpu', made: true, name: 'Queen 20', price: 900, level: 1, socket: 'BE', cores: 20, speed: 175, watts: 95, graphics: 88 },
+  beeb:      { type: 'board', made: true, mini: 'cube', color: 0x2a2320, name: 'Beehive board', price: 300, level: 1, size: 'ITX', socket: 'soldered', ram: 'soldered', fans: 1, rgb: 0, argb: 0, wifi: 5760, tones: ['brass'], about: 'with everything on it' },
+  beec:      { type: 'cpu', made: true, name: 'Queen 20', price: 900, level: 1, socket: 'soldered', cores: 20, speed: 175, watts: 95, graphics: 88 },
   beefan:    { type: 'cooler', made: true, name: 'Beehive fan', price: 45, level: 1, resist: 0.4, height: 47, noise: 30, shape: 'mini', only: 'Beehive', tones: ['brass'] },
   beeram:    { type: 'ram', made: true, name: 'Beehive memory', price: 700, level: 1, ram: 'soldered', gb: 128, tall: 6, color: 0x22272b, tones: ['black'] },
   // ---------- R13: parts that need a breeze ----------
-  ox24:      { ...wire, type: 'gpu', odd: true, work: true, name: 'Ox 24', price: 280, level: 7, blind: true, breeze: true, speed: 150, watts: 250, length: 267, high: 111, thick: 39, noise: 0, shape: 'blower', vram: 24, color: 0x3f7f5c, tones: ['green', 'black'], about: 'no fan and no screen socket' },
+  ox24:      { ...wire, type: 'gpu', odd: true, work: true, name: 'Ox 24', price: 280, level: 7, blind: true, breeze: true, speed: 150, watts: 250, length: 267, high: 111, thick: 39, noise: 0, shape: 'still', vram: 24, color: 0x3f7f5c, tones: ['green', 'black'], about: 'no fan and no screen socket' },
   fishbone:  { ...wire, type: 'ssd', work: true, name: 'Fishbone 4 TB', price: 620, level: 9, gb: 4000, mbs: 7000, breeze: true, sink: true, color: 0xaeb8bf },
   // ---------- R3: drives in a team, and a swap with the power on ----------
   larder:    { ...wire, type: 'case', name: 'Larder', price: 190, level: 6, size: 'ATX', bays: 4, maxGpu: 300, maxCooler: 160, maxRad: 0, look: 2, air: 0.065, hush: 2, front: 'own', color: 0x59636b, tones: ['grey', 'wood'] },
-  filing:    { ...wire, type: 'case', work: true, name: 'Filing Cabinet', price: 480, level: 5, size: 'ITX', mini: 'cube', bays: 4, kit: { psu: 'brick120p', board: 'fileb', cpu: 'filec', cooler: 'filefan' }, places: [], maxGpu: 0, maxCooler: 47, maxRad: 0, look: 2, air: 0.09, hush: 1, front: 'kit', color: 0x3a4249, tones: ['grey'] },
-  fileb:     { type: 'board', made: true, mini: true, name: 'Filing Cabinet board', price: 90, level: 1, size: 'ITX', socket: 'FC', ram: 'DDR4 SO-DIMM', fans: 1, rgb: 0, argb: 0, tones: ['green'], about: 'made for one box' },
-  filec:     { type: 'cpu', made: true, name: 'Clerk 4', price: 60, level: 1, socket: 'FC', cores: 4, speed: 70, watts: 15, graphics: 4 },
-  filefan:   { type: 'cooler', made: true, name: 'Filing Cabinet fan', price: 14, level: 1, resist: 1.6, height: 47, noise: 24, shape: 'mini', only: 'Filing Cabinet', tones: ['black'] },
+  filing:    { ...wire, type: 'case', work: true, name: 'Filing Cabinet', price: 480, level: 5, size: 'ITX', small: true, room: [2.3, -1.65, 0.95], plainBack: true, bays: 4, places: [], maxGpu: 0, maxCooler: 70, maxRad: 0, look: 2, air: 0.075, hush: 1, front: 'own', color: 0x3a4249, tones: ['grey'] },
   waiter:    { ...wire, type: 'case', work: true, name: 'Dumb Waiter', price: 2800, level: 10, size: 'ATX', bays: 4, maxGpu: 300, maxCooler: 95, maxRad: 0, look: 1, air: 0.05, hush: 0, front: 'own', color: 0x8b979f, tones: ['silver'] },
   rooftile:  { ...wire, type: 'hdd', name: 'Roof Tile 8 TB', price: 105, level: 5, gives: 'space', rate: 8000, noise: 28, tiles: true, color: 0xb5583c, print: 'The label says 8 TB. Under it, in grey on grey: “overlapping tracks, for a drive on its own”.' },
   twins900:  { ...wire, type: 'psu', work: true, name: 'Brick 900 Twins', price: 420, level: 8, watts: 900, noise: 38, grade: 'black', twin: true },
@@ -86,8 +83,8 @@ export const SPECIALTY = {
   piglet:    { ...wire, type: 'card', work: true, name: 'Piglet 8', price: 190, level: 7, gives: 'team', rate: 8, breeze: true, color: 0x3f7f5c, tones: ['green'] },
   // ---------- R14: more than one box, or more than one PC in it ----------
   henhouse:  { ...wire, type: 'case', work: true, name: 'Hen House', price: 390, level: 8, size: 'ITX', mini: 'cube', hens: 4, kit: { psu: 'brick120p', board: 'henb', cpu: 'henc', cooler: 'henfan' }, places: [], maxGpu: 0, maxCooler: 47, maxRad: 0, look: 2, air: 0.09, hush: 0, front: 'kit', color: 0x8a5a38, tones: ['wood'] },
-  henb:      { type: 'board', made: true, mini: true, name: 'Hen House board', price: 130, level: 1, size: 'ITX', socket: 'HH', ram: 'DDR4 SO-DIMM', fans: 1, rgb: 0, argb: 0, tones: ['green'], about: 'with four little stalls' },
-  henc:      { type: 'cpu', made: true, name: 'Rooster 4', price: 50, level: 1, socket: 'HH', cores: 4, speed: 60, watts: 15, graphics: 3 },
+  henb:      { type: 'board', made: true, mini: 'cube', color: 0x2a6b45, name: 'Hen House board', price: 130, level: 1, size: 'ITX', socket: 'soldered', ram: 'DDR4 SO-DIMM', fans: 1, rgb: 0, argb: 0, tones: ['green'], about: 'with four little stalls' },
+  henc:      { type: 'cpu', made: true, name: 'Rooster 4', price: 50, level: 1, socket: 'soldered', cores: 4, speed: 60, watts: 15, graphics: 3 },
   henfan:    { type: 'cooler', made: true, name: 'Hen House fan', price: 12, level: 1, resist: 1.5, height: 47, noise: 26, shape: 'mini', only: 'Hen House', tones: ['black'] },
   pullet:    { ...wire, type: 'hen', work: true, name: 'Pullet', price: 60, level: 8, about: 'a whole computer the size of a memory stick, for the Hen House', color: 0x2a6b45, tones: ['green'] },
 };

@@ -38,11 +38,12 @@ def motif(C, id, p, L, H, y, fans, shell, acc, X0=0, Z0=0):  # on the side that 
     if fam == 'tiger':
         for x in gaps: [put_(stripe_(x + dx, H / 2 + s * H * 0.36, 0.075, 0.3, 0.1 * s * (1 if dx <= 0 else -1)), acc, 0.024) for s in (-1, 1) for dx in (-0.13, 0, 0.13)]
         for x, s in ((0.1, 1), (L - 0.1, -1)): [put_(stripe_(x, H * f, 0.05, 0.26, 0.09 * s), acc, 0.024) for f in (0.2, 0.5, 0.8)]
-def re_fam(id): return next(f for f in ('pika', 'lynx', 'tiger', 'yak') if id.startswith(f))
+def re_fam(id): return next((f for f in ('pika', 'lynx', 'tiger', 'yak') if id.startswith(f)), 'lynx' if id == 'pouch' else 'yak')
 for id, p in PARTS.items():
     if p['type'] != 'gpu' or list(PARTS).index(id) % 3 != int(GROUP[-1]): continue
     C = thing(f'card {id}'); L, H, T = mm(p['length']), mm(p['high']), mm(p['thick']); shape = p['shape']; shell = p.get('shell', 0x24282c); pale = 'shell' in p; fam = re_fam(id)
     body = col(shell, 0.4, 0.2); acc = col(p['color'], 0.5, 0.2); low = -T + 0.01; name = {'pika': 'pika', 'lynx': 'LYNX', 'tiger': 'TIGER', 'yak': 'YAK'}[fam] + ' ' + p['name'].split()[1]
+    if id in ('mole70', 'ox24'): name = p['name'].upper()
     if shape not in ('water', 'hybrid'): bracket(C, T, shape in ('blower',))
     else: bracket(C, T, True)
     fingers(C); open_ = min(1.1, L * 0.34) if shape in ('dual', 'triple', 'flagship') else 0
@@ -115,3 +116,7 @@ for id, p in PARTS.items():
         for i in (0, 1): turned(C, [(0.095, -0.06), (0.095, 0.0), (0.085, 0.015), (0.085, 0.08), (0.07, 0.09), (0.02, 0.09)], L * 0.44 + i * 0.17, -T * 0.42, H + 0.04, D(0x3a4046), sides=18)
     plug(C, p, L, H, T)
 if GROUP == 'card0': C = thing('stripe'); box(C, 1, 0.05, 0.02, 0, 0, 0, CP, 0.004)
+if 'card pouch' in things:  # a pocket on its back, with a drive looking out of it
+    C = things['card pouch']; p = PARTS['pouch']; L, H = mm(p['length']), mm(p['high']); box(C, 1.0, 0.03, 0.36, L * 0.3, 0.072, H * 0.5, P(0x2b2f33), 0.01, 2); box(C, 0.9, 0.012, 0.24, L * 0.3 + 0.12, 0.09, H * 0.5, P(0x14181b), 0.004); quad(C, 0.4, 0.14, L * 0.3 + 0.2, 0.0965, H * 0.5, PAPER, '+y'); words(C, '2 TB', 0.1, L * 0.3 + 0.2, 0.097, H * 0.5, R(0x23272b), '+y', 0.001)
+if 'card yaktwins' in things: C = things['card yaktwins']; p = PARTS['yaktwins']; L, H, T = mm(p['length']), mm(p['high']), mm(p['thick']); [(box(C, 0.42, 0.03, 0.42, L * f, -T - 0.004, H * 0.5, SH(0xc99a2e), 0.02), words(C, n, 0.2, L * f, 0.075, H * 0.75, R(0xc9a54a), '+y', 0.001)) for f, n in ((0.3, 'I'), (0.58, 'II'))]
+if 'card mole70' in things: C = things['card mole70']; H, T = mm(111), mm(38); [box(C, 0.01, 0.05, 0.16, -0.03, -0.09 - k * 0.075, 0.2 + j * 0.24, R(0x0b0d0e), 0.004) for k in range(4) for j in range(4)]; quad(C, 0.5, 0.26, 1.3, 0.07, H * 0.25, PAPER, '+y'); words(C, 'HALL 3', 0.11, 1.3, 0.0705, H * 0.25, R(0xb3261e), '+y', 0.001)

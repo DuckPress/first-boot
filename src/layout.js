@@ -20,10 +20,21 @@ export function layoutOf(pc) {
   const box = PARTS[pc?.parts.case?.id]; const board = PARTS[pc?.parts.board?.id]; const psu = PARTS[pc?.parts.psu?.id];
   return layout(box, board ? sizeOf(board) : box ? sizeOf(box) : 'ATX', !!(psu ? psu.small : box?.small));
 }
-export function layout(box, board = 'ATX', small = false) {
+// Places that every layout has: on the mat, beside the PC, and in the drawers and stalls of the boxes that have them.
+function roomy(L, box) {
+  const floor = L.bottom - 0.21; const { midX, midZ = 0 } = L; const put = (x, z, w, h, d) => ({ at: [x, floor, z], size: [w, h, d], mid: [0, h / 2, 0], screws: [] }); const { psu } = L.slots; const half = (y) => ({ at: [psu.at[0], psu.at[1] + y, psu.at[2]], size: [1.62, 0.41, 1.46], screws: [] });
+  Object.assign(L.slots, {
+    monitor: put(midX - 0.3, -1.35, 2.4, 2.6, 0.5), arm: put(midX - 0.3, -1.45, 0.5, 1.5, 0.7), mic: put(midX - 2.75, 0.1, 0.8, 1.4, 1.2), amp: put(midX - 2.85, 1.75, 1.5, 0.45, 1), speakers: put(midX + 2.75, -0.95, 1.8, 1.05, 0.75), camera: put(midX + 1.55, 0.35, 0.65, 1.2, 0.6), gadget: put(midX + 2.9, 0.7, 1.4, 0.8, 1),
+    beside: put(L.front + 0.95, midZ, 1.1, 1.4, 2.3), half1: half(0.22), half2: half(-0.22),
+    ...Object.fromEntries([0, 1, 2, 3].flatMap((i) => [[`bay${i + 1}`, { at: [L.front - 0.98, L.bottom + 0.27 + (box?.size === 'ITX' ? 0.78 : 0.36) * (3 - i) + (box?.size === 'ITX' ? 0.18 : 0), 0.0], size: [1.63, 0.32, 1.13], screws: [] }], [`hen${i + 1}`, { at: [midX - 0.55 + i * 0.37, L.bottom + 0.42, midZ + 0.02], size: [0.1, 0.62, 0.8], screws: [] }]])),
+  });
+  return L;
+}
+export const layout = (box, board, small) => { const L = plan(box, board, small); return L.slots.beside ? L : roomy(L, box); };
+function plan(box, board = 'ATX', small = false) {
   if (box?.mini) { if (!cache.has(box.mini)) cache.set(box.mini, { key: box.mini, ...mini(box.mini === 'cube') }); return cache.get(box.mini); }
   if (box?.shape) { if (!cache.has(box.shape)) cache.set(box.shape, { key: box.shape, ...(box.shape === 'tray' ? tray() : slim(box.shape === 'sandwich')) }); return cache.get(box.shape); }
-  const [top, bottom, front] = box?.room || BIG; const depth = box?.depth || 1.16; const key = [top, bottom, front, depth, board, small, !box].join();
+  const [top, bottom, front] = box?.room || BIG; const depth = box?.depth || 1.16; const key = [top, bottom, front, depth, board, small, !box, box?.bays].join();
   if (!cache.has(key)) cache.set(key, { key, ...work(top, bottom, front, depth, board === 'ITX', board === 'mATX', small, (box ? sizeOf(box) : 'ATX') === 'ITX', !box) });
   return cache.get(key);
 }

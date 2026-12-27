@@ -28,6 +28,7 @@ def stick(C, ddr4, high, board):
         for a, b in ((-0.71, gap - 0.03), (gap + 0.03, 0.71)): n = int((b - a) / 0.024); times(quad(C, 0.015, 0.032, s, a + 0.012, 0.02, GOLD, way), n, 0, 0.024)
 for id, p in PARTS.items():
     if p['type'] != 'ram' or p.get('short'): continue
+    if p['ram'] == 'soldered': C = thing(f'ram {id}'); [(box(C, 0.3, 0.17, 0.03, 0.1, -0.26 + i * 0.26, 0.02, P(0x14181b), 0.004), quad(C, 0.2, 0.03, 0.1, -0.24 + i * 0.26, 0.036, R(0x7a858c))) for i in range(3)]; continue  # flat on the board, for ever
     C = thing(f'ram {id}'); d4 = p['ram'] == 'DDR4'; h = mm(p['tall']); lit = p.get('leds'); c = p['color']
     if p.get('bare'):
         stick(C, d4, h, P(c))
@@ -47,7 +48,7 @@ for id, p in PARTS.items():
         if sw: [plate(C, [(y0, top * 0.3), (y0 + 0.07, top * 0.3), (y0 + 0.33, top * 0.88), (y0 + 0.24, top * 0.88)], [], 0.018, coat1, x=s * 0.041, edge=0.004, axis='x') for y0 in (-0.71, -0.6, -0.49, 0.16, 0.27, 0.38)]
         else:
             for k in range(3): wire(C, [(s * 0.039, -0.68 + j * 0.0971, 0.14 + k * (top - 0.24) / 2 * 0.9 + 0.022 * math.sin(j * 0.9 + k)) for j in range(15)], 0.012, coat1, sides=6, steps=1)
-        box(C, 0.008, 0.36, top * 0.24, s * 0.041, 0.0 if sw else -0.4, top * 0.55, dark, 0.004); words(C, 'SWIFT' if sw else 'FLUX', 0.085, s * 0.0455, 0.0 if sw else -0.4, top * 0.55, R(0xe9ecee), '+x' if s > 0 else '-x', deep=0.0008)
+        box(C, 0.008, 0.36, top * 0.24, s * 0.041, 0.0 if sw else -0.4, top * 0.55, dark, 0.004); words(C, 'SWIFT' if sw else 'FLUX' if id != 'waxfruit' else 'WAX', 0.085, s * 0.0455, 0.0 if sw else -0.4, top * 0.55, R(0xe9ecee), '+x' if s > 0 else '-x', deep=0.0008)
         cyl(C, 0.016, 0.006, s * 0.041, 0.69, top * 0.6, SH(0xaeb8bf), 'x', 8); cyl(C, 0.016, 0.006, s * 0.041, -0.69, top * 0.6, SH(0xaeb8bf), 'x', 8)
     if lit: box(C, 0.03, 1.42, 0.05, 0, 0, top - 0.01, P(0x15181b), 0.004)
     if id == 'flux96': [box(C, 0.006, 1.4, 0.012, s * 0.04, 0, top - 0.02, SH(0xc99a2e), 0.002) for s in (-1, 1)]
@@ -90,3 +91,7 @@ C = thing('ssd pug2000'); k = P(0x23272b)  # short and square, on a rail that re
 plate(C, [(-0.445, -0.1225), (-0.445, 0.02), (-0.41, 0.02), (-0.41, 0.045), (-0.445, 0.045), (-0.445, 0.1225), (-0.12, 0.1225), (-0.12, -0.1225)], [], 0.02, k, edge=0.002); times(quad(C, 0.03, 0.007, -0.428, -0.115, 0.0105, GOLD), 12, 0, 0.0115); box(C, 0.2, 0.19, 0.022, -0.26, 0, 0.02, P(0x0f1315), 0.004); plate(C, rr(0.22, 0.2, 0.012), [], 0.004, CR, x=-0.26, z=0.033, edge=0.001)
 box(C, 0.56, 0.09, 0.014, 0.17, 0, 0, SH(0xaeb8bf), 0.004); plate(C, circ(0.05, 0.445, 0, 14), [circ(0.02, 0.445, 0, 10)], 0.014, SH(0xaeb8bf), edge=0.003); [plate(C, circ(r, -0.26 + x, y, 12), [], 0.003, R(q), z=0.0365, edge=0) for x, y, r, q in ((0, 0, 0.055, 0x8a6a48), (-0.045, 0.045, 0.02, 0x3a2a20), (0.045, 0.045, 0.02, 0x3a2a20), (0, -0.012, 0.024, 0x1b1512))]
 C = things['screen noticeboard']; [cyl(C, 0.03, 0.03, s * 0.88, 0.2 * t, 0.05, P(q), 'z', 12, 0.008) for s, t, q in ((-1, 1, 0xb3261e), (1, 1, 0xf0b429), (-1, -1, 0x3f9bd8), (1, -1, 0x4c9a3c))]  # drawing pins
+C = things['ram waxfruit']; [turned(C, [(0.001, -0.05), (0.045, -0.035), (0.055, 0.0), (0.04, 0.04), (0.001, 0.05)], s * 0.045, y, 0.3, P(c), 'x', 14) for s in (-1, 1) for y, c in ((0.36, 0xb3261e), (0.48, 0xf0b429), (0.58, 0x6aa84f))]; [quad(C, 0.5, 0.02, s * 0.0465, 0.2, 0.17, R(0x8b979f), '+x' if s > 0 else '-x') for s in (-1, 1)]
+C = thing('ssd fishbone'); m2(C); fi = SH(0xaeb8bf); box(C, 0.86, 0.05, 0.06, 0, 0, 0.05, fi, 0.012); times(box(C, 0.018, 0.25, 0.1, -0.38, 0, 0.08, fi, 0.003), 14, 0.056); turned(C, [(0.001, -0.03), (0.07, -0.02), (0.07, 0.02), (0.001, 0.03)], 0.4, 0, 0.1, fi, 'z', 14); cyl(C, 0.012, 0.01, 0.42, 0.02, 0.135, BLACK, sides=8)
+C = copy_of('hdd', 'hdd cuckoo'); words(C, '14', 0.15, 0.42, 0.1275, 0.12, R(0x23272b), '+y'); times(quad(C, 0.012, 0.05, 0.2, 0.128, -0.27, R(0x23272b), '+y'), 15, 0.03); quad(C, 0.026, 0.09, 0.26, 0.1285, -0.27, R(0xb3261e), '+y'); [box(C, 0.16, 0.01, 0.1, -0.5 + i * 0.1, 0.13, 0.42 - i * 0.06, P(0xe9e4d8), 0.002, rot=(0, 0.3 * i, 0)) for i in range(2)]  # pin 3 is marked
+C = copy_of('hdd', 'hdd rooftile'); [box(C, 0.17, 0.008, 0.075, 0.2 + i * 0.105 + (k % 2) * 0.05, 0.13 + k * 0.002, -0.3 + k * 0.05, P((0xb5583c, 0xa84e33)[(i + k) % 2]), 0.002, rot=(0.12, 0, 0)) for k in range(3) for i in range(4)]; words(C, '8', 0.17, 0.42, 0.1275, 0.14, R(0x23272b), '+y')

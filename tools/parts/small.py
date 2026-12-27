@@ -44,21 +44,31 @@ for i in range(4): turned(C, [(0.09, -0.475), (0.09, 0.475), (0.064, 0.475), (0.
 # ---- Cards for a spare slot: their parts hang down ----
 for id, p in PARTS.items():
     if p['type'] != 'card': continue
-    C = thing(f'card {id}'); kind = p['gives']; L = mm({'wifi': 92, 'sound': 118, 'capture': 112}[kind]); H = mm({'wifi': 70, 'sound': 90, 'capture': 56}[kind]); c = p['color']; sh = p.get('shell'); B = mm(120)
+    C = thing(f'card {id}'); kind = p['gives']; L = mm({'wifi': 92, 'sound': 118, 'capture': 112}.get(kind, 118)); H = mm({'wifi': 70, 'sound': 90, 'capture': 56, 'net': 68, 'think': 62}.get(kind, 90)); c = p['color']; sh = p.get('shell'); B = mm(120)
     plate(C, [(-0.1, -0.08), (0.1, -0.08), (0.1, B - 0.08), (-0.1, B - 0.08)], [], 0.036, STEEL, edge=0.004, axis='x'); box(C, 0.13, 0.2, 0.03, 0.045, 0, B - 0.095, STEEL, 0.006)
     pcb = P(0x14181b if sh else c); plate(C, rr(L, H, 0.02, L / 2 + 0.02, H / 2), [circ(0.035, L - 0.06, H - 0.07, 10)], 0.02, pcb, edge=0.002, axis='y'); box(C, 0.3, 0.018, 0.13, 0.62, 0, -0.04, pcb, 0.002)
     for y, way in ((0.0105, '+y'), (-0.0105, '-y')): times(quad(C, 0.012, 0.08, 0.49, y, -0.055, GOLD, way), 13, 0.021)
     ink = R(0x4a5157 if sh else 0xd9b85a); [quad(C, L * (0.6 - (i % 3) * 0.16), 0.01, L * (0.42 + (i % 2) * 0.12), 0.0107, H * (0.2 + i * 0.15), ink, '+y') for i in range(5)]; box(C, 0.16, 0.014, 0.16, L * 0.78, 0.014, H * 0.3, P(0x0f1214), 0.003); times(box(C, 0.02, 0.012, 0.012, L * 0.25, 0.013, H * 0.86, P(0xb59b6c), 0.002), 9, 0.04)
-    word = {'wifi': 'pigeon', 'sound': 'nightjar', 'capture': 'jam jar'}[kind]
+    word = {'wifi': 'pigeon', 'sound': 'nightjar', 'capture': 'jam jar'}.get(kind, p['name'].lower())
     if sh:
         case = col(sh, 0.4, 0.2); x0, x1, z0, z1 = 0.1, L - 0.02, 0.05, H - 0.01; w = x1 - x0; xm = (x0 + x1) / 2; zm = (z0 + z1) / 2
         plate(C, rr(w, z1 - z0, 0.07, xm, zm), [], 0.11, case, y=-0.08, edge=0.02, axis='y', seg=1); acc = col(c, 0.4, 0.2)
         if kind == 'wifi': [wire(C, [(xm + math.cos(a) * r, -0.136, zm - 0.12 + math.sin(a) * r) for a in [0.6 + k * 0.32 for k in range(7)]], 0.014, acc, sides=6, steps=2) for r in (0.1, 0.18, 0.26)]; cyl(C, 0.03, 0.02, xm, -0.136, zm - 0.12, acc, '-y', 12)
         elif kind == 'sound': [box(C, 0.03, 0.02, 0.1 + 0.34 * abs(math.sin(k * 0.9 + 0.6)), x0 + 0.14 + k * 0.085, -0.136, zm, acc, 0.01) for k in range(int((w - 0.2) / 0.085))]  # a song
+        elif kind == 'net': times(box(C, 0.05, 0.02, z1 - z0 - 0.1, x0 + 0.12, -0.14, zm, acc, 0.006), 10, 0.1)
+        elif kind == 'usb': wire(C, [(x0 + 0.2, -0.137, zm), (xm, -0.137, zm), (x1 - 0.2, -0.137, zm)], 0.014, acc, 6, 2); cyl(C, 0.05, 0.016, x0 + 0.2, -0.137, zm, acc, '-y', 16); [wire(C, [(xm - 0.1 + s * 0.1, -0.137, zm), (xm + s * 0.1, -0.137, zm + s * 0.16), (xm + 0.25 + s * 0.08, -0.137, zm + s * 0.16)], 0.012, acc, 6, 2) for s in (-1, 1)]
+        elif kind == 'space': [(cyl(C, 0.13, 0.1, x0 + 0.2 + i * 0.26, -0.12, zm + s * 0.17, P(0xd9d6cc), '-y', 20, 0.03), turned(C, [(0.1, 0), (0.11, 0.03), (0.08, 0.1), (0.001, 0.13)], x0 + 0.2 + i * 0.26, -0.15, zm + s * 0.17, P(0xf2e2c4), '-y', 20)) for i in range(4) for s in (-1, 1)]  # eggs
         else: turned(C, [(0.16, 0), (0.16, 0.012), (0.12, 0.012), (0.115, 0.004), (0.06, 0.004), (0.05, 0.014), (0.02, 0.014)], xm + 0.2, -0.134, zm, acc, '-y', 28); box(C, 0.24, 0.014, 0.05, xm - 0.2, -0.136, zm + 0.1, acc, 0.004)
         box(C, L * 0.5, 0.03, 0.012, L * 0.6, -0.08, H - 0.006, acc, 0.004)
     else:
         box(C, 0.3, 0.05, 0.3, L * 0.6, -0.035, H * 0.45, P(0x0f1214), 0.006); quad(C, 0.18, 0.05, L * 0.6, -0.0605, H * 0.48, R(0x7a858c), '-y'); times(box(C, 0.07, 0.05, 0.1, L * 0.25, -0.035, H * 0.82, P(0x23272b), 0.006), 4, 0.1); times(cyl(C, 0.045, 0.11, L * 0.85, -0.065, H * 0.7, SH(0xcfd6da), '-y', 14, edge=0.012), 2, 0, 0, -0.14); times(box(C, 0.02, 0.014, 0.012, L * 0.3, -0.016, H * 0.2, P(0xb59b6c), 0.002), 11, 0.035)
+    if kind in ('net', 'remote'): box(C, 0.03, 0.14, 0.17, -0.02, -0.02, 0.3, STEEL, 0.006); quad(C, 0.1, 0.13, -0.036, -0.02, 0.3, BLACK, '-x'); [box(C, 0.006, 0.018, 0.018, -0.037, 0.04, 0.3 + s * 0.05, R(c_), 0) for s, c_ in ((-1, 0x43d17c), (1, 0xf0b429))]
+    if kind == 'remote': box(C, 0.03, 0.07, 0.16, -0.02, -0.02, 0.66, STEEL, 0.006); quad(C, 0.045, 0.13, -0.036, -0.02, 0.66, BLACK, '-x'); quad(C, 0.34, 0.16, L * 0.6, -0.062, H * 0.5, R(0x59cfff), '-y')
+    if kind == 'usb': [(box(C, 0.03, 0.08 if not p.get('pins') else 0.05, 0.16 if not p.get('pins') else 0.1, -0.02, -0.02, 0.2 + i * 0.21, STEEL, 0.006), quad(C, 0.055 if not p.get('pins') else 0.025, 0.13 if not p.get('pins') else 0.075, -0.036, -0.02, 0.2 + i * 0.21, BLACK, '-x')) for i in range(3 if p.get('pins') else 4)]
+    if kind == 'think': box(C, 0.78, 0.04, 0.2, L * 0.5, -0.045, H * 0.42, P(0x14181b), 0.006); box(C, 0.3, 0.02, 0.17, L * 0.42, -0.072, H * 0.42, SH(0xaeb8bf), 0.006); wire(C, [(L * 0.42 + math.cos(a) * 0.05, -0.084, H * 0.42 + math.sin(a) * 0.05) for a in [TAU * j / 8 for j in range(8)]], 0.008, R(0xf0b429), 5, 2, True)
+    if kind == 'memory': [box(C, 0.05, 0.1, 0.07, L * (0.32 + i * 0.16), -0.06, H * 0.5, P(0x15181b), 0.006) for i in range(0)]; [(box(C, 0.07, 0.06, H * 0.8, 0.45 + i * 0.22, -0.04, H * 0.5, P(0x0f1214), 0.006), box(C, 0.02, 0.2, H * 0.72, 0.45 + i * 0.22, -0.13, H * 0.5, P(0x2a6b45), 0.002)) for i in range(4)]
+    if kind == 'team': box(C, 0.6, 0.12, 0.5, L * 0.55, -0.07, H * 0.5, D(0x59636b), 0.01); times(box(C, 0.018, 0.08, 0.48, L * 0.55 - 0.27, -0.16, H * 0.5, D(0x59636b), 0.002), 13, 0.045); [box(C, 0.1, 0.09, 0.2, L - 0.06, -0.05, H * (0.28 + k * 0.42), P(0x0f1214), 0.006) for k in range(2)]
+    if p.get('feed'): box(C, 0.16, 0.11, 0.12, L - 0.1, -0.06, 0.62, P(0xf2ead6), 0.008)
     if kind == 'sound': [(cyl(C, 0.045, 0.09, -0.05, -0.02, 0.25 + i * 0.2, P(k), 'x', 16), cyl(C, 0.022, 0.004, -0.096, -0.02, 0.25 + i * 0.2, BLACK, 'x', 10)) for i, k in enumerate((0x43d17c, 0x3f9bd8, 0xf08fb4))]
     if kind == 'capture': [(plate(C, rr(0.075, 0.2, 0.012, -0.02, z), [rr(0.05, 0.17, 0.008, -0.02, z)], 0.075, STEEL, x=-0.03, edge=0.004, axis='x'), quad(C, 0.05, 0.17, -0.055, -0.02, z, BLACK, '-x'), box(C, 0.03, 0.012, 0.12, -0.05, -0.02, z, P(0x59636b), 0.002)) for z in (0.3, 0.62)]
     if kind == 'wifi': [(cyl(C, 0.032, 0.11, -0.06, -0.02, z, GOLD, 'x', 12), times(ringy(C, 0.032, 0.005, -0.1, -0.02, z, GOLD, 'x', 12, 4), 5, 0.014), cyl(C, 0.045, 0.02, -0.022, -0.02, z, GOLD, 'x', 6)) for z in (0.3, 0.55)]

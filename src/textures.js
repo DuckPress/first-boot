@@ -123,7 +123,7 @@ const MAKERS = {
   // Each motherboard has its own print. Coordinates are millimetres from the top left corner.
   board: (id) => {
     const tall = id === 'moss' || id === 'slate' ? 244 : 305; const S = 4;
-    const base = { moss: 0x1f6b35, slate: 0x17181a, slatepro: 0x2b2c2b, flint: 0x141619, basalt: 0xdfe2e4, basaltpro: 0x0d0e11, veil: 0xeff0ee, anvil: 0x121110, flagstone: 0x17503a, pergola: 0x3a2f24 }[id];
+    const base = { moss: 0x1f6b35, slate: 0x17181a, slatepro: 0x2b2c2b, flint: 0x141619, basalt: 0xdfe2e4, basaltpro: 0x0d0e11, veil: 0xeff0ee, anvil: 0x121110, flagstone: 0x17503a, wallflower: 0xe9ece4, pergola: 0x3a2f24 }[id];
     const light = base > 0x808080;
     return paint(244 * S, tall * S, (g) => {
       g.scale(S, S);
@@ -134,7 +134,11 @@ const MAKERS = {
       if (id === 'flint') { g.fillStyle = '#4a5157'; g.beginPath(); g.moveTo(120, 305); g.lineTo(190, 160); g.lineTo(214, 160); g.lineTo(144, 305); g.fill(); line('#27b7ac', 2, [[150, 305], [220, 160]]); }
       if (id === 'basaltpro') { for (let k = 0; k < 13; k++) line(`rgba(150,165,190,${0.1 + (k % 4) * 0.05})`, 1.1, [[212, 208], [212 + Math.cos(2 + k * 0.17) * 330, 208 + Math.sin(2 + k * 0.17) * 330]]); }
       if (id === 'basalt') for (let k = 0; k < 6; k++) line('rgba(120,130,138,.4)', 0.6, [[20 + k * 5, 305], [20 + k * 5, 240 - k * 5], [80 + k * 5, 180 - k * 5]]);
-      if (id !== 'veil') {
+      if (id === 'wallflower') for (let k = 0; k < 70; k++) { // old wallpaper
+        const x = (k % 7) * 36 + (Math.floor(k / 7) % 2) * 18 + 8; const y = Math.floor(k / 7) * 31 + 14; line('rgba(120,150,110,.6)', 0.7, [[x, y + 4], [x - 3, y + 13], [x + 2, y + 22]]); g.fillStyle = 'rgba(150,175,135,.6)'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(x + s * 4, y + 13, 4, 1.6, s * 0.5, 0, 7); g.fill(); }
+        for (let a = 0; a < 5; a++) { g.fillStyle = k % 2 ? 'rgba(214,150,60,.75)' : 'rgba(190,110,110,.6)'; g.beginPath(); g.arc(x + Math.cos(a * 1.257) * 3.2, y + Math.sin(a * 1.257) * 3.2, 2.5, 0, 7); g.fill(); } g.fillStyle = '#7a5a2a'; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill();
+      }
+      if (!['veil', 'wallflower'].includes(id)) {
         const traces = { moss: 'rgba(120,190,110,.7)', flagstone: 'rgba(120,190,150,.55)', anvil: 'rgba(190,120,60,.75)' }[id] || (light ? 'rgba(170,178,184,.7)' : 'rgba(95,104,112,.5)');
         for (let k = 0; k < (id === 'moss' || id === 'anvil' ? 150 : 90); k++) {
           let x = Math.round(rnd() * 48) * 5; let y = Math.round(rnd() * (tall / 5)) * 5; const pts = [[x, y]];

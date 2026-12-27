@@ -183,7 +183,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // design has its own `metal`. Where things go is decided here, in millimetres.
 const PLASTICS = { // how each design dresses itself
   moss: { slot: 0x2b62c4, slot2: 0x1c1f22, choke: 0xc8a033, clip: 0xe9e4d8, plug: 0xe9e4d8 }, slate: { slot: 0x15191d, choke: 0x6b7278 }, slatepro: { slot: 0x3a3a37, choke: 0x6b7278, steel: true },
-  flint: { slot: 0x15191d, choke: 0x6b7278 }, basalt: { slot: 0xe9ecee, choke: 0xb8bfc4 }, basaltpro: { slot: 0x15191d, choke: 0x3a4046, steel: true }, veil: { slot: 0xe9ecee, choke: 0xb8bfc4 }, anvil: { slot: 0x15191d, choke: 0x8a5a30, steel: true }, flagstone: { slot: 0x2f6fb0, slot2: 0x15191d, choke: 0x6b7278, steel: true }, pergola: { slot: 0x4c7d43, slot2: 0xe9e4d8, choke: 0x8a5a30 },
+  flint: { slot: 0x15191d, choke: 0x6b7278 }, basalt: { slot: 0xe9ecee, choke: 0xb8bfc4 }, basaltpro: { slot: 0x15191d, choke: 0x3a4046, steel: true }, veil: { slot: 0xe9ecee, choke: 0xb8bfc4 }, wallflower: { slot: 0xe9ecee, choke: 0xc9b98a }, anvil: { slot: 0x15191d, choke: 0x8a5a30, steel: true }, flagstone: { slot: 0x2f6fb0, slot2: 0x15191d, choke: 0x6b7278, steel: true }, pergola: { slot: 0x4c7d43, slot2: 0xe9e4d8, choke: 0x8a5a30 },
 };
 function drawKitBoard(g, p) {
   const L = layout(p); const [x, y] = L.slots.board.at; const b = made(g, `kit board ${p.mini}`, p.color, -L.slots.board.size[0] / 2, L.slots.board.size[1] / 2, 0.03);
@@ -191,20 +191,20 @@ function drawKitBoard(g, p) {
 }
 function drawBoard(g, p, name) {
   if (p.mini) return drawKitBoard(g, p);
-  const id = p.art || name; const size = sizeOf(p); const { at } = layout(null, size).slots.board; const S = PLASTICS[id]; const pale = ['basalt', 'veil'].includes(id); const tall = { ATX: 304.8, mATX: 244, ITX: 170 }[size]; const small = size === 'ITX'; const Z = BOARD_Z + 0.03;
+  const id = p.art || name; const size = sizeOf(p); const { at } = layout(null, size).slots.board; const S = PLASTICS[id]; const pale = ['basalt', 'veil', 'wallflower'].includes(id); const tall = { ATX: 304.8, mATX: 244, ITX: 170 }[size]; const small = size === 'ITX'; const Z = BOARD_Z + 0.03;
   const b = new THREE.Group(); b.position.set(LEFT - at[0], TOP - at[1], Z - at[2]); g.add(b); const add = (what, color, x = 0, y = 0) => made(b, what, color, mm(x), -mm(y));
   made(b, `pcb ${size}`, 0, 0, 0, 0, { skin: { tex: 'board', tone: id, bump: 0.7 } });
   add(small ? 'io 4' : 'io 5'); add(`socket ${p.socket}${small ? ' ITX' : ''}`, pale ? 0xf0f1ef : 0x1b1f22); add(`metal ${id} ${size}`);
   // Memory: the player uses the second and the fourth
   for (const [i, x] of (small ? [134, 145.8] : [184, 194, 204, 214]).entries()) { add('dimm', i % 2 ? S.slot : S.slot2 || S.slot, x); add('dimm latches', S.clip || 0xc5ccd0, x); if (S.steel) add('dimm steel', 0, x); }
-  const plug = S.plug || S.slot; add('plug 24', plug, small ? 157 : 232); for (const x of small ? [52] : id === 'moss' ? [56] : [42, 62]) add('plug 8', plug, x);
+  const plug = S.plug || S.slot; if (!p.behind) add('plug 24', plug, small ? 157 : 232); for (const x of p.behind ? [] : small ? [52] : id === 'moss' ? [56] : [42, 62]) add('plug 8', plug, x);
   // Card slots, the first one with a metal frame on better boards
   for (const [i, [y, kind]] of (small ? [[165.5, 16]] : tall > 250 ? [[182, 16], [243, 16], [284, 1]] : [[182, 16], [222, 1]]).entries()) { add(`slot ${kind}`, S.slot, 0, y); if (!i && (small || !['moss', 'slate'].includes(id))) add('slot steel', 0, 0, y); }
   add('drive socket', 0, small ? 39 : 47, small ? 133 : 153); add('battery', 0, small ? 118 : 53, small ? 128 : 208);
   for (let i = 0; i < p.argb + p.rgb; i++) add('light plug', i < p.argb ? 0xf0f1ef : 0x15191d, (small ? 128 : 168) + i * 9, 3);
   if (small) return;
-  add('stages', S.choke); if (!['veil', 'basaltpro'].includes(id)) add('chips'); if (tall > 250) add('sound caps', id === 'moss' ? 0x1b1f22 : 0xc99a2e);
-  for (let i = 0; i < 9; i++) add(i % 4 === 3 ? 'cage' : 'pins', i % 4 === 3 ? 0x2b62c4 : 0x15191d, 40 + i * 21, tall - 9);
+  add('stages', S.choke); if (!['veil', 'basaltpro', 'wallflower'].includes(id)) add('chips'); if (tall > 250) add('sound caps', id === 'moss' ? 0x1b1f22 : 0xc99a2e);
+  if (!p.behind) for (let i = 0; i < 9; i++) add(i % 4 === 3 ? 'cage' : 'pins', i % 4 === 3 ? 0x2b62c4 : 0x15191d, 40 + i * 21, tall - 9);
   for (let i = 0; i < 3; i++) add('sata', i ? 0x15191d : S.slot, 228, 185 + i * 16);
   // What glows
   const glow = (geometry, x, y, z, turn = 0) => { const m = lamp(b, geometry, mm(x), -mm(y), mm(z)); m.rotation.z = turn; return m; };
@@ -365,6 +365,9 @@ export const DRAW = {
     if (p.leds > 12) lamp(s, bar(L - 0.05, 0.075, 0.05), 0, 0, 0.05); else for (let i = 0; i < p.leds; i++) lamp(s, bar(0.07, 0.07, 0.03), -L / 2 + (L * (i + 0.5)) / p.leds, 0, 0.045, true);
   },
   hub(g) { pieces(g, 'hub'); },
+  monitor(g, p) { pieces(g, `gear ${p.id}`); if (p.kg > 2) { const f = new THREE.Group(); pieces(f, 'gear foot'); bake(f, true); f.name = 'keep'; f.userData.foot = true; g.add(f); } },
+  ...Object.fromEntries(['arm', 'mic', 'amp', 'speakers', 'camera', 'gadget'].map((t) => [t, (g, p) => pieces(g, `gear ${p.id}`)])),
+  beside(g, p) { pieces(g, `beside ${p.id}`); }, paste(g, p) { pieces(g, `paste ${p.id}`); }, half(g, p) { pieces(g, `half ${p.id}`); }, hen(g, p) { pieces(g, `hen ${p.id}`); },
   sleeve(g, p) { pieces(g, 'sleeve', p.color); },
 };
 

@@ -129,7 +129,7 @@ export const ODD = {
 // A box with four drives that hold the same files, and something the matter with one of them.
 function team(level, rng, harm, better) {
   const box = pick(['filing', ...(PARTS.larder?.level <= level ? ['larder'] : []), ...(PARTS.waiter?.level <= level ? ['waiter'] : [])], rng); let work = null;
-  if (PARTS[box].kit) work = boxed(box, level, rng); else { work = assemble(level, rng, { case: (p) => p === PARTS[box], cooler: (p) => !p.rad }); if (work) { for (const p of Object.values(work.parts)) p.used = true; Object.assign(work, { panel: { on: true, screws: [true, true] }, tidy: true }); } }
+  { work = assemble(level, rng, { case: (p) => p === PARTS[box], cooler: (p) => !p.rad, ...(PARTS[box].maxGpu ? {} : { gpu: false, cpu: (p) => p.graphics }) }); if (work) { for (const p of Object.values(work.parts)) p.used = true; Object.assign(work, { panel: { on: true, screws: [true, true] }, tidy: true }); } }
   if (!work) return null; const id = better || pick(['cellar4', 'cellar8', ...(level >= 6 ? ['cellar8q'] : []), ...(level >= 8 ? ['cellar16'] : [])], rng);
   makeTeam(work, id); const bay = pick(BAYS, rng); const mail = harm(work, bay);
   return { mail, words: { name: PARTS[box].name }, pay: 120 + PARTS[id].price * 1.12, plan: { [bay]: id }, goals: { team: true }, work };

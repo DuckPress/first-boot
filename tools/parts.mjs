@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { PARTS, sizeOf } from '../src/parts.js'; import { layout } from '../src/layout.js';
 const [, , blender, ...some] = process.argv; const root = path.resolve(import.meta.dirname, '..'); const work = path.join(os.tmpdir(), 'first-boot-parts'); const here = (f) => path.join(root, 'tools', 'parts', f);
-const GROUPS = ['chips', 'small', 'air', 'cool', 'board', 'card0', 'card1', 'card2', 'desk', 'kits', 'boxes']; const groups = some.length ? some : GROUPS;
+const GROUPS = ['chips', 'small', 'air', 'cool', 'board', 'card0', 'card1', 'card2', 'desk', 'odd', 'kits', 'boxes']; const groups = some.length ? some : GROUPS;
 fs.mkdirSync(work, { recursive: true }); const parts = Object.fromEntries(Object.entries(PARTS).filter(([, p]) => p.type !== 'case' || p.kit));
 fs.writeFileSync(path.join(work, 'parts.json'), JSON.stringify({ parts, boxes: Object.fromEntries(Object.entries(PARTS).filter(([, p]) => p.type === 'case' && p.special && !p.kit).map(([id, p]) => { const { top, bottom, front, depth, back = 0, slim } = layout(p); return [id, { top, bottom, front, depth, back, slim: !!slim, color: p.color }]; })), boards: Object.fromEntries(['ATX', 'mATX', 'ITX'].map((s) => [s, layout(null, s).slots.board])),
   minis: Object.fromEntries(['cube', 'palm'].map((mini) => { const { wide, high, midX, midY, depth, slots } = layout({ mini }); return [mini, { wide, high, midX, midY, depth, cpu: slots.cpu.at, board: slots.board.size, boardY: slots.board.at[1] }]; })) }));

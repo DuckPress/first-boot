@@ -17,7 +17,8 @@ The user chose all 135 items and all 14 rules of `reports/Specialty PC hardware 
 1. The 39 items of the first group that need no new rule (done, `a5850d4`)
 2. The 36 of the second group that need none (done, the commit after it)
 3. The 14 rules (done, the commit after that: `src/desk.js`, `src/special.js`, `src/oddjobs.js`, `src/gearmat.js`; the data of the items waits in `src/specialty.js` until they have models). They were to come easy ones first: R1, R5, R8, R4, R2, then R7, R9 to R13, and last R3, R6 and R14
-4. The 60 items that need them, and the 15 jobs where nothing is really broken
+4. The 60 items that need them, and the 15 jobs where nothing is really broken (built, named and modelled: `tools/parts/odd.py` and additions to the other groups; looked at on the bench in 10 jobs. Not looked at yet: the back of a Backstairs case after its holes were added, the heat camera and settings pages after they were made lower, phones)
+5. Still to do: pacing, `node tools/exe.mjs`, README, and then the PDF guides below
 
 What was decided:
 - Every item gets a Blender model of its own. Check each invented name online first, and replace it when a real product of that kind has it

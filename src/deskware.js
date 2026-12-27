@@ -5,7 +5,7 @@ import { shapes, pieces } from './crafted.js';
 import * as KB from './keyboards.js';
 
 const U = 0.2; // one key, a little under its real 19 mm so that the largest board fits the bench
-const BODY = { plastic: [0x3a4249, { rough: 0.6 }], acrylic: [0xcfeaf0, { rough: 0.08, transparent: true, opacity: 0.45 }], wood: [0xffffff, { tex: 'wood', tone: 0x8a5a38, rough: 0.5 }], aluminium: [0xb9c0c3, { metal: 0.75, rough: 0.35 }], concrete: [0xffffff, { tex: 'plaster', tone: 0xa3a39c, rough: 0.95 }], cloth: [0x3a3f45, { rough: 1 }], bowls: [0x23272b, { rough: 0.6 }] };
+const BODY = { plastic: [0x3a4249, { rough: 0.6 }], acrylic: [0xcfeaf0, { rough: 0.08, transparent: true, opacity: 0.45 }], wood: [0xffffff, { tex: 'wood', tone: 0x8a5a38, rough: 0.5 }], aluminium: [0xb9c0c3, { metal: 0.75, rough: 0.35 }], concrete: [0xffffff, { tex: 'plaster', tone: 0xa3a39c, rough: 0.95 }], cloth: [0x3a3f45, { rough: 1 }], bowls: [0x23272b, { rough: 0.6 }], sealed: [0xe9ebea, { rough: 0.45 }], pancake: [0xd5dadd, { metal: 0.7, rough: 0.35 }], lodestone: [0x1b1f23, { metal: 0.3, rough: 0.6 }] };
 // How tall the caps of each row are, from the space bar up, and how far their tops lean: together the rows make a shallow bowl. Flat caps do neither.
 const ROWS = [[1, -0.08], [0.94, -0.03], [0.9, 0.04], [1, 0.1], [1.2, 0.15], [1.2, 0.15]];
 const paint = new THREE.Color();
@@ -18,7 +18,7 @@ function pulled(shape, dx, dz, color, more) {
 const piece = (g, shape, look) => { const m = finish(new THREE.Mesh(shape, mat(0xffffff, look)), 0xffffff, look); if (look.transparent) { m.material.vertexColors = true; m.castShadow = false; } else m.userData.baked = m.userData.finish; g.add(m); return m; };
 // Lies flat, facing up, with its middle at the origin.
 export function drawKeyboard(g, kb) {
-  const { keys, w, h } = KB.keysOf(kb.size); const [color, look] = BODY[kb.case]; const tones = KB.COLOURWAYS[kb.colour].tones.map((c) => parseInt(c.slice(1), 16)); const flat = kb.caps === 'flat'; const acorn = kb.mods.includes('acorn'); const tall = { thin: 0.075, flat: 0.075, thick: 0.08, tall: 0.12, china: 0.09 }[kb.caps];
+  const { keys, w, h } = KB.keysOf(kb.size); const [color, look] = BODY[kb.case]; const tones = KB.COLOURWAYS[kb.colour].tones.map((c) => parseInt(c.slice(1), 16)); const flat = kb.caps === 'flat'; const acorn = kb.mods.includes('acorn'); const tall = { thin: 0.075, flat: 0.075, thick: 0.08, tall: 0.12, china: 0.09, large: 0.075 }[kb.caps];
   const t = new THREE.Group(); t.rotation.x = 0.07; g.add(t); // tilted towards the hands
   const bodies = kb.size === 'halves' ? [0, 1].map((side) => { const own = keys.filter((k) => k.side === side); const x0 = Math.min(...own.map((k) => k.x - k.w / 2)) - 0.2; const x1 = Math.max(...own.map((k) => k.x + k.w / 2)) + 0.2; return [(x0 + x1) / 2 - w / 2, x1 - x0]; }) : [[0, w]];
   if (kb.case === 'bowls') pieces(t, 'keys cradle'); // moulded in one piece, and only for this size

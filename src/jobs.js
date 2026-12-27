@@ -66,7 +66,7 @@ export function assemble(level, rng, wish) {
   if (Object.entries(wish).some(([type, ok]) => typeof ok === 'function' && !idsOf(type, level).some((id) => ok(PARTS[id])))) return null; // no need to try a hundred times
   for (let i = 0; i < 150; i++) {
     const pc = emptyPc();
-    const put = (slot) => { const { type } = SLOTS[slot]; const fit = idsOf(type, level).filter((id) => (everyday(id) || (wish[type] && PARTS[id].vram)) && (!PARTS[id].kit || wish.kits) && (!wish[type] || wish[type](PARTS[id])) && !whyNotFit(pc, id, slot)); if (!fit.length) return false; const id = pick(fit, rng); pc.parts[slot] = fitted(id, slot, false, PARTS[id].rad && ['top', 'front'].find((s) => !radiatorSpots(pc, PARTS[id])[s])); if (slot === 'case') openKit(pc, false); return true; };
+    const put = (slot) => { const { type } = SLOTS[slot]; const fit = idsOf(type, level).filter((id) => (everyday(id) || (wish[type] && (PARTS[id].vram || PARTS[id].bays))) && (!PARTS[id].kit || wish.kits) && (!wish[type] || wish[type](PARTS[id])) && !whyNotFit(pc, id, slot)); if (!fit.length) return false; const id = pick(fit, rng); pc.parts[slot] = fitted(id, slot, false, PARTS[id].rad && ['top', 'front'].find((s) => !radiatorSpots(pc, PARTS[id])[s])); if (slot === 'case') openKit(pc, false); return true; };
     if (!WHOLE.every((slot) => (pc.parts[slot] ? !wish[slot] || wish[slot](part(pc, slot)) : (slot === 'gpu' && wish.gpu === false) || put(slot)))) continue;
     if (wish.two || rng() < 0.6) { if (whyNotFit(pc, pc.parts.ram1.id, 'ram2')) continue; pc.parts.ram2 = { ...pc.parts.ram1, screws: [] }; }
     put('fan1'); if (wish.two && pc.parts.fan1 && !whyNotFit(pc, pc.parts.fan1.id, 'fan2')) pc.parts.fan2 = fitted(pc.parts.fan1.id, 'fan2', false);

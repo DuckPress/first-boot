@@ -1,4 +1,5 @@
 import * as KB from './keyboards.js';
+import { SPECIALTY } from './specialty.js';
 // Every brand and number here is invented. `level` is the shop level that unlocks the part.
 // `noise` is in dB on its own. `tones` are the colours a part shows, the main one first; style jobs score them.
 // Sizes are in millimetres and are drawn to scale.
@@ -424,6 +425,7 @@ export const PARTS = {
 
 // The shapes of the mice are in models/parts.blend.
 export const TYPES = { case: 'Cases', psu: 'Power supplies', board: 'Motherboards', cpu: 'Processors', cooler: 'Coolers', rad: 'Radiators', pump: 'Water pumps', tank: 'Water tanks', fits: 'Tube fittings', tube: 'Water tube', fan: 'Case fans', ram: 'Memory', ssd: 'Storage', hdd: 'Big drives', gpu: 'Graphics cards', card: 'Expansion cards', strip: 'Light strips', hub: 'Light hubs', sleeve: 'Cable sets', screen: 'Small screens', keyboard: 'Keyboards', mouse: 'Mice', headset: 'Headphones', monitor: 'Big screens', arm: 'Screen arms', camera: 'Cameras', mic: 'Microphones', amp: 'Sound boxes', speakers: 'Speakers', gadget: 'Desk helpers', beside: 'Beside the PC', paste: 'Pads and paste', half: 'Spare halves', hen: 'Tiny computers' };
+Object.assign(PARTS, SPECIALTY);
 
 const tb = (gb) => (gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`);
 const colours = (p) => (p.tones ? `, ${p.tones.join(' and ')}` : '');

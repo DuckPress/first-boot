@@ -136,3 +136,6 @@ C = thing('psu sliver500'); box(C, 0.04, 0.71, 1.39, -0.535, 0, 0, STEEL, 0.008)
 for name in ('brickt300', 'bricks1200', 'sliver500'):
     C = things['psu ' + name]; m = len(C.objects); mains(C, 0.71, 1.39)
     for o in list(C.objects)[m:]: o.matrix_world = Matrix.Translation((-0.556, 0, 0)) @ o.matrix_world
+INK_ = R(0x0b0d0e); C = thing('psu twins900'); m = D(0x3a4249); w, h, d = 1.78, 0.96, 1.67  # a frame with two drawers, open to you: the halves slide out while it runs
+[box(C, w, 0.03, d, 0, s * (h / 2 - 0.015), 0, m, 0.008) for s in (-1, 1)]; [box(C, 0.06, h, d, s * (w / 2 - 0.03), 0, 0, m, 0.008) for s in (-1, 1)]; box(C, w, h, 0.03, 0, 0, -d / 2 + 0.015, m, 0.008); box(C, w - 0.1, 0.02, d - 0.06, 0, 0, 0, STEEL, 0.004); box(C, w - 0.12, h - 0.06, 0.02, 0, 0, -0.7, INK_, 0.002)
+quad(C, h - 0.1, 0.4, -w / 2 - 0.0005, 0, 0.5, R(0x15181b), '-x')

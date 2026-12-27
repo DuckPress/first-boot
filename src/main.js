@@ -478,20 +478,20 @@ function renderPanel() {
   if ($('panel').hidden) return;
   const { pc } = j;
   const n = targets().length;
-  const about = ui.mode === 'back' ? wiresText(pc) : pc.panel.on && ui.mode !== 'remove' ? 'The side panel is on.' : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
+  const about = ui.mode === 'back' ? wiresText(pc) : pc.panel.on && ui.mode !== 'remove' ? (n && ui.mode === 'cable' ? 'The side panel is on. Something beside it can be set.' : 'The side panel is on.') : { remove: n ? 'Hold to turn a screw. Click to lift a part.' : 'Nothing will come off.', cable: cablesText(pc), clean: n ? 'Click the dust.' : 'No dust left. Lovely.' }[ui.mode];
   $('panel').innerHTML = `<div class="modes" role="group" aria-label="What to do with the PC">${Object.entries(MODES).map(([m, t], i) => `<button data-act="mode" data-id="${m}" data-key="mode-${m}" aria-pressed="${ui.mode === m}">${t} <kbd>${i + 1}</kbd></button>`).join('')}</div>${pc.parts.case ? '<button class="turn" data-act="turn" data-key="turn">Turn it round <kbd>R</kbd></button>' : ''}
     <div class="tray">${ui.mode === 'install' ? trayHtml(pc) : `<p class="soft">${about}</p>`}</div>
     <div class="test">${leftToPlug(pc).length ? `<div class="row"><button data-act="dock" data-key="dock" ${ui.busy ? 'disabled' : ''}>${mouse ? 'Plug in the dock' : 'Plug everything in'}</button></div>` : ''}
     ${G.lampsHtml(pc)}${R.goalsWithoutPc(j) ? `<div class="row"><button class="main" data-act="trydesk" data-key="trydesk">Switch everything on</button></div>${G.trialHtml(ui.trial)}` : ''}
     <p class="heard" role="status" ${R.goalsWithoutPc(j) ? 'hidden' : ''}>${ui.busy === 'boot' ? '…' : ui.screen || (pc.on ? `Under load: ${R.temperature(pc)} °C${pc.parts.gpu ? `, graphics card ${R.cardHeat(pc)} °C` : ''}, ${R.noise(pc)} dB.${oddities(pc)}` : 'Switched off.')}</p>${pc.parts.beside?.until ? '<p class="readout">c</p>' : ''}
-    <div class="row"><button class="power" data-act="power" data-key="power" ${ui.busy || !pc.parts.board ? 'disabled' : ''}>${pc.on ? 'Turn off' : 'Power'}</button>
+    <div class="row" ${R.goalsWithoutPc(j) ? 'hidden' : ''}><button class="power" data-act="power" data-key="power" ${ui.busy || !pc.parts.board ? 'disabled' : ''}>${pc.on ? 'Turn off' : 'Power'}</button>
     ${pc.on ? `<button class="main" data-act="sit" data-key="use" ${ui.busy ? 'disabled' : ''}>Use this PC</button>` : ''}</div>${pc.on && pc.parts.case ? `<div class="row"><button data-act="boardpage" data-key="boardpage">Start again, into the settings</button>${pc.parts.beside && PARTS[pc.parts.beside.id].battery ? '<button data-act="mains" data-key="mains">Pull the plug out of the wall</button>' : ''}</div>` : ''}${pc.on && !pc.panel.on && R.hasFitting(state, 'heatcam') ? '<div class="row"><button data-act="heatcam" data-key="heatcam">Get the heat camera</button></div>' : ''}${!pc.panel.on && R.hasLoop(pc) && R.hasFitting(state, 'wetbench') && !pc.coolant.tested ? '<div class="row"><button data-act="airtest" data-key="airtest">Test the loop with air</button></div>' : ''}${pc.on ? waterHtml(pc) + faceHtml(pc) + lightsHtml(pc) : ''}</div>`;
 }
 // Things somebody notices about a PC that runs well enough. As everywhere, only what can be heard and seen.
 function oddities(pc) {
   const has = (s) => PARTS[pc.parts[s]?.id]; const say = [];
   if (pc.sings && !pc.cap) say.push('Over it all sings one thin note, like a wet finger on a glass.');
-  if (has('psu')?.twin && !['half1', 'half2'].every((h) => pc.parts[h] && !pc.parts[h].broken)) say.push('Every ten seconds it beeps. One of two small lamps at the back is out.');
+  if (has('psu')?.twin && !['half1', 'half2'].every((h) => pc.parts[h] && !pc.parts[h].broken)) say.push('Every ten seconds it beeps. One of two small lamps on the power supply is out.');
   if (R.stifled(pc).length) say.push(`After a minute ${PARTS[pc.parts[R.stifled(pc)[0]].id].name} is too hot to touch, and everything crawls.`);
   if (R.stutters(pc)) say.push('The pointer of the wireless mouse stops, and jumps.');
   if (pc.parts.psu?.other) say.push('It takes its time over everything.');

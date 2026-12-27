@@ -15,7 +15,6 @@ import { RANKS, GOALS, FINALE } from './src/goals.js';
 import { REGULARS, LETTERS, EMAILS } from './src/people.js';
 
 const seeded = (n) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 2 ** 32; };
-Object.assign(PARTS, (await import('./src/specialty.js')).SPECIALTY); // their rules are ready, and their models are not
 const rng = seeded(7);
 
 const robot = (state, job) => play(state, job, { overnight: () => R.endDay(state, rng) });
